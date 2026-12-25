@@ -110,10 +110,12 @@ async function kjor() {
 
   hendt.length = 0;
   await prov('posisjon.start', {});
-  await vent(4000);
-  const steder = hendt.filter(melding => melding.hva === 'posisjon.ny');
+  const ventet = Date.now(), nye = () => hendt.filter(melding => melding.hva === 'posisjon.ny');
+  while (!nye().length && Date.now() - ventet < 20000) await vent(250); // GPS-en kan bruke noen sekunder på å våkne
+  await vent(3000);
+  const steder = nye();
   const eksempelSted = fasit.fra.find(melding => melding.hva === 'posisjon.ny').data;
-  skriv('posisjon.ny', steder.length ? sammenlign(eksempelSted, steder[0].data, 'data') : ['Kom ikke på fire sekunder. Har telefonen et sted?'], `${steder.length} på fire sekunder`);
+  skriv('posisjon.ny', steder.length ? sammenlign(eksempelSted, steder[0].data, 'data') : ['Kom ikke på tjue sekunder. Har telefonen et sted?'], `${steder.length} på ${Math.round((Date.now() - ventet) / 1000)} sekunder`);
   await prov('posisjon.stopp', {});
 
   await prov('lop.tilstand', { id }, svar => [...mitt(svar), ...(svar.gps ? ord('gps', svar.gps.slag) : [])]);
