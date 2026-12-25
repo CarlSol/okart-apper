@@ -39,7 +39,7 @@ const REGLER = [
     ...finn(t, /(?<![\p{L}\p{N}.,+/-])(?:(?:\+|00)47[ .]?)?(?:\d{2}[ .]\d{2}[ .]\d{2}[ .]\d{2}|[2-9]\d{2}[ .]\d{2}[ .]\d{3}|[49]\d{7})(?![\p{L}\p{N}]|[.,]\d)/gu), ...finn(t, /(?<![\p{L}\p{N}])\+\d(?:[ .-]?\d){8,13}(?!\p{N})/gu),
   ]],
   ['kode', 'ser ut som en innloggingskode', t => [
-    ...finn(t, /\/inn#[\p{L}\p{N}_-]{6,}/gu), ...finn(t, /(?<![A-Za-z0-9_+/=-])[a-z0-9]{22,32}(?![A-Za-z0-9_+/=-])/g).filter(({ s }) => (s.match(/\d/g) || []).length > 1 && /[g-z]/.test(s)), // bare a–f og tall er en sjekksum
+    ...finn(t, /\/inn#[\p{L}\p{N}_-]{6,}/gu), ...finn(t, /(?<![A-Za-z0-9_+/=-])[a-z0-9]{22,32}(?![A-Za-z0-9_+/=-])/g).filter(({ s }) => /\d/.test(s) && /[g-z]/.test(s)), // bare a–f og tall er en sjekksum
   ]],
   ['sted', 'er et sted i Norge', t => {
     const tall = finn(t, /(?<![\p{L}\p{N}.])-?\d+(?:\.\d+)?(?![\p{L}\p{N}])/gu).map(q => ({ ...q, v: +q.s, desimaler: (q.s.split('.')[1] || '').length })), ut = finn(t, /\b(?:5[7-9]|6\d|7[01])°\s?\d{1,2}[.,\d]*\s?['′]/g);

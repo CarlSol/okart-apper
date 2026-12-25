@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nettsiden vi måler på</title>
+<style>
+  body { margin: 0; padding: 12px 16px; font: 16px/1.4 sans-serif; color: #1b1b1b; background: #fff; }
+  @media (prefers-color-scheme: dark) { body { color: #f1f1f1; background: #1f1f1f; } }
+</style>
+</head>
+<body>
+Nettsiden har telt til <b id="n">0</b>.
+<script>
+// Det en nettside i en app får med seg når skjermen er av. Den teller sekunder, og sier fra om hvert GPS-punkt appen sender hit.
+// Appen skriver ned når beskjeden kom, med telefonens egen klokke. Selv husker siden ingenting, for den kan bli stoppet når som helst.
+let n = 0;
+function fikk(vei, nr, sendt) { Maal.fikk(vei, nr, sendt); } // a: appen kjører en linje JavaScript. Kalles fra Side.kt
+setInterval(() => { n++; Maal.tikk(n); document.getElementById('n').textContent = n; }, 1000);
+document.addEventListener('visibilitychange', () => Maal.hendte(document.hidden ? 'skjult' : 'synlig'));
+document.addEventListener('freeze', () => Maal.hendte('frys'));
+document.addEventListener('resume', () => Maal.hendte('vaken'));
+addEventListener('message', e => { // b: appen sender en beskjed gjennom en fast kanal, slik den ekte appen skal gjøre
+  if (e.data !== 'kanal') return;
+  e.ports[0].onmessage = m => { const [nr, sendt] = m.data.split(' ').map(Number); fikk('b', nr, sendt); };
+});
+</script>
+</body>
+</html>

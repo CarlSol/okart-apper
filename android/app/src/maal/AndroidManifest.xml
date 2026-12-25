@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Måleappen har ikke tilgang til nettet, så den kan ikke sende noe. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <uses-feature
+        android:name="android.hardware.location.gps"
+        android:required="true" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ikon"
+        android:label="${appNavn}"
+        android:supportsRtl="false"
+        android:theme="@style/Tema">
+
+        <!-- configChanges: skjermen skal ikke bygges på nytt når telefonen snus, for da ville nettsiden vi måler på, begynt forfra -->
+        <activity
+            android:name=".maal.MaalActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Egen prosess, som i den ekte appen: krasjer nettsiden, går løpet videre -->
+        <service
+            android:name=".maal.MaaleTjeneste"
+            android:exported="false"
+            android:foregroundServiceType="location"
+            android:process=":maal" />
+
+        <service
+            android:name=".maal.SideTjeneste"
+            android:exported="false" />
+    </application>
+</manifest>

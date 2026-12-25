@@ -1,0 +1,114 @@
+# Bygger måleappen og prøver den i emulator. Alt kjøres hos GitHub, og ingen nøkler trengs.
+#   Ved hver endring: en kort måling på 10 minutter i hver Android.
+#   «Run workflow»: en hel time, eller så lenge du velger. Med «legg_ut» blir appen lagt på utgivelsessiden når alle målingene er bestått.
+name: android
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+  pull_request:
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+    inputs:
+      minutter:
+        description: Hvor mange minutter hver måling skal gå
+        default: '60'
+      legg_ut:
+        description: Legg appen på utgivelsessiden når alt er bestått
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+jobs:
+  bygg:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: '9.6.0'
+      - name: Prøver utregningen og bygger appen
+        run: gradle -p android :app:testMaalDebugUnitTest :app:assembleMaalRelease --stacktrace
+      - name: Appen har ikke tilgang til nettet
+        run: |
+          mkdir -p ut && cp android/app/build/outputs/apk/maal/release/app-maal-release.apk ut/okart-maaling.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging ut/okart-maaling.apk | grep -E "^package|^application-label:|uses-permission"
+          ! "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump permissions ut/okart-maaling.apk | grep -E "INTERNET|ACCESS_BACKGROUND_LOCATION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: okart-maaling-apk
+          path: ut/okart-maaling.apk
+          if-no-files-found: error
+      - name: Androids egen kontroll av koden
+        run: gradle -p android :app:lintMaalRelease
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: byggrapporter
+          path: android/app/build/reports
+
+  prov:
+    name: Android ${{ matrix.navn }}, dyp hvile ${{ matrix.hvile }}
+    needs: bygg
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        utgave: ['34', '36', '37.0', '37.2']
+        hvile: ['nei', 'ja']
+        include:
+          - { utgave: '34', navn: '14' }
+          - { utgave: '36', navn: '16' }
+          - { utgave: '37.0', navn: '17' }
+          - { utgave: '37.2', navn: '17 QPR2 (Pixel 10 Pro)' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: okart-maaling-apk
+          path: ut
+      - name: Starter emulatoren
+        env:
+          UTGAVE: ${{ matrix.utgave }}
+        run: bash android/prov/emulator.sh "$UTGAVE"
+      - name: Måler
+        env:
+          MINUTTER: ${{ inputs.minutter || '10' }}
+          HVILE: ${{ matrix.hvile }}
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          node android/prov/maal.mjs ut/okart-maaling.apk ut/maaling "$MINUTTER" "$HVILE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: maaling-android-${{ matrix.utgave }}-hvile-${{ matrix.hvile }}
+          path: ut/maaling
+
+  legg-ut:
+    if: github.event_name == 'workflow_dispatch' && inputs.legg_ut && github.ref == 'refs/heads/main'
+    needs: [bygg, prov]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: okart-maaling-apk
+          path: ut
+      - name: Legger appen på utgivelsessiden
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NR: ${{ github.run_number }}
+        run: |
+          gh release create "maaling-$NR" ut/okart-maaling.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "O-kart måling $NR" \
+            --notes "Måleappen for Android. Den sjekker om telefonen lar en app følge GPS-en, pipe og riste i en time med skjermen av. Den har ikke tilgang til nettet. Oppskriften står i android/les-meg.md."

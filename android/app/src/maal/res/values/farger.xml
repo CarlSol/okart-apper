@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bakgrunn">#FFFAFAF7</color>
+    <color name="kort">#FFFFFFFF</color>
+    <color name="tekst">#FF1B1B1B</color>
+    <color name="dempet">#FF555555</color>
+    <color name="hoved">#FF00695C</color>
+    <color name="paaHoved">#FFFFFFFF</color>
+    <color name="ja">#FF1B5E20</color>
+    <color name="nei">#FFB3261E</color>
+    <color name="usikker">#FF7A4F00</color>
+    <color name="ikonBakgrunn">#FF00695C</color>
+</resources>
