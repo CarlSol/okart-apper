@@ -21,6 +21,8 @@
   "mal_tittel": "I mål på {tid}",
   "mal_tekst": "Trykk for å se resultatet.",
   "slutt_tittel": "Løpet er slutt",
+  "stoppet_tittel": "Telefonen stoppet O-kart",
+  "stoppet_tekst": "Trykk for å fortsette løpet.",
 
   "lov_posisjon_iphone": "O-kart ser når du er ved en post, også når skjermen er av. Posisjonen blir på telefonen.",
 

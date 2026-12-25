@@ -32,7 +32,7 @@ function spor(hva, data) {
 const vent = ms => new Promise(ferdig => setTimeout(ferdig, ms));
 
 // ---------- formen på svarene ----------
-const KAN_MANGLE = ['side', 'm', 'feil'], KAN_VAERE_TOMME = ['slutt', 'hendt', 'gps', 'feil', 'm', 'hvem'];
+const KAN_VAERE_TOMME = ['slutt', 'hendt', 'gps', 'feil', 'm', 'hvem'], KAN_MANGLE = ['side', ...KAN_VAERE_TOMME];
 
 function slag(verdi) {
   if (verdi === null) return 'null';

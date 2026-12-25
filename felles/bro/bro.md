@@ -69,7 +69,7 @@ Alle kallene som gjelder ett løp, svarer med det samme:
 |---|---|
 | `id`, `hvem` | Slik siden sendte dem. `hvem` er den som er logget inn, og kan være `null` |
 | `gaar` | Sann når appen følger løperen akkurat nå. Usann når løpet er slutt, **og når telefonen har stoppet appen midt i det** |
-| `tilstand` | `{ start, slutt, tatt, hull, hjelp }`, den samme som i reglene (`android/regler/` og `apple/Regler/`). `m` og `feil` kan være `null` eller mangle |
+| `tilstand` | `{ start, slutt, tatt, hull, hjelp }`, den samme som i reglene (`android/regler/` og `apple/Regler/`). `m` og `feil` er bare med når telefonen visste hvor den var |
 | `sist` | Når appen sist fulgte løperen, i ms |
 | `hendt` | Det siste som skjedde: `{ hva, i, tid }`, eller `null` |
 | `gps` | `god`, `grov` (større feil enn `grov` i reglene) eller `borte` (ikke noe nytt på ti sekunder). `feil` er meter, eller `null` |
@@ -77,6 +77,7 @@ Alle kallene som gjelder ett løp, svarer med det samme:
 
 I `lop.start` følger dessuten `pakke` med løypa, se `felles/pakke/format.md`, og `sti`, siden appen åpner når løperen trykker på varselet.
 
+- Et felt som er `null`, kan like gjerne mangle.
 - Alle tider er millisekunder siden 1970, og kommer fra klokka på telefonen.
 - `i` er plassen i `p` i løypa.
 - Et trykk som ikke gjelder lenger, gjør ingenting. GPS-en kan ha tatt posten like før, eller løpet kan være slutt. Svar med løpet slik det er.
@@ -94,9 +95,11 @@ I `lop.start` følger dessuten `pakke` med løypa, se `felles/pakke/format.md`, 
 
 **Lagring.** Tilstanden skrives til fil hver gang noe skjer, og sporet hvert femte sekund. De 20 siste løpene til hver person beholdes.
 
-**Appen stoppes av telefonen.** Når den åpnes igjen, er `gaar` usann og `sist` tiden den stoppet. Den begynner ikke å følge løperen av seg selv. Siden sender `lop.videre`, eller spør løperen først når det er mer enn ti minutter siden. Unntak: starter Android selv tjenesten på nytt, går løpet videre, og tiden imellom legges til i `hull`.
+**Appen stoppes av telefonen.** Når den åpnes igjen, er `gaar` usann og `sist` tiden den stoppet. Den begynner ikke å følge løperen av seg selv. Siden sender `lop.videre`, eller spør løperen først når det er mer enn ti minutter siden. Starter Android tjenesten igjen av seg selv, prøver den å gå videre med det samme løpet, og legger tiden imellom til i `hull`. Får den ikke bruke posisjonen fra bakgrunnen, viser den varselet `stoppet_tittel`, så løperen kan åpne appen. Hva telefonene gjør her, må prøves.
 
 **Hvilken side som åpnes.** Er det et løp som går eller ble avbrutt, eller et som er slutt uten at siden har spurt etter det siden, åpnes `sti`. Ellers åpnes `/`. Siden viser da løpet eller resultatet av seg selv.
+
+**Tilbake-knappen på Android** går ett steg tilbake i historikken i nettvisningen. Siden bruker den til å lukke ark, og spør før et løp avsluttes. Er det ingen historikk igjen, legges appen bort uten å stoppe løpet.
 
 **Sider i appen.** `/`, `/vis`, `/inn`, `/logginn`, `/vilkar`, `/personvern` og `/manual` vises i appen. «Skriv ut» (`/skriv-ut`, og `/loyper` med `skriv=1`), `/loyper`, `/rediger`, `/nytt` og `/styring` åpnes i nettleseren. Der må løperen logge inn på nytt.
 
