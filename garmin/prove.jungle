@@ -1,0 +1,5 @@
+# Prøveutgaven: oppdiktet løper, tiden kan gå fort, og løypa kommer fra prov/tjener.mjs. Skal aldri i butikken
+project.manifest = manifest.xml
+base.sourcePath = source;prove;ut/ruter
+base.resourcePath = resources;ut/ruter
+base.excludeAnnotations = ekte

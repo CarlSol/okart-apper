@@ -1,0 +1,157 @@
+import Toybox.Lang;
+import Toybox.Math;
+
+// Hvilken del av kartet skjermen viser. De samme reglene som siden bruker når den velger hvilke ruter klokka får med seg.
+// Steder i pakken er desimeter, og y går nedover. Skjermen er rund.
+
+const FYLL = 0.74; // strekket med 30 meter luft i hver ende fyller så mye av høyden
+const LUFT = 60.0;
+const NAERMEST = 1.6; // skjermpunkter per meter på det meste. På et kort strekk er det mer hjelp i å se rundt seg enn i tykkere streker
+const RUNDT = 150.0; // så mange meter fra løypa er det alltid kart
+
+class Utsnitt {
+    var x as Float; // midten av skjermen, i desimeter
+    var y as Float;
+    var vinkel as Float; // fra nord til det som peker rett opp på skjermen, med klokka
+    var skala as Float; // skjermpunkter per meter
+    var bilde as Number; // nummeret i loype["b"], eller -1 når det ikke er noe kart
+    var skjerm as Number;
+    private var _co as Float;
+    private var _si as Float;
+
+    function initialize(px as Float, py as Float, v as Float, s as Float, nr as Number, bredde as Number) {
+        x = px;
+        y = py;
+        vinkel = v;
+        skala = s;
+        bilde = nr;
+        skjerm = bredde;
+        _co = Math.cos(v).toFloat();
+        _si = Math.sin(v).toFloat();
+    }
+
+    //! Fra midten til kanten av skjermen, i meter
+    function radius() as Float {
+        return skjerm / 2.0 / skala;
+    }
+
+    //! Fra desimeter i pakken til punkt på skjermen
+    function punkt(px as Numeric, py as Numeric) as Array<Float> {
+        var dx = (px - x) / 10.0 * skala;
+        var dy = (py - y) / 10.0 * skala;
+        var m = skjerm / 2.0;
+        return [(m + dx * _co + dy * _si).toFloat(), (m - dx * _si + dy * _co).toFloat()] as Array<Float>;
+    }
+
+    function likt(u as Utsnitt?) as Boolean {
+        return u != null && u.x == x && u.y == y && u.vinkel == vinkel && u.skala == skala && u.bilde == bilde;
+    }
+}
+
+module Visning {
+    //! Strekket fram til post i, med posten øverst
+    function strekk(d as Dictionary, i as Number, skjerm as Number) as Utsnitt {
+        var p = d["p"] as Array;
+        var a = p[i - 1] as Array;
+        var c = p[i] as Array;
+        var dx = (c[2] - a[2]).toFloat();
+        var dy = (c[3] - a[3]).toFloat();
+        var langt = Math.sqrt(dx * dx + dy * dy).toFloat() / 10.0;
+        var vinkel = langt < 1.0 ? 0.0 : Math.atan2(dx, -dy).toFloat();
+        var skala = minst(skjerm * FYLL / (langt + LUFT), NAERMEST);
+        return new Utsnitt((a[2] + c[2]) / 2.0, (a[3] + c[3]) / 2.0, vinkel, skala, bilde(d, skala, 0.3), skjerm);
+    }
+
+    //! Post i med det som er rundt den. Strekket peker fortsatt rett opp
+    function posten(d as Dictionary, i as Number, skjerm as Number) as Utsnitt {
+        var v = strekk(d, i, skjerm);
+        var q = (d["p"] as Array)[i] as Array;
+        return rundt(d, v, q[2].toFloat(), q[3].toFloat());
+    }
+
+    //! Som v, men så stort at alt som synes rundt (x, y), er innenfor der det er kart
+    function rundt(d as Dictionary, v as Utsnitt, x as Float, y as Float) as Utsnitt {
+        var trengs = v.skjerm / 2.0 / RUNDT;
+        var skala = v.skala > trengs ? v.skala : trengs.toFloat();
+        return new Utsnitt(x, y, v.vinkel, skala, bilde(d, skala, 0.3), v.skjerm);
+    }
+
+    //! Hele løypa med nord opp
+    function hele(d as Dictionary, skjerm as Number) as Utsnitt {
+        var p = d["p"] as Array<Array<Numeric>>;
+        var x0 = 1000000.0;
+        var y0 = 1000000.0;
+        var x1 = -1000000.0;
+        var y1 = -1000000.0;
+        for (var i = 0; i < p.size(); i++) {
+            var x = p[i][2].toFloat();
+            var y = p[i][3].toFloat();
+            x0 = minst(x0, x);
+            y0 = minst(y0, y);
+            x1 = -minst(-x1, -x);
+            y1 = -minst(-y1, -y);
+        }
+        var mx = (x0 + x1) / 2.0;
+        var my = (y0 + y1) / 2.0;
+        var r = 0.0;
+        for (var i = 0; i < p.size(); i++) {
+            var a = Regning.avstand(mx, my, p[i][2].toFloat(), p[i][3].toFloat()) / 10.0;
+            if (a > r) {
+                r = a;
+            }
+        }
+        var skala = minst(minst(skjerm / 2.0 * 0.88 / (r + LUFT / 2.0), skjerm * FYLL / ((y1 - y0) / 10.0 + LUFT)), NAERMEST);
+        return new Utsnitt(mx, my, 0.0, skala, bilde(d, skala, 0.375), skjerm);
+    }
+
+    function minst(a as Float, b as Float) as Float {
+        return a < b ? a : b;
+    }
+
+    //! Oversikten når alt er smått, ellers det fine kartet
+    function bilde(d as Dictionary, skala as Float, grense as Float) as Number {
+        var n = (d["b"] as Array).size();
+        return n == 0 ? -1 : (skala < grense ? 0 : n - 1);
+    }
+
+    //! Rutene som synes, og som finnes i pakken
+    function synlige(d as Dictionary, v as Utsnitt) as Array<Number> {
+        var ut = [] as Array<Number>;
+        if (v.bilde < 0) {
+            return ut;
+        }
+        var q = (d["b"] as Array)[v.bilde] as Dictionary;
+        var m = (d["rute"] as Number) * 1000.0 / (q["p"] as Number); // desimeter langs en rute
+        var r = v.radius() * 10.0;
+        var kol = q["kol"] as Number;
+        var l = q["l"] as Array;
+        var k0 = innenfor((v.x - r) / m, kol);
+        var k1 = innenfor((v.x + r) / m, kol);
+        var r0 = innenfor((v.y - r) / m, q["rad"] as Number);
+        var r1 = innenfor((v.y + r) / m, q["rad"] as Number);
+        for (var j = r0; j <= r1; j++) {
+            for (var k = k0; k <= k1; k++) {
+                var i = j * kol + k;
+                if (l[i] == 0) {
+                    continue;
+                }
+                var dx = utenfor(k * m - v.x, m);
+                var dy = utenfor(j * m - v.y, m);
+                if (dx * dx + dy * dy <= r * r) {
+                    ut.add(i);
+                }
+            }
+        }
+        return ut;
+    }
+
+    function innenfor(a as Float, antall as Number) as Number {
+        var n = Math.floor(a).toNumber();
+        return n < 0 ? 0 : (n >= antall ? antall - 1 : n);
+    }
+
+    //! Hvor langt 0 er fra strekningen som begynner i a og er m lang
+    function utenfor(a as Float, m as Float) as Float {
+        return a > 0.0 ? a : (a + m < 0.0 ? -(a + m) : 0.0);
+    }
+}
