@@ -91,7 +91,8 @@ class Skall : Activity(), Skjermen {
         // Vinkene fra løpet. De sendes bare videre når siden synes
         bro = Bro(this, this, Messenger(Handler(Looper.getMainLooper()) { m -> m.data.getString("tekst")?.let(::tilSiden); true }))
         val nettvisning = try { WebView.getCurrentWebViewPackage() } catch (e: RuntimeException) { null }
-        if (nettvisning == null || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+        val utgave = nettvisning?.versionName?.substringBefore('.')?.toIntOrNull() ?: 0
+        if (utgave < MINST || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             visBeskjed("gammel_nettvisning_tittel", "gammel_nettvisning_tekst") { recreate() }
             return
         }
@@ -102,12 +103,16 @@ class Skall : Activity(), Skjermen {
             })
         }
         lagSide()
-        val skal = fraLenke(intent)
-        if (skal != null && savedInstanceState == null) side?.loadUrl(skal) else forste()
+        val sist = savedInstanceState?.getString(SIDEN)?.takeIf { vei(it, BuildConfig.PROVE) == Vei.HER }
+        val skal = if (savedInstanceState == null) fraLenke(intent) else null
+        // Går det et løp, åpnes det. Ellers siden som sto her da Android tok bort skjermen, eller forsiden
+        if (skal != null) side?.loadUrl(skal) else bro.sti { sti -> side?.loadUrl(sti?.let { VAAR + it } ?: sist ?: "$VAAR/") }
     }
 
-    /** Åpner løpet når det går et, og ellers forsiden. */
-    private fun forste() = bro.sti { sti -> side?.loadUrl(VAAR + (sti ?: "/")) }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(SIDEN, side?.url)
+    }
 
     /** Adressen noen vil åpne: en lenke til en løype, eller prøveløypa. null når det ikke er noe appen skal vise. */
     private fun fraLenke(i: Intent?): String? = Proveside.start(i?.component?.className) ?: i?.dataString?.takeIf { i.action == Intent.ACTION_VIEW && vei(it, BuildConfig.PROVE) == Vei.HER }
@@ -444,6 +449,8 @@ class Skall : Activity(), Skjermen {
     companion object {
         /** Trykk på varselet. */
         const val LOPET = "no.stromberg.okart.LOPET"
+        private const val SIDEN = "siden"
+        private const val MINST = 98 // den eldste nettvisningen siden virker i
         private const val LOV = 1
         private const val FIL = 2
     }

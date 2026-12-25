@@ -56,7 +56,7 @@ function tegn(l) {
     const [x, y] = sted(q), tatt = i in l.tilstand.tatt;
     deler.push(form('circle', { cx: x, cy: y, r: 9, class: tatt ? 'tatt' : '' }), form('text', { x: x + 12, y: y - 6 }, `${i}${tatt ? ' ✓' : ''}`));
   });
-  if (meg) deler.push(form('circle', { cx: Math.max(-106, Math.min(106, meg[0])), cy: Math.max(-106, Math.min(106, meg[1])), r: 5, class: 'meg' }));
+  if (meg) deler.push(form('circle', { cx: Math.max(-96, Math.min(116, meg[0])), cy: Math.max(-106, Math.min(106, meg[1])), r: 5, class: 'meg' }));
   $('skisse').replaceChildren(...deler);
 }
 

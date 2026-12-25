@@ -6,7 +6,7 @@ Ingenting om løperen eller løpet blir sendt fra appene.
 
 | Mappe | Hva |
 |---|---|
-| `android/` | Android-appen. Først en måleapp, som sjekker om telefonen lar en app gå en time med skjermen av. Reglene for når en post er tatt, ligger i `regler/` |
+| `android/` | Android-appen i `okart/`, og en måleapp som sjekker om telefonen lar en app gå en time med skjermen av. Reglene for når en post er tatt, ligger i `regler/` |
 | `apple/` | iPhone og Apple Watch. Foreløpig bare reglene. Appene kommer |
 | `garmin/` | Garmin-klokker. Reglene for når en post er tatt, er skrevet, men ikke kompilert. Resten kommer |
 | `felles/` | Det alle appene deler: fasiten de må svare likt med, broen til nettsiden (`bro/bro.md`), formatet på løypa, lydene, ordene og oppdiktede GPS-spor |
