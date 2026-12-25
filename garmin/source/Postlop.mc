@@ -1,7 +1,7 @@
 import Toybox.Lang;
 import Toybox.Math;
 
-// Når en post er tatt. De samme reglene som «Løp uten postflagg» på telefonen, prøvd mot den samme fasiten (felles/fasit).
+// Når en post er tatt. De samme reglene som «Løp uten postskjermer» på telefonen, prøvd mot den samme fasiten (felles/fasit).
 // Her er det ingen skjerm, GPS eller lagring, så reglene kan prøves på en PC uten Garmins program. Se garmin/les-meg.md.
 //
 // Steder og avstander er meter, og alltid Float. Tider er hele millisekunder fra start, og alltid Number.
