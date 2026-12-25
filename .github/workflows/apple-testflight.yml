@@ -1,0 +1,37 @@
+# Signerer måleappen for iPhone og sender den til TestFlight. Startes bare for hånd, og bare fra main.
+# Apple lager og oppbevarer sertifikatet selv («cloud signing»), så det finnes ingen sertifikatfil og ingen nøkkelring her.
+# De fire hemmelighetene ligger i miljøet «testflight» på GitHub, som bare main slipper inn i. Oppskriften står i apple/les-meg.md.
+name: apple-testflight
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: apple-testflight
+  cancel-in-progress: false
+jobs:
+  send:
+    if: github.ref == 'refs/heads/main'
+    environment: testflight
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Utregningen svarer riktig
+        run: swift test --package-path apple/Maaling
+      - name: Bygger pakken uten signatur
+        run: bash apple/Maaling/pakke.sh "$RUNNER_TEMP/OkartMaaling.xcarchive" "$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
+      - name: Signerer og sender til TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: bash apple/Maaling/send.sh "$RUNNER_TEMP/OkartMaaling.xcarchive"
+      - name: Sletter nøkkelen
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/nokkel"

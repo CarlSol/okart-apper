@@ -1,0 +1,235 @@
+// !$*UTF8*$!
+// Skrevet for hånd. Mappene er tatt inn hele, så en ny Swift-fil blir med uten at noe endres her. Krever Xcode 16 eller nyere.
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+		0A0000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2660;
+				TargetAttributes = {
+					0A0000000000000000000021 = { TestTargetID = 0A0000000000000000000020; };
+				};
+			};
+			buildConfigurationList = 0A0000000000000000000030;
+			developmentRegion = nb;
+			hasScannedForEncodings = 0;
+			knownRegions = (nb, Base);
+			mainGroup = 0A0000000000000000000002;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 0A0000000000000000000003;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (0A0000000000000000000020 /* OkartMaaling */, 0A0000000000000000000021 /* Skjermprover */);
+		};
+
+		0A0000000000000000000002 = {
+			isa = PBXGroup;
+			children = (0A0000000000000000000010, 0A0000000000000000000011, 0A0000000000000000000012, 0A0000000000000000000004, 0A0000000000000000000003);
+			sourceTree = "<group>";
+		};
+		0A0000000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (0A0000000000000000000005, 0A0000000000000000000006);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		0A0000000000000000000004 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		0A0000000000000000000005 /* OkartMaaling.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OkartMaaling.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		0A0000000000000000000006 /* Skjermprover.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = Skjermprover.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		0A0000000000000000000010 /* App */ = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
+		0A0000000000000000000011 /* Regning */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Regning; sourceTree = "<group>"; };
+		0A0000000000000000000012 /* Skjermprover */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Skjermprover; sourceTree = "<group>"; };
+
+		0A0000000000000000000020 /* OkartMaaling */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0A0000000000000000000031;
+			buildPhases = (0A0000000000000000000040, 0A0000000000000000000041, 0A0000000000000000000042);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (0A0000000000000000000010, 0A0000000000000000000011);
+			name = OkartMaaling;
+			packageProductDependencies = ();
+			productName = OkartMaaling;
+			productReference = 0A0000000000000000000005;
+			productType = "com.apple.product-type.application";
+		};
+		0A0000000000000000000021 /* Skjermprover */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0A0000000000000000000032;
+			buildPhases = (0A0000000000000000000043, 0A0000000000000000000044, 0A0000000000000000000045);
+			buildRules = ();
+			dependencies = (0A0000000000000000000022);
+			fileSystemSynchronizedGroups = (0A0000000000000000000012);
+			name = Skjermprover;
+			packageProductDependencies = ();
+			productName = Skjermprover;
+			productReference = 0A0000000000000000000006;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+
+		0A0000000000000000000022 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0A0000000000000000000020;
+			targetProxy = 0A0000000000000000000023;
+		};
+		0A0000000000000000000023 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0A0000000000000000000001;
+			proxyType = 1;
+			remoteGlobalIDString = 0A0000000000000000000020;
+			remoteInfo = OkartMaaling;
+		};
+
+		0A0000000000000000000040 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0A0000000000000000000041 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0A0000000000000000000042 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0A0000000000000000000043 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0A0000000000000000000044 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0A0000000000000000000045 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+
+		0A0000000000000000000050 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 0.1;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		0A0000000000000000000051 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 0.1;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		0A0000000000000000000052 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = no.stromberg.okart.maaling;
+				PRODUCT_NAME = OkartMaaling;
+			};
+			name = Debug;
+		};
+		0A0000000000000000000053 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = no.stromberg.okart.maaling;
+				PRODUCT_NAME = OkartMaaling;
+			};
+			name = Release;
+		};
+		0A0000000000000000000054 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = no.stromberg.okart.maaling.prover;
+				PRODUCT_NAME = Skjermprover;
+				TEST_TARGET_NAME = OkartMaaling;
+			};
+			name = Debug;
+		};
+		0A0000000000000000000055 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = no.stromberg.okart.maaling.prover;
+				PRODUCT_NAME = Skjermprover;
+				TEST_TARGET_NAME = OkartMaaling;
+			};
+			name = Release;
+		};
+
+		0A0000000000000000000030 /* prosjektet */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (0A0000000000000000000050 /* Debug */, 0A0000000000000000000051 /* Release */);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		0A0000000000000000000031 /* OkartMaaling */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (0A0000000000000000000052 /* Debug */, 0A0000000000000000000053 /* Release */);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		0A0000000000000000000032 /* Skjermprover */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (0A0000000000000000000054 /* Debug */, 0A0000000000000000000055 /* Release */);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+	};
+	rootObject = 0A0000000000000000000001 /* Project object */;
+}

@@ -1,0 +1,62 @@
+# Bygger måleappen for iPhone og prøver den i simulator. Alt kjøres hos GitHub, og ingen nøkler trengs.
+name: apple
+on:
+  push:
+    branches: [main, apple-maaling]
+    paths: ['apple/Maaling/**', '.github/workflows/apple.yml']
+  pull_request:
+    paths: ['apple/Maaling/**', '.github/workflows/apple.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: apple-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  regning:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Utregningen svarer riktig
+        run: swift test --package-path apple/Maaling
+
+  simulator:
+    name: ${{ matrix.modell }}, ${{ matrix.ios }}
+    runs-on: ${{ matrix.maskin }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { maskin: macos-26, xcode: '26.6', modell: 'iPhone 17e', ios: 'iOS 26' }
+          - { maskin: xcode-27, xcode: '27.2', modell: 'iPhone 18 Pro', ios: 'iOS 27' }
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prøver i simulator
+        run: bash apple/Maaling/prov.sh "${{ matrix.modell }}" "$GITHUB_WORKSPACE/ut"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: iphone-${{ matrix.xcode }}
+          path: ut
+          if-no-files-found: error
+
+  # Den samme pakken som går til TestFlight, men uten signatur. Da vet vi at den lar seg bygge før nøklene finnes
+  pakke:
+    runs-on: macos-26
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Bygger pakken for en ekte iPhone
+        run: bash apple/Maaling/pakke.sh "$RUNNER_TEMP/OkartMaaling.xcarchive" "$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
