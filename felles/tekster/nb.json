@@ -1,0 +1,32 @@
+{
+  "varsel_kanal": "Løp uten postflagg",
+  "varsel_kanal_om": "Viser tiden og neste post mens du løper.",
+  "varsel_tittel": "Løp uten postflagg",
+  "varsel_neste": "{tid} · Neste: post {nr} ({kode})",
+  "varsel_til_mal": "{tid} · Løp til mål",
+  "varsel_plukk": "{tid} · {tatt} av {alle} poster",
+  "varsel_borte": "{tid} · Posisjonen er borte",
+
+  "post_kanal": "Post funnet",
+  "post_kanal_om": "Sier fra når du er ved en post.",
+  "post_tittel": "Post {nr} er tatt",
+  "post_tittel_plukk": "Post {kode} er tatt",
+  "post_neste": "Neste: post {nr} ({kode})",
+  "post_til_mal": "Løp til mål",
+  "post_igjen": "{igjen} igjen",
+  "annen_tittel": "Dette er post {nr}",
+  "annen_tekst": "Du skal til post {neste}",
+  "borte_tittel": "Posisjonen er borte",
+  "borte_tekst": "Det piper ikke ved postene. Bruk kartet.",
+  "mal_tittel": "I mål på {tid}",
+  "mal_tekst": "Trykk for å se resultatet.",
+  "slutt_tittel": "Løpet er slutt",
+
+  "lov_posisjon_iphone": "O-kart ser når du er ved en post, også når skjermen er av. Posisjonen blir på telefonen.",
+
+  "uten_nett_tittel": "Du er uten nett",
+  "uten_nett_tekst": "Åpne O-kart én gang med nett, så virker det i skogen.",
+  "prov_igjen": "Prøv igjen",
+  "gammel_nettvisning_tittel": "Telefonen trenger en oppdatering",
+  "gammel_nettvisning_tekst": "Oppdater «Android System WebView» i Google Play, og åpne O-kart igjen."
+}

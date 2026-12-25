@@ -1,0 +1,19 @@
+# Prøver det appene deler: broen, lydene, ordene, sporene og prøveskogen. Alt er data, så dette går på noen sekunder.
+name: felles
+on:
+  push:
+    paths: ['felles/**', '.github/workflows/felles.yml']
+  pull_request:
+    paths: ['felles/**', '.github/workflows/felles.yml']
+permissions:
+  contents: read
+jobs:
+  felles:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Broen, lydene, ordene og sporene henger sammen
+        run: node --test felles/felles.test.mjs

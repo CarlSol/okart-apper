@@ -12,5 +12,11 @@
   },
   "storst": 300000,
   "epost": ["noreply@anthropic.com", "noreply@github.com"],
-  "godkjent": []
+  "godkjent": [
+    {"fil": "felles/lyd/start.wav", "sha256": "f4457955d65543f823c8c39489d33663574c13463491d43fff229106f3bd4378", "hva": "Ett langt pip, laget av felles/lyd/lag-lyd.mjs"},
+    {"fil": "felles/lyd/post.wav", "sha256": "482b9bcfd676a212837856d891bcc60526516970e23efad5d96e442d37d123c0", "hva": "To pip oppover, laget av felles/lyd/lag-lyd.mjs"},
+    {"fil": "felles/lyd/maal.wav", "sha256": "b9c34e065f8e2445d1203d31d8177a84605e29e16c24330684eff5df55b11b2f", "hva": "En liten fanfare, laget av felles/lyd/lag-lyd.mjs"},
+    {"fil": "felles/lyd/feil.wav", "sha256": "354678db21461d0c756b468fdfed9ef0a2552d72e8aaad0f7a9c3c5501483b24", "hva": "Én dyp tone, laget av felles/lyd/lag-lyd.mjs"},
+    {"fil": "felles/pakke/prove.okk", "sha256": "02130cc1cc3f265a26eb5653c8cd2824b788998bfb39eb929da825acadff889d", "hva": "Prøveskogen: løype og kartruter av åpne kartdata, med oppdiktet skog. Teksten og bildene er sett på"}
+  ]
 }

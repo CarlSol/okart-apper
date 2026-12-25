@@ -1,0 +1,114 @@
+# Broen mellom nettsiden og appen
+
+Appen er et tynt skall rundt nettsiden `https://omap.stromberg.no`. Alle skjermer er nettsidens. Appen gjør det nettsiden ikke kan: følger løpet med skjermen av, piper, rister og lagrer.
+
+**Appen er fasit for løpet.** Siden husker ingenting. Den spør om hele tilstanden hver gang den vises, og hvert tredje sekund så lenge den synes. Beskjedene appen sender av seg selv, er bare et vink om å spørre med en gang. Går en tapt, gjør det ingenting.
+
+`bro.json` har ett eksempel på hvert kall og hvert svar. **Både siden og appene prøves mot den.** Den kopieres hit fra et annet sted, så ikke endre den her.
+
+## Slik sendes meldingene
+Alle meldinger er tekst med JSON.
+
+| | Siden til appen | Appen til siden |
+|---|---|---|
+| Android | `okartApp.postMessage(tekst)`, laget med `WebViewCompat.addWebMessageListener` | `replyProxy.postMessage(tekst)`, som siden får i `okartApp.onmessage` |
+| iPhone | `webkit.messageHandlers.okartApp.postMessage(tekst)` | `evaluateJavaScript("okartHendelse(…)")`, med teksten som en JSON-streng |
+
+```
+siden spør:     { "v": 1, "id": 7, "hva": "lop.knapp", "data": { … } }
+appen svarer:   { "v": 1, "id": 7, "ok": true, "data": { … } }
+          eller { "v": 1, "id": 7, "ok": false, "feil": "finnes-ikke" }
+av seg selv:    { "v": 1, "hva": "lop.hendelse", "data": { … } }
+```
+
+- `id` er et helt tall siden velger. Send det tilbake uendret.
+- **Svar på alt**, helst innen ett sekund. Siden gir opp etter fem. Unntaket er `posisjon.be` og `varsler.be`, der løperen må svare telefonen først.
+- Svar i den rekkefølgen spørsmålene kom.
+- `null` er et riktig svar når det ikke er noe å si.
+
+## Sikkerhet
+Dette må være på plass før noe annet:
+
+1. **Bare `https://omap.stromberg.no` får svar.** På Android står adressen i `allowedOriginRules`. På iPhone sjekkes `frameInfo.securityOrigin` for hver melding. Ingen jokertegn, ingen `http`, og ikke den gamle adressen `o-kart.stromberg.no`.
+2. **Bare siden selv, aldri en ramme i den:** `isMainFrame`. Bruk ikke `addJavascriptInterface`, for den gjelder alle rammer og alle adresser.
+3. **Bare vår egen adresse åpnes i appen.** Innloggingen med e-post går innom `cloudflareaccess.com`, og den må også få åpnes. Den får aldri svar på broen. Alt annet åpnes i nettleseren.
+4. **Det siden sender, kan være feil.** `id` på et løp blir et filnavn, så godta bare en UUID med små bokstaver. `sti` må begynne med `/vis?`, og appen setter selv adressen foran. `lenke.ut` tar bare `https`. `navn` i `fil.lagre` skal ikke ha skråstreker. Er noe galt, svar `ugyldig`.
+5. Skriv aldri posisjon, spor eller navn i loggen.
+
+## Kallene
+Det som står foran punktumet, er navnet i `kan`. En app som mangler en gruppe, tar den ikke med i `kan` og svarer `ukjent`.
+
+| Kall | Hva appen gjør | Svar |
+|---|---|---|
+| `app.hei` | Det første siden spør om | `app` er `android` eller `iphone`. `utgave` er utgaven av appen. `kan` sier hva den kan, og i hvilken utgave |
+| `posisjon.be` | Spør løperen om lov, hvis telefonen ikke har spurt før | `ja`, `omtrentlig`, `nei` (kan spørres igjen), `aldri` (må endres i innstillingene) eller `av` (slått av på hele telefonen) |
+| `posisjon.start`, `posisjon.stopp` | Sender `posisjon.ny` hvert sekund så lenge siden synes, også når løperen står stille. Den siste målingen sendes med en gang når den er under ti sekunder gammel. To `start` er som én | `null` |
+| `varsler.be` | Spør om lov til å vise varsler | `ja`, `nei` eller `aldri` |
+| `lop.klar` | Ser over telefonen, uten å spørre løperen om noe | `posisjon` og `varsler` som over, eller `ikke-spurt`. `volum` er lyden for medier, 0 til 100. `sparing` er sann når telefonen kan stoppe appen |
+| `lop.start` | Starter et løp. Går det et annet, avsluttes det først. Kommer samme `id` en gang til, er det det samme løpet, og ingenting skjer | Løpet, eller `posisjon-nei`, `posisjon-av`, `fullt`, `ugyldig` |
+| `lop.tilstand` | Uten `id`: det nyeste løpet, med `side` | Løpet, eller `null` når det ikke finnes |
+| `lop.videre` | Følger løperen igjen etter at appen har vært stoppet. Tiden imellom, `[sist, nå]`, legges til i `hull` | Løpet |
+| `lop.knapp` | «Jeg er ved posten». Siden har alt spurt en gang til når telefonen var i tvil | Løpet |
+| `lop.hopp` | Løperen gir opp å finne post `i` | Løpet |
+| `lop.hjelp` | Løperen har sett hvor hen er på kartet | Løpet |
+| `lop.avslutt` | Løperen gir seg. `tid` er bare med når løpet skal regnes som slutt tidligere, etter at appen har vært stoppet lenge | Løpet |
+| `lop.spor` | Målingene reglene trodde på, fra nummer `fra`, høyst 2 000 om gangen. Siden spør igjen til lista er tom | `[tid, x, y, feil]` for hver |
+| `lop.alle` | Løpene til `hvem`, med `side` | En liste |
+| `lop.slett` | Sletter løpet og sporet for godt | `null` |
+| `lyd.prov` | Spiller en lyd og rister | `hort` er sann når lyden ble spilt og volumet er over 0 |
+| `innstillinger.apne` | `posisjon`, `varsler` eller `strom`. Er posisjonen slått av på hele telefonen, åpnes den innstillingen | `null` |
+| `fil.lagre` | Lagrer teksten i `data` som en fil løperen kan finne igjen, eller åpner delearket | `null` |
+| `lenke.ut` | Åpner adressen i nettleseren, **også når den er vår egen**. Uten det åpner appen seg selv | `null` |
+
+Fra appen, av seg selv: `lop.hendelse` når noe skjer i løpet, `lop.gps` når `slag` endres, og `posisjon.ny`. Alle tre sendes bare når siden synes.
+
+## Løpet
+Alle kallene som gjelder ett løp, svarer med det samme:
+
+| Felt | Hva |
+|---|---|
+| `id`, `hvem` | Slik siden sendte dem. `hvem` er den som er logget inn, og kan være `null` |
+| `gaar` | Sann når appen følger løperen akkurat nå. Usann når løpet er slutt, **og når telefonen har stoppet appen midt i det** |
+| `tilstand` | `{ start, slutt, tatt, hull, hjelp }`, den samme som i reglene (`android/regler/` og `apple/Regler/`). `m` og `feil` kan være `null` eller mangle |
+| `sist` | Når appen sist fulgte løperen, i ms |
+| `hendt` | Det siste som skjedde: `{ hva, i, tid }`, eller `null` |
+| `gps` | `god`, `grov` (større feil enn `grov` i reglene) eller `borte` (ikke noe nytt på ti sekunder). `feil` er meter, eller `null` |
+| `side` | Bare i `lop.alle` og i `lop.tilstand` uten `id`. Det siden sendte i `lop.start`, tatt vare på uten å bli lest |
+
+I `lop.start` følger dessuten `pakke` med løypa, se `felles/pakke/format.md`, og `sti`, siden appen åpner når løperen trykker på varselet.
+
+- Alle tider er millisekunder siden 1970, og kommer fra klokka på telefonen.
+- `i` er plassen i `p` i løypa.
+- Et trykk som ikke gjelder lenger, gjør ingenting. GPS-en kan ha tatt posten like før, eller løpet kan være slutt. Svar med løpet slik det er.
+
+## Slik oppfører appen seg
+**Lyd og risting.** Bare appen spiller lyd i et løp. Siden er stille.
+
+| Når | Lyd i `felles/lyd/` |
+|---|---|
+| Løpet starter, eller følges igjen | `start` |
+| En post er tatt, også med knappen | `post` |
+| Mål, eller løperen avslutter | `mål` |
+| Løperen er ved en post som ikke er den neste | `feil` |
+| Posisjonen har vært borte i to minutter | Bare risting, én gang |
+
+**Lagring.** Tilstanden skrives til fil hver gang noe skjer, og sporet hvert femte sekund. De 20 siste løpene til hver person beholdes.
+
+**Appen stoppes av telefonen.** Når den åpnes igjen, er `gaar` usann og `sist` tiden den stoppet. Den begynner ikke å følge løperen av seg selv. Siden sender `lop.videre`, eller spør løperen først når det er mer enn ti minutter siden. Unntak: starter Android selv tjenesten på nytt, går løpet videre, og tiden imellom legges til i `hull`.
+
+**Hvilken side som åpnes.** Er det et løp som går eller ble avbrutt, eller et som er slutt uten at siden har spurt etter det siden, åpnes `sti`. Ellers åpnes `/`. Siden viser da løpet eller resultatet av seg selv.
+
+**Sider i appen.** `/`, `/vis`, `/inn`, `/logginn`, `/vilkar`, `/personvern` og `/manual` vises i appen. «Skriv ut» (`/skriv-ut`, og `/loyper` med `skriv=1`), `/loyper`, `/rediger`, `/nytt` og `/styring` åpnes i nettleseren. Der må løperen logge inn på nytt.
+
+**«Samle inn»** er ikke i første utgave. Siden åpner den i nettleseren med `lenke.ut`.
+
+## Når den ene er eldre enn den andre
+1. Ukjente felter overses, begge veier. Et kall fjernes aldri, og et felt skifter aldri betydning.
+2. **Gammel app, ny side:** mangler `lop` i `kan`, løper man med skjermen på, og siden ber løperen oppdatere appen.
+3. **Tallene i reglene** følger med i `r` i løypa. Appen bruker dem, og har ingen egne.
+4. **Endres selve regelen**, øker siden kravet til `kan.regler`. En app som bare kan den gamle, faller tilbake til punkt 2.
+5. Får en app med ny utgave av et kall det gamle, gjør den det gamle.
+
+## Prøv den
+- **I hver app:** les `bro.json` i en prøve. Gi appen teksten i `send`, og se at svaret har samme form som `svar`. `valgfritt` er feltene som kan mangle i `data`. `ord` er alle ordene som kan stå i et felt.
+- **I emulator og simulator:** `prove/` er en liten side som gjør alle kallene og viser om svarene er riktige. Bare i prøveutgaven svarer appen selv på `https://omap.stromberg.no/bro/prove/` med filene i `felles/bro/`, og slipper da ikke forespørselen ut på nettet. Slik er adressen den samme som ellers, og låsen trenger ikke noe unntak. Med `?auto` starter den av seg selv, og `document.title` blir `bestått` eller `feilet`.

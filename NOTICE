@@ -4,3 +4,6 @@ Laget med O-map maker av Sondre Strømberg
 
 Lisensen (Apache 2.0) gjelder koden og filene i dette prosjektet. Den gir ikke rett til å bruke navnet O-kart,
 og den gjelder ikke nettsiden, kartene eller noe annet utenfor prosjektet.
+
+Unntak: prøveskogen (felles/pakke/prove.okk) bygger på åpne kartdata fra Kartverket, OpenStreetMap-bidragsytere,
+NVE og Statens vegvesen, som har sine egne lisenser. Se felles/pakke/format.md.

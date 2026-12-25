@@ -1,0 +1,322 @@
+{
+ "om": "Ett eksempel på hver melding mellom nettsiden og appen, forklart i felles/bro/bro.md i okart-apper. Stedene er oppdiktet og ligger til havs. Endres bare i det private prosjektet, og kopieres til appene med skript/til-apper.mjs.",
+ "bro": 1,
+ "kall": [
+  {
+   "hva": "app.hei",
+   "send": { "v": 1, "id": 4710001, "hva": "app.hei", "data": {} },
+   "svar": {
+    "v": 1,
+    "id": 4710001,
+    "ok": true,
+    "data": { "app": "android", "utgave": "1.0.0", "bro": 1, "kan": { "lop": 1, "regler": 1, "posisjon": 1, "varsler": 1, "lyd": 1, "innstillinger": 1, "fil": 1, "lenke": 1 } }
+   }
+  },
+  { "hva": "posisjon.be", "send": { "v": 1, "id": 4710002, "hva": "posisjon.be", "data": {} }, "svar": { "v": 1, "id": 4710002, "ok": true, "data": "ja" } },
+  { "hva": "posisjon.start", "send": { "v": 1, "id": 4710003, "hva": "posisjon.start", "data": {} }, "svar": { "v": 1, "id": 4710003, "ok": true, "data": null } },
+  { "hva": "posisjon.stopp", "send": { "v": 1, "id": 4710004, "hva": "posisjon.stopp", "data": {} }, "svar": { "v": 1, "id": 4710004, "ok": true, "data": null } },
+  { "hva": "varsler.be", "send": { "v": 1, "id": 4710005, "hva": "varsler.be", "data": {} }, "svar": { "v": 1, "id": 4710005, "ok": true, "data": "ja" } },
+  {
+   "hva": "lop.klar",
+   "send": { "v": 1, "id": 4710006, "hva": "lop.klar", "data": {} },
+   "svar": { "v": 1, "id": 4710006, "ok": true, "data": { "posisjon": "ja", "varsler": "ja", "volum": 80, "sparing": false } }
+  },
+  {
+   "hva": "lop.start",
+   "nei": ["posisjon-nei", "posisjon-av", "ugyldig", "fullt"],
+   "send": {
+    "v": 1,
+    "id": 4710007,
+    "hva": "lop.start",
+    "data": {
+     "id": "3f0c8a52-7d1e-4b6f-9a55-2c1d0e8b7a64",
+     "hvem": "1-7",
+     "pakke": {
+      "v": 1,
+      "id": "5j10cp26",
+      "u": 1,
+      "navn": "Prøveløypa",
+      "kart": "Prøvekart, oppdiktet",
+      "rekke": 1,
+      "km": 0.26,
+      "s": [4100, 3900],
+      "g": [-274801258, 651172593, 2049.9781, 464.26596, -165.97392, -0.01744705, -0.00055964318, 1949.9561, -69.918938, -1102.0768, 0.0026628083, -0.0036741776],
+      "p": [
+       [0, 0, 1500, 1700, "Stikryss", "|5.2|5.2|10.1"],
+       [1, 31, 2100, 1500, "Liten kolle", "|1.10"],
+       [1, 32, 2600, 2000, "Stein, østsiden", "|2.4|||11.1E"],
+       [1, 33, 2000, 2400, "Søkk", "|1.13"],
+       [2, 0, 1600, 2000, "", ""]
+      ],
+      "r": {
+       "ring": 20,
+       "vid": 25,
+       "bra": 15,
+       "darlig": 25,
+       "grov": 25,
+       "inner": 0.75,
+       "kort": 2,
+       "lenge": 8,
+       "minst": 10,
+       "fart": 8,
+       "slark": 10,
+       "uten": 1.2,
+       "hopp": 15,
+       "hull": 12,
+       "vindu": 20,
+       "ute": 1.6
+      },
+      "synfart": 0,
+      "pass": "Ikke synfart. Stup kan være tegnet som skrent. Gjerder, master og private tomter kan mangle.",
+      "om": ["Laget med O-map maker av Sondre Strømberg.", "Kartet er oppdiktet."]
+     },
+     "side": { "kart": 12, "loype": "8b1d6f0e-2a47-4c39-b0f8-5e6a9d3c7f12", "navn": "Prøveløypa" },
+     "sti": "/vis?k=12&l=8b1d6f0e-2a47-4c39-b0f8-5e6a9d3c7f12"
+    }
+   },
+   "svar": {
+    "v": 1,
+    "id": 4710007,
+    "ok": true,
+    "data": {
+     "id": "3f0c8a52-7d1e-4b6f-9a55-2c1d0e8b7a64",
+     "hvem": "1-7",
+     "gaar": true,
+     "tilstand": { "start": 1766660400000, "slutt": null, "tatt": {}, "hull": [], "hjelp": [] },
+     "sist": 1766660400000,
+     "hendt": null,
+     "gps": { "slag": "god", "feil": 6 }
+    }
+   }
+  },
+  {
+   "hva": "lop.tilstand",
+   "valgfritt": ["id"],
+   "send": { "v": 1, "id": 4710008, "hva": "lop.tilstand", "data": { "id": "3f0c8a52-7d1e-4b6f-9a55-2c1d0e8b7a64" } },
+   "svar": {
+    "v": 1,
+    "id": 4710008,
+    "ok": true,
+    "data": {
+     "id": "3f0c8a52-7d1e-4b6f-9a55-2c1d0e8b7a64",
+     "hvem": "1-7",
+     "gaar": true,
+     "tilstand": { "start": 1766660400000, "slutt": null, "tatt": { "1": { "tid": 1766660441000, "hvordan": "gps", "m": 4, "feil": 6 } }, "hull": [], "hjelp": [] },
+     "sist": 1766660460000,
+     "hendt": { "hva": "post", "i": 1, "tid": 1766660441000 },
+     "gps": { "slag": "god", "feil": 6 }
+    }
+   }
+  },
+  {
+   "hva": "lop.tilstand",
+   "valgfritt": ["id"],
+   "send": { "v": 1, "id": 4710021, "hva": "lop.tilstand", "data": {} },
+   "svar": { "v": 1, "id": 4710021, "ok": true, "data": null }
+  },
+  {
+   "hva": "lop.knapp",
+   "nei": ["finnes-ikke"],
+   "send": { "v": 1, "id": 4710009, "hva": "lop.knapp", "data": { "id": "3f0c8a52-7d1e-4b6f-9a55-2c1d0e8b7a64", "i": 2 } },
+   "svar": {
+    "v": 1,
+    "id": 4710009,
+    "ok": true,
+    "data": {
+     "id": "3f0c8a52-7d1e-4b6f-9a55-2c1d0e8b7a64",
+     "hvem": "1-7",
+     "gaar": true,
+     "tilstand": {
+      "start": 1766660400000,
+      "slutt": null,
+      "tatt": { "1": { "tid": 1766660441000, "hvordan": "gps", "m": 4, "feil": 6 }, "2": { "tid": 1766660490000, "hvordan": "knapp", "m": 31, "feil": 9 } },
+      "hull": [],
+      "hjelp": []
+     },
+     "sist": 1766660490000,
+     "hendt": { "hva": "post", "i": 2, "tid": 1766660490000 },
+     "gps": { "slag": "god", "feil": 6 }
+    }
+   }
+  },
+  {
+   "hva": "lop.hopp",
+   "nei": ["finnes-ikke"],
+   "send": { "v": 1, "id": 4710010, "hva": "lop.hopp", "data": { "id": "3f0c8a52-7d1e-4b6f-9a55-2c1d0e8b7a64", "i": 3 } },
+   "svar": {
+    "v": 1,
+    "id": 4710010,
+    "ok": true,
+    "data": {
+     "id": "3f0c8a52-7d1e-4b6f-9a55-2c1d0e8b7a64",
+     "hvem": "1-7",
+     "gaar": true,
+     "tilstand": {
+      "start": 1766660400000,
+      "slutt": null,
+      "tatt": {
+       "1": { "tid": 1766660441000, "hvordan": "gps", "m": 4, "feil": 6 },
+       "2": { "tid": 1766660490000, "hvordan": "knapp", "m": 31, "feil": 9 },
+       "3": { "tid": 1766660550000, "hvordan": "hoppet" }
+      },
+      "hull": [],
+      "hjelp": []
+     },
+     "sist": 1766660550000,
+     "hendt": { "hva": "post", "i": 2, "tid": 1766660490000 },
+     "gps": { "slag": "god", "feil": 6 }
+    }
+   }
+  },
+  {
+   "hva": "lop.hjelp",
+   "nei": ["finnes-ikke"],
+   "send": { "v": 1, "id": 4710011, "hva": "lop.hjelp", "data": { "id": "3f0c8a52-7d1e-4b6f-9a55-2c1d0e8b7a64" } },
+   "svar": {
+    "v": 1,
+    "id": 4710011,
+    "ok": true,
+    "data": {
+     "id": "3f0c8a52-7d1e-4b6f-9a55-2c1d0e8b7a64",
+     "hvem": "1-7",
+     "gaar": true,
+     "tilstand": { "start": 1766660400000, "slutt": null, "tatt": { "1": { "tid": 1766660441000, "hvordan": "gps", "m": 4, "feil": 6 } }, "hull": [], "hjelp": [1766660470000] },
+     "sist": 1766660470000,
+     "hendt": { "hva": "post", "i": 1, "tid": 1766660441000 },
+     "gps": { "slag": "god", "feil": 6 }
+    }
+   }
+  },
+  {
+   "hva": "lop.videre",
+   "nei": ["finnes-ikke", "posisjon-nei", "posisjon-av"],
+   "send": { "v": 1, "id": 4710012, "hva": "lop.videre", "data": { "id": "3f0c8a52-7d1e-4b6f-9a55-2c1d0e8b7a64" } },
+   "svar": {
+    "v": 1,
+    "id": 4710012,
+    "ok": true,
+    "data": {
+     "id": "3f0c8a52-7d1e-4b6f-9a55-2c1d0e8b7a64",
+     "hvem": "1-7",
+     "gaar": true,
+     "tilstand": {
+      "start": 1766660400000,
+      "slutt": null,
+      "tatt": { "1": { "tid": 1766660441000, "hvordan": "gps", "m": 4, "feil": 6 } },
+      "hull": [[1766660462000, 1766660525000]],
+      "hjelp": []
+     },
+     "sist": 1766660525000,
+     "hendt": { "hva": "post", "i": 1, "tid": 1766660441000 },
+     "gps": { "slag": "borte", "feil": null }
+    }
+   }
+  },
+  {
+   "hva": "lop.avslutt",
+   "valgfritt": ["tid"],
+   "nei": ["finnes-ikke"],
+   "send": { "v": 1, "id": 4710013, "hva": "lop.avslutt", "data": { "id": "3f0c8a52-7d1e-4b6f-9a55-2c1d0e8b7a64", "tid": 1766660462000 } },
+   "svar": {
+    "v": 1,
+    "id": 4710013,
+    "ok": true,
+    "data": {
+     "id": "3f0c8a52-7d1e-4b6f-9a55-2c1d0e8b7a64",
+     "hvem": "1-7",
+     "gaar": false,
+     "tilstand": { "start": 1766660400000, "slutt": 1766660462000, "tatt": { "1": { "tid": 1766660441000, "hvordan": "gps", "m": 4, "feil": 6 } }, "hull": [], "hjelp": [] },
+     "sist": 1766660462000,
+     "hendt": { "hva": "post", "i": 1, "tid": 1766660441000 },
+     "gps": null
+    }
+   }
+  },
+  {
+   "hva": "lop.spor",
+   "nei": ["finnes-ikke"],
+   "send": { "v": 1, "id": 4710014, "hva": "lop.spor", "data": { "id": "3f0c8a52-7d1e-4b6f-9a55-2c1d0e8b7a64", "fra": 0 } },
+   "svar": { "v": 1, "id": 4710014, "ok": true, "data": [[1766660400000, 150.4, 170.2, 6], [1766660401000, 153.1, 169.5, 6]] }
+  },
+  {
+   "hva": "lop.alle",
+   "send": { "v": 1, "id": 4710015, "hva": "lop.alle", "data": { "hvem": "1-7" } },
+   "svar": {
+    "v": 1,
+    "id": 4710015,
+    "ok": true,
+    "data": [
+     {
+      "id": "3f0c8a52-7d1e-4b6f-9a55-2c1d0e8b7a64",
+      "hvem": "1-7",
+      "gaar": false,
+      "tilstand": {
+       "start": 1766660400000,
+       "slutt": 1766660612000,
+       "tatt": {
+        "1": { "tid": 1766660441000, "hvordan": "gps", "m": 4, "feil": 6 },
+        "2": { "tid": 1766660480000, "hvordan": "gps", "m": 6, "feil": 5 },
+        "3": { "tid": 1766660528000, "hvordan": "gps", "m": 3, "feil": 7 },
+        "4": { "tid": 1766660612000, "hvordan": "gps", "m": 5, "feil": 6 }
+       },
+       "hull": [],
+       "hjelp": []
+      },
+      "sist": 1766660612000,
+      "hendt": { "hva": "mål", "i": 4, "tid": 1766660612000 },
+      "gps": null,
+      "side": { "kart": 12, "loype": "8b1d6f0e-2a47-4c39-b0f8-5e6a9d3c7f12", "navn": "Prøveløypa" }
+     }
+    ]
+   }
+  },
+  {
+   "hva": "lop.slett",
+   "send": { "v": 1, "id": 4710016, "hva": "lop.slett", "data": { "id": "3f0c8a52-7d1e-4b6f-9a55-2c1d0e8b7a64" } },
+   "svar": { "v": 1, "id": 4710016, "ok": true, "data": null }
+  },
+  { "hva": "lyd.prov", "send": { "v": 1, "id": 4710017, "hva": "lyd.prov", "data": { "hva": "post" } }, "svar": { "v": 1, "id": 4710017, "ok": true, "data": { "hort": true } } },
+  {
+   "hva": "innstillinger.apne",
+   "send": { "v": 1, "id": 4710018, "hva": "innstillinger.apne", "data": { "hva": "posisjon" } },
+   "svar": { "v": 1, "id": 4710018, "ok": true, "data": null }
+  },
+  {
+   "hva": "fil.lagre",
+   "send": {
+    "v": 1,
+    "id": 4710019,
+    "hva": "fil.lagre",
+    "data": { "navn": "Prøveløypa 2025-12-25.gpx", "type": "application/gpx+xml", "data": "Innholdet i filen, som tekst" }
+   },
+   "svar": { "v": 1, "id": 4710019, "ok": true, "data": null }
+  },
+  {
+   "hva": "lenke.ut",
+   "send": { "v": 1, "id": 4710020, "hva": "lenke.ut", "data": { "url": "https://omap.stromberg.no/vis?k=12#samle" } },
+   "svar": { "v": 1, "id": 4710020, "ok": true, "data": null }
+  }
+ ],
+ "fra": [
+  { "v": 1, "hva": "lop.hendelse", "data": { "id": "3f0c8a52-7d1e-4b6f-9a55-2c1d0e8b7a64", "hva": "post", "i": 1, "tid": 1766660441000 } },
+  { "v": 1, "hva": "lop.gps", "data": { "id": "3f0c8a52-7d1e-4b6f-9a55-2c1d0e8b7a64", "slag": "grov", "feil": 38 } },
+  { "v": 1, "hva": "posisjon.ny", "data": { "lon": -27.4798745, "lat": 65.1176607, "feil": 6, "tid": 1766660442000 } }
+ ],
+ "nei": { "v": 1, "id": 4710099, "ok": false, "feil": "ukjent" },
+ "ord": {
+  "posisjon": ["ja", "omtrentlig", "nei", "aldri", "av", "ikke-spurt"],
+  "varsler": ["ja", "nei", "aldri", "ikke-spurt"],
+  "hendelse": ["post", "mål", "annen", "hull"],
+  "hvordan": ["gps", "knapp", "hoppet"],
+  "gps": ["god", "grov", "borte"],
+  "lyd": ["start", "post", "mål", "feil"],
+  "innstillinger": ["posisjon", "varsler", "strom"],
+  "feil": ["ukjent", "ugyldig", "finnes-ikke", "posisjon-nei", "posisjon-av", "fullt"]
+ },
+ "lyder": {
+  "start": { "toner": [[1400, 0.5]], "rist": [300] },
+  "post": { "toner": [[1900, 0.16], [2500, 0.3]], "rist": [250, 100, 250] },
+  "mål": { "toner": [[1500, 0.15], [1900, 0.15], [2300, 0.15], [3000, 0.7]], "rist": [200, 80, 200, 80, 200, 80, 800] },
+  "feil": { "toner": [[420, 0.45]], "rist": [600] }
+ }
+}

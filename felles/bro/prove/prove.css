@@ -1,0 +1,12 @@
+body { margin: 0; font: 17px/1.4 system-ui, sans-serif; color: #1b1a16; background: #fffefb; }
+main { max-width: 640px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 26px; margin: 8px 0; }
+button { font: inherit; min-height: 48px; padding: 0 16px; }
+#dom { font-size: 20px; font-weight: 700; min-height: 28px; }
+#liste { list-style: none; margin: 0; padding: 0; }
+#liste li { border-top: 1px solid #d8d4c8; padding: 8px 0 8px 28px; position: relative; overflow-wrap: anywhere; }
+#liste li::before { content: "…"; position: absolute; left: 4px; }
+#liste .ok::before { content: "✓"; color: #1c6b34; }
+#liste .galt::before { content: "✗"; color: #a01616; }
+#liste .galt { background: #fdecec; }
+small { display: block; color: #55524a; }
