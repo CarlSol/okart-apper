@@ -1,0 +1,34 @@
+# Prøver reglene i Kotlin (Android) og Swift (iPhone og Apple Watch) mot den samme fasiten.
+# Gradle, Java og Swift er alt installert på maskinen hos GitHub. Bare Kotlin og to biblioteker til prøvene hentes, i utgavene som står i android/regler/build.gradle.kts.
+name: regler
+on:
+  push:
+    paths: ['android/regler/**', 'apple/Regler/**', 'felles/fasit/**', 'felles/plass/**', '.github/workflows/regler.yml']
+  pull_request:
+    paths: ['android/regler/**', 'apple/Regler/**', 'felles/fasit/**', 'felles/plass/**', '.github/workflows/regler.yml']
+permissions:
+  contents: read
+jobs:
+  kotlin:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Utgavene på maskinen
+        run: gradle --version
+      - name: Reglene i Kotlin svarer likt med fasiten
+        run: gradle -p android/regler test --no-daemon --console=plain --stacktrace
+
+  swift:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Utgavene på maskinen
+        run: swift --version
+      - name: Reglene i Swift svarer likt med fasiten
+        run: swift test --package-path apple/Regler

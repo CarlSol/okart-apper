@@ -6,10 +6,10 @@ Ingenting om løperen eller løpet blir sendt fra appene.
 
 | Mappe | Hva |
 |---|---|
-| `android/` | Android-appen. Først en måleapp, som sjekker om telefonen lar en app gå en time med skjermen av |
-| `apple/` | iPhone og Apple Watch (kommer) |
+| `android/` | Android-appen. Først en måleapp, som sjekker om telefonen lar en app gå en time med skjermen av. Reglene for når en post er tatt, ligger i `regler/` |
+| `apple/` | iPhone og Apple Watch. Foreløpig bare reglene. Appene kommer |
 | `garmin/` | Garmin-klokker. Reglene for når en post er tatt, er skrevet, men ikke kompilert. Resten kommer |
-| `felles/` | Fasiten som alle appene må svare likt med. Formater, lyder og ord kommer |
+| `felles/` | Fasiten som alle appene må svare likt med, og fra GPS til plass på kartet. Flere formater, lyder og ord kommer |
 | `skript/` | Vakten, som hindrer at noe privat havner her |
 
 ## Komme i gang
