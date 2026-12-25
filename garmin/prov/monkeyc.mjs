@@ -49,7 +49,7 @@ class Float { constructor(v) { this.v = v; } } class Double { constructor(v) { t
 const feil = s => { throw new Error(s); }, HELT = v => typeof v === 'number', TALL = v => HELT(v) || v instanceof Float || v instanceof Double;
 /** Tallene i Toybox.Position. Verdiene står på Garmins side. */
 const GARMIN = { Position: { QUALITY_NOT_AVAILABLE: 0, QUALITY_LAST_KNOWN: 1, QUALITY_POOR: 2, QUALITY_USABLE: 3, QUALITY_GOOD: 4 }, Math: {} };
-const TYPER = { Number: HELT, Float: v => v instanceof Float, Double: v => v instanceof Double, Long: () => false, Numeric: TALL, String: v => typeof v === 'string', Boolean: v => typeof v === 'boolean', Array: v => v instanceof Liste, Dictionary: v => v instanceof Map, Object: v => v !== null, Quality: HELT };
+const TYPER = { Number: HELT, Float: v => v instanceof Float, Double: v => v instanceof Double, Long: () => false, /* løypa har ingen så store tall */ Numeric: TALL, String: v => typeof v === 'string', Boolean: v => typeof v === 'boolean', Array: v => v instanceof Liste, Dictionary: v => v instanceof Map, Object: v => v !== null, Quality: HELT };
 const hva = v => v === null ? 'null' : HELT(v) ? 'Number' : typeof v === 'string' ? 'String' : typeof v === 'boolean' ? 'Boolean' : v instanceof Map ? 'Dictionary' : v instanceof Liste ? 'Array' : v instanceof Ting ? v.klasse : v?.constructor?.name ?? 'ingenting';
 
 /**

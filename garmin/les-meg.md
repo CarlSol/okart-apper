@@ -20,7 +20,7 @@ Du trenger bare Node 22, ikke noe fra Garmin:
 node --test garmin/prov/regler.test.mjs
 ```
 
-Alle løpene i `felles/fasit/` må gi de riktige svarene. De kjøres to ganger: med 32 biter i hvert tall med komma, som på klokka, og med 64.
+Alle løpene i `felles/fasit/` må gi de riktige svarene. De kjøres to ganger: med 32 biter i hvert tall med komma, som på klokka, og med 64. Prøvene tar også fem regler som fasiten ikke merker om blir borte.
 
 `monkeyc.mjs` er strengere enn en klokke. Den stopper ved regning med `null`, deling på null, feil type og plasser utenfor en liste. Den kan bare den delen av språket vi bruker, og **den erstatter ikke Garmins eget program**.
 

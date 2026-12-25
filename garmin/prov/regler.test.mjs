@@ -32,6 +32,15 @@ test('løpet fortsetter der det var når appen har stoppet', () => {
   const [, andre] = OK.svar, del = OK.punkter.findIndex(p => p[0] > andre[0] + 3000), { L } = spill(M, { ...OK, punkter: OK.punkter.slice(0, del) }), lagret = M.inn(JSON.parse(JSON.stringify(M.kall(L, 'tilstand')))), N = M.ny('Postlop', M.ny('Pakke', M.inn(pakke(OK.loype)))); M.kall(N, 'fortsett', lagret);
   const svar = OK.punkter.slice(del).flatMap(([ms, x, y, f]) => M.kall(N, 'maaling', ...punkt(M, x, y, f), ms).map(([h, i]) => [ms, HVA[h], i])); assert.deepEqual(svar, OK.svar.slice(2)); assert.equal(M.kall(N, 'resultat').length, OK.svar.length);
 });
+test('regler som fasiten ikke merker om blir borte', () => {
+  const løp = (loype, punkter, trykk) => spill(M, { loype, punkter, trykk }).svar.map(q => [q[1], q[2]]), står = (fra, til, x, y, dt = 1) => { const ut = []; for (let s = fra; s <= til; s += dt) ut.push([s * 1000, x, y, 5]); return ut; }, P = (...p) => ({ rekke: 1, p: [[0, 0, 1000, 4000], ...p.map(([x, y], i) => [1, 31 + i, x, y])] });
+  assert.deepEqual(løp(P([3800, 4000], [3920, 4000]), står(1, 12, 3710, 4000)), [['post', 1]]); // ringen er minst 10 m, selv om postene står 12 m fra hverandre
+  assert.deepEqual(løp(P([3800, 4000], [3920, 4000]), står(1, 30, 3690, 4000)), []);
+  const vill = står(4, 40, 3450, 4000, 4); vill[5][1] = 3800; assert.deepEqual(løp(P([3800, 4000]), vill), []); // én måling 35 m unna de andre avgjør ikke noe
+  const tett = P([1500, 3000], [3800, 4000], [3920, 4000]); assert.deepEqual(løp(tett, [...står(1, 15, 3800, 4000), ...står(16, 60, 3920, 4000)], [[50_500, 'hopp', 1]]), [['annen', 2], ['annen', 3]]); // «Hopp over posten» gjør at appen kan si fra igjen
+  const naer = () => M.ny('Naer', M.ny('Regler', M.inn(REGLER))), legg = (N, x, feil, s) => M.kall(N, 'legg', M.F(x), M.F(400), M.F(feil), s * 1000), T = M.tall, A = naer(); [5, 24, 5, 24, 24].forEach((f, i) => legg(A, 100, f, i)); assert.equal(M.kall(A, 'ring', M.F(1000)), 24.5); assert.equal(M.kall(A, 'ring', M.F(12)), 12); // den midterste feilen teller
+  const B = naer(); for (let s = 0; s < 5; s++) legg(B, 100, 5, s); assert.deepEqual([[400, 10], [400, 26], [401, 27]].map(([x, s]) => legg(B, x, 5, s)), [T.MAALING_HOPP, T.MAALING_HOPP, T.MAALING_OK]); // et nytt sted trenger tre målinger, ikke bare 15 sekunder
+});
 test('tvil før «Jeg er ved posten»', () => { const L = begynn(M, LOYPE), T = M.tall, spør = p => M.kall(L, 'tviler', 1, p && M.liste('Float', p.map(M.F))); assert.equal(spør(null), T.TVIL_UTEN); assert.equal(spør([380, 400, 30]), T.TVIL_UTEN); assert.equal(spør([380, 430, 8]), T.TVIL_NEI); assert.equal(spør([380, 445, 8]), T.TVIL_LANGT); });
 test('pakker klokka ikke kan bruke, blir sagt fra om før løpet', () => {
   const hel = pakke(LOYPE), sjekk = d => M.kall('Pakke', 'sjekk', M.inn(d)), T = M.tall; assert.equal(sjekk(hel), T.PAKKE_OK); assert.equal(sjekk({ ...hel, v: 2 }), T.PAKKE_NY); for (const d of [null, 'nei', [], { venter: 1 }, { ...hel, p: [] }, { ...hel, p: [[0, 0, 1, 2], [1, 31, 'x', 2]] }, { ...hel, g: hel.g.slice(1) }, { ...hel, id: 7 }]) assert.equal(sjekk(d), T.PAKKE_FEIL, JSON.stringify(d));
