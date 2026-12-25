@@ -1,6 +1,6 @@
 # Fasiten
 
-Alle appene avgjør selv når en post er tatt. Reglene er skrevet i hvert sitt språk, men de må svare likt. Fasiten er 57 korte løp med GPS-punkter og riktige svar, og 6 løp der løperen også trykker på knapper. **Alle steder er oppdiktet.**
+Alle appene avgjør selv når en post er tatt. Reglene er skrevet i hvert sitt språk, men de må svare likt. Fasiten er 122 korte løp med GPS-punkter og riktige svar, og 14 løp der løperen også trykker på knapper. **Alle steder er oppdiktet.**
 
 Filene lages et annet sted og kopieres hit. Ikke endre dem her.
 
@@ -36,3 +36,5 @@ De samme tallene står i hver pakke, og appen skal bruke dem som står der.
 | `hull` | Sekunder uten målinger før vi ikke lenger vet hvor løperen gikk |
 | `vindu` | Sekunder bakover vi ser på |
 | `ute` | Ganger ringen. Så langt unna må løperen før appen kan si fra om samme post igjen |
+
+Seksten av løpene heter «andre tall: …» og har andre tall i `r` enn `regler.json`. De avslører en app som bruker sine egne tall i stedet for tallene i løypa.
