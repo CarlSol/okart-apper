@@ -7,7 +7,7 @@
     "skript": [".mjs", ".json"],
     "felles": [".json", ".md", ".mjs", ".js", ".html", ".css", ".wav", ".okk"],
     "garmin": [".xml", ".jungle", ".mc", ".mjs", ".json", ".md", ".png"],
-    "apple": [".swift", ".yml", ".plist", ".entitlements", ".xcprivacy", ".xcstrings", ".strings", ".json", ".md", ".png"],
+    "apple": [".swift", ".pbxproj", ".xcscheme", ".mjs", ".sh", ".plist", ".entitlements", ".xcprivacy", ".xcstrings", ".strings", ".json", ".md", ".png"],
     "android": [".kt", ".kts", ".xml", ".properties", ".html", ".mjs", ".sh", ".json", ".md", ".png"]
   },
   "storst": 300000,
@@ -17,6 +17,8 @@
     {"fil": "felles/lyd/post.wav", "sha256": "482b9bcfd676a212837856d891bcc60526516970e23efad5d96e442d37d123c0", "hva": "To pip oppover, laget av felles/lyd/lag-lyd.mjs"},
     {"fil": "felles/lyd/maal.wav", "sha256": "b9c34e065f8e2445d1203d31d8177a84605e29e16c24330684eff5df55b11b2f", "hva": "En liten fanfare, laget av felles/lyd/lag-lyd.mjs"},
     {"fil": "felles/lyd/feil.wav", "sha256": "354678db21461d0c756b468fdfed9ef0a2552d72e8aaad0f7a9c3c5501483b24", "hva": "Én dyp tone, laget av felles/lyd/lag-lyd.mjs"},
-    {"fil": "felles/pakke/prove.okk", "sha256": "02130cc1cc3f265a26eb5653c8cd2824b788998bfb39eb929da825acadff889d", "hva": "Prøveskogen: løype og kartruter av åpne kartdata, med oppdiktet skog. Teksten og bildene er sett på"}
+    {"fil": "felles/pakke/prove.okk", "sha256": "02130cc1cc3f265a26eb5653c8cd2824b788998bfb39eb929da825acadff889d", "hva": "Prøveskogen: løype og kartruter av åpne kartdata, med oppdiktet skog. Teksten og bildene er sett på"},
+    {"fil": "garmin/resources/drawables/ikon.png", "sha256": "b969b6bc385d2444a2f55f45a08f31f68343d4df1d5c8ab61d16d243c80584fa", "hva": "Merket til klokkeappen: en oransje og hvit skjerm i en ring"},
+    {"fil": "apple/Maaling/App/Assets.xcassets/AppIcon.appiconset/ikon.png", "sha256": "4cf98f00645a0ef82046eab59d3b0bec77ea4abbf488fb6dfc75a32246a260d7", "hva": "Ikonet: en postskjerm på grønt, laget av apple/Maaling/lag-ikon.mjs"}
   ]
 }

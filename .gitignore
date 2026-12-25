@@ -6,7 +6,8 @@ build/
 local.properties
 ut/
 DerivedData/
-*.xcodeproj/
+xcuserdata/
+*.xcworkspace/
 
 # Nøkler hører aldri hjemme her. Vakten stopper dem også
 *.jks

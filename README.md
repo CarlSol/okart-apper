@@ -7,7 +7,7 @@ Ingenting om løperen eller løpet blir sendt fra appene.
 | Mappe | Hva |
 |---|---|
 | `android/` | Android-appen. Først en måleapp, som sjekker om telefonen lar en app gå en time med skjermen av. Reglene for når en post er tatt, ligger i `regler/` |
-| `apple/` | iPhone og Apple Watch. Foreløpig bare reglene. Appene kommer |
+| `apple/` | iPhone og Apple Watch. Først en måleapp for iPhone, som på Android. Reglene for når en post er tatt, ligger i `Regler/` |
 | `garmin/` | Garmin-klokker. Reglene for når en post er tatt, er skrevet, men ikke kompilert. Resten kommer |
 | `felles/` | Det alle appene deler: fasiten de må svare likt med, broen til nettsiden (`bro/bro.md`), formatet på løypa, lydene, ordene og oppdiktede GPS-spor |
 | `skript/` | Vakten, som hindrer at noe privat havner her |
@@ -19,7 +19,7 @@ Slå på vakten én gang etter at du har hentet prosjektet. Da ser den over alt 
 git config core.hooksPath .githooks
 ```
 
-Alt bygges og prøves på GitHub. Se `android/les-meg.md` for måleappen.
+Alt bygges og prøves på GitHub. Se `android/les-meg.md` og `apple/les-meg.md` for måleappene.
 
 ## Skal du bidra?
 - Bruk GitHubs anonyme e-postadresse i commits. Vakten stopper andre.
