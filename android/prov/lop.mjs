@@ -96,10 +96,17 @@ async function start() {
 // ---------- resultatene ----------
 const krav = [];
 const skal = (navn, ok, maalt = '') => { krav.push([navn, !!ok, String(maalt)]); si(`${ok ? 'ja ' : 'NEI'} ${navn}${maalt === '' ? '' : `: ${maalt}`}`); };
-async function del(navn, f) {
+async function del(navn, f, igjen = true) {
   si(`---------- ${navn}`);
   try { await f(); } catch (e) {
     fs.writeFileSync(path.join(ut, `feil-${navn.replace(/\W+/g, '-')}.txt`), `${prov(`dumpsys activity exit-info ${ID}`)}\n${prov('logcat -d -v time | tail -3000')}`); // hvorfor, mens telefonen husker det
+    // I en ny emulator oppdaterer Google Play-tjenester seg selv, og Android stopper da alle apper med en nettvisning som bruker dem. Skjermen, ikke løpet, er borte
+    if (igjen && !pid(ID) && /DEPENDENCY DIED[^]{0,400}com\.google\.android\.gms/.test(prov(`dumpsys activity exit-info ${ID} | head -40`))) {
+      si('Google Play-tjenester startet på nytt og tok med seg skjermen. Prøver en gang til.');
+      sh(`am start -W -n ${ID}/${KODE}.Proveloype`);
+      await til('prøveløypa er åpen', () => jsEller('document.documentElement.dataset.klar'), 60);
+      return del(navn, f, false);
+    }
     skal(navn, false, e.message.split('\n')[0]); try { bilde(`feil-${navn.replace(/\W+/g, '-')}`); } catch { /* emulatoren svarer ikke */ } console.log(e.stack); }
 }
 
@@ -339,7 +346,8 @@ await del('Løp 3, nettsiden krasjer og appen sveipes bort', async () => {
   await vent(2500);
   const oppgave = () => prov('dumpsys activity activities').split('\n').map(l => (l.includes(ID) ? /\* Task\{\w+ #(\d+)/.exec(l)?.[1] : null)).find(Boolean);
   if (oppgave()) si(`sveipet traff ikke. Tar den bort på den andre måten: ${prov(`am stack remove ${oppgave()}`) || 'gjort'}`); // det samme som listen gjør når kortet er sveipet bort
-  for (let i = 0; i < 10 && oppgave(); i++) await vent(1000);
+  sh('input keyevent 3'); // Android rydder ikke ferdig før listen er lukket
+  for (let i = 0; i < 15 && oppgave(); i++) await vent(1000);
   bilde('19c-sveipet-bort');
   const borte = !oppgave();
   if (!borte) fs.writeFileSync(path.join(ut, 'oppgaver.txt'), prov('dumpsys activity activities'));
