@@ -25,10 +25,10 @@ function skjerm() {
   prov('uiautomator dump /sdcard/skjerm.xml');
   return [...prov('cat /sdcard/skjerm.xml').matchAll(/<node [^>]*?text="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)].map(([, tekst, a, b, c, d]) => ({ tekst, x: (+a + +c) >> 1, y: (+b + +d) >> 1 }));
 }
-async function trykk(ord, ganger = 6) {
+async function trykk(ord, ganger = 8) {
   for (let i = 0; i < ganger; i++) {
     const treff = skjerm().find(q => ord.includes(q.tekst));
-    if (treff) { sh(`input tap ${treff.x} ${treff.y}`); si(`trykket «${treff.tekst}»`); await vent(1500); return true; }
+    if (treff) { sh(`input tap ${treff.x} ${treff.y}`); si(`trykket «${treff.tekst}»`); await vent(2000); if (!skjerm().some(q => ord.includes(q.tekst))) return true; continue; } // et vindu som er på vei inn, tar ikke alltid imot
     await vent(1000);
   }
   return false;
