@@ -112,7 +112,7 @@ final class PostlopTests: XCTestCase {
         XCTAssertEqual(lop.tilstand.hull.first?.last, start + 61_838)
     }
 
-    func testAppenSporNarGpsenIkkeErEnig() throws {
+    func testAppenSpoerNaarGpsenIkkeErEnig() throws {
         let lop = try begynt()
         let x = steder[1].x
         let y = steder[1].y
