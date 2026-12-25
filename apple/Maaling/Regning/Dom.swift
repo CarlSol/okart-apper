@@ -87,12 +87,15 @@ func rader(_ t: Tall) -> [Rad] {
     var signaler = "\(t.spilt) av \(t.signalerPlanlagt) spilt. Mest forsinket: \(tid(t.senest))"
     if t.stille > 0 { signaler += ". Lyden var helt nede ved \(t.stille)" }
     if t.avbrutt > 0 { signaler += ". Noe annet brukte lyden \(t.avbrutt) ganger" }
-    var batteri = "\(Int(t.batteriFra)) % til \(Int(t.batteriTil)) %"
+    var batteri = "Ukjent"
+    if let a = t.batteriFra, let b = t.batteriTil { batteri = "\(Int(a)) % til \(Int(b)) %" }
+    var laast = "\(tid(t.skjermAv)), lengst \(tid(t.lengstAv)) i strekk"
+    if t.ulaast > 0 { laast += ". Ulåst uten at appen var framme: \(tid(t.ulaast))" }
     if let p = t.batteriPerTime { batteri += ". \(tall(p)) % på en time" }
     if t.lader > 0 { batteri += ". Sto til lading i \(tid(t.lader))" }
     return [
         Rad(hva: "Målte i", svar: "\(tid(t.varte)) av \(tid(t.planlagt))"),
-        Rad(hva: "Telefonen var låst", svar: "\(tid(t.skjermAv)), lengst \(tid(t.lengstAv)) i strekk"),
+        Rad(hva: "Telefonen var låst", svar: laast),
         Rad(hva: "Appen sto stille", svar: "Lengst \(tid(t.lengsteApp))"),
         Rad(hva: "GPS-punkter", svar: gps),
         Rad(hva: "Hull i GPS-en", svar: t.hullGps.isEmpty ? "Ingen over \(Int(HULL)) sekunder" : t.hullGps.map { "\(tid($0.sek)): \(ord($0.grunn))" }.joined(separator: "\n")),

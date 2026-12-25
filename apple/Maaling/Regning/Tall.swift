@@ -54,11 +54,11 @@ struct Hull {
 
 struct Tall {
     var planlagt = 0.0, varte = 0.0, ferdig: Slutt?, fantStedet = false
-    var skjermAv = 0.0, lengstAv = 0.0
+    var skjermAv = 0.0, lengstAv = 0.0, ulaast = 0.0
     var lengsteApp = 0.0, hullApp: [Hull] = []
     var punkter = 0, gamle = 0, unoyaktige = 0, lengsteGps = 0.0, hullGps: [Hull] = []
     var signalerPlanlagt = 0, spilt = 0, ristetApp = 0, ristetVarsel = 0, stille = 0, senest = 0.0
-    var lader = 0.0, batteriFra = 0.0, batteriTil = 0.0, batteriPerTime: Double?
+    var lader = 0.0, batteriFra: Double?, batteriTil: Double?, batteriPerTime: Double?
     var flytt = 0, sparte = false, avbrutt = 0, sveipet = false
 }
 
@@ -96,6 +96,7 @@ func regn(_ logg: [Hendelse]) -> Tall {
     for (i, p) in puls.enumerated() {
         let tid = Double((i + 1 < puls.count ? puls[i + 1].ms : til) - p.ms) / 1000
         if p.tall(0) == 0 { t.skjermAv += tid; strekk += tid } else { strekk = 0 }
+        if p.tall(0) == 2 { t.ulaast += tid }
         t.lengstAv = max(t.lengstAv, strekk)
         if p.tall(1) != 0 { t.lader += tid }
     }

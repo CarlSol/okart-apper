@@ -57,6 +57,9 @@ bakgrunn() {
 gaa
 bakgrunn med-bakgrunn
 bakgrunn uten-bakgrunn -utenBakgrunn
+# Bare antallet GPS-punkter skiller dem: simulatoren setter ikke apper på vent, slik en ekte iPhone gjør
+[ "$(grep -c ' gps' "$UT/logg/uten-bakgrunn.txt")" -lt 45 ] || { echo "::error::GPS-en gikk videre uten lov"; exit 1; }
+[ "$(grep -c ' gps' "$UT/logg/med-bakgrunn.txt")" -ge 80 ]
 [ "$(grep -c ' puls [02]' "$UT/logg/med-bakgrunn.txt")" -ge 80 ] || { echo "::error::Appen gikk ikke videre i bakgrunnen"; exit 1; }
 grep -q ' slutt ferdig' "$UT/logg/med-bakgrunn.txt"
 
@@ -65,7 +68,7 @@ xcrun simctl uninstall "$SIM" "$ID"
 gaa
 FEIL=0
 xcodebuild test-without-building -project Maaling.xcodeproj -scheme Maaling -destination "id=$SIM" -derivedDataPath "$UT/bygg" -resultBundlePath "$UT/prove.xcresult" -parallel-testing-enabled NO > "$UT/logg/skjermprove.txt" 2>&1 || FEIL=1
-grep -E 'SPØRSMÅL|LÅST|error:|Test Case|passed|failed' "$UT/logg/skjermprove.txt" || true
+grep -E 'INNSTILLINGER|SPØRSMÅL|LÅST|error:|Test Case|passed|failed' "$UT/logg/skjermprove.txt" || true
 xcrun xcresulttool export attachments --path "$UT/prove.xcresult" --output-path "$UT/skjermprove" || true
 cp "$(mappe)/Library/Application Support/maaling/"*.txt "$UT/logg/" || true
 cat "$UT/logg/rapport.txt" || true

@@ -28,7 +28,7 @@ final class SkjermProver: XCTestCase {
 
     func testEnHelMaaling() {
         let hvert = 15.0, minutter = 2.0
-        app.launchArguments = ["-minutter", "\(minutter)", "-hvert", "\(hvert)"]
+        app.launchArguments = ["-nullstill", "-minutter", "\(minutter)", "-hvert", "\(hvert)"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Slik gjør du"].waitForExistence(timeout: 20))
         bilde("01-start")
@@ -76,6 +76,7 @@ final class SkjermProver: XCTestCase {
     /// Den som sier nei, får vite hvor det rettes. Bildet av innstillingene viser hva knappene heter.
     func testNeiTilSted() {
         app.resetAuthorizationStatus(for: .location)
+        app.launchArguments = ["-nullstill"]
         app.launch()
         XCTAssertTrue(app.buttons["Start måling"].waitForExistence(timeout: 20))
         app.buttons["Start måling"].tap()
@@ -89,11 +90,13 @@ final class SkjermProver: XCTestCase {
         XCTAssertTrue(innstillinger.wait(for: .runningForeground, timeout: 20))
         Thread.sleep(forTimeInterval: 3)
         bilde("22-innstillinger")
+        print("INNSTILLINGER: \(innstillinger.staticTexts.allElementsBoundByIndex.map(\.label))")
         let sted = innstillinger.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Sted' OR label BEGINSWITH 'Posisjon' OR label BEGINSWITH 'Location'")).firstMatch
         if sted.waitForExistence(timeout: 5) {
             sted.tap()
             Thread.sleep(forTimeInterval: 2)
             bilde("23-innstillinger-sted")
+            print("INNSTILLINGER: \(innstillinger.descendants(matching: .any).allElementsBoundByIndex.map(\.label).filter { !$0.isEmpty })")
         }
     }
 }

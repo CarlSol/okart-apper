@@ -31,6 +31,7 @@ struct Skjerm: View {
             .id(hvilken) // en ny skjerm begynner øverst
             .task { if Prove.har("bunn") { try? await Task.sleep(nanoseconds: 700_000_000); rulle.scrollTo("bunn", anchor: .bottom) } }
         }
+        .safeAreaInset(edge: .top, spacing: 0) { Color.bakgrunn.frame(height: 0).background(Color.bakgrunn, ignoresSafeAreaEdges: .top) } // teksten skal ikke gli under klokka
         .safeAreaInset(edge: .bottom) { hovedknapp } // den viktigste knappen står alltid nederst, så ingen må rulle for å finne den
         .background(Color.bakgrunn.ignoresSafeArea())
         .foregroundColor(.tekst)
@@ -41,7 +42,7 @@ struct Skjerm: View {
         .alert("Nå spør telefonen om to ting", isPresented: $forklarer) {
             Button("Greit") { maaling.start() }
         } message: {
-            Text("Først om appen får vite hvor du er. La «Nøyaktig» stå på, og velg «når appen brukes». Stedet blir på telefonen og lagres ikke.\n\nSå om varsler. Si ja, så prøver vi også om telefonen rister av et varsel.")
+            Text("Først om appen får vite hvor du er. Velg «Tillat mens appen er i bruk». Står det «Nøyaktig: av», trykker du på det først. Stedet blir på telefonen og lagres ikke.\n\nSå om varslinger. Velg «Tillat», så prøver vi også om telefonen rister av et varsel.")
         }
         .alert("Vil du stoppe målingen?", isPresented: $stopper) {
             Button("Stopp", role: .destructive) { maaling.avbryt() }
@@ -75,7 +76,7 @@ struct Skjerm: View {
         Text("Gå en time med telefonen i lomma, så får du svaret. O-kart trenger å vite det for å pipe når du er ved en post.")
         if maaling.manglerLov {
             Kort(tittel: "Appen får ikke vite nøyaktig hvor du er", farge: .nei) {
-                Text("Trykk på knappen under. Trykk på «Sted» («Location»). Velg «Når appen brukes», og slå på «Nøyaktig sted».")
+                Text("Trykk på knappen under. Trykk på «Posisjon». Velg «Mens appen er i bruk», og slå på «Nøyaktig posisjon».")
             }
             Button("Åpne innstillingene") { if let u = URL(string: UIApplication.openSettingsURLString) { aapne(u) } }.buttonStyle(Knapp())
         }

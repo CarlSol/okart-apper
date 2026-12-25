@@ -23,7 +23,14 @@ enum Telefon {
         ]
     }
 
-    static var harKode: Bool { LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) }
+    /// Simulatoren sier at den har kode, men låser aldri filene.
+    static var harKode: Bool {
+        #if targetEnvironment(simulator)
+        return false
+        #else
+        return LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil)
+        #endif
+    }
 
     static var lader: Bool {
         UIDevice.current.isBatteryMonitoringEnabled = true
@@ -33,7 +40,7 @@ enum Telefon {
     /// Batteriet i prosent, eller -1 når telefonen ikke sier det.
     static var batteri: Int {
         UIDevice.current.isBatteryMonitoringEnabled = true
-        return Int((UIDevice.current.batteryLevel * 100).rounded())
+        return UIDevice.current.batteryLevel < 0 ? -1 : Int((UIDevice.current.batteryLevel * 100).rounded())
     }
 
     /// Hva som må ordnes før målingen er noe verdt.

@@ -114,6 +114,12 @@ final class DomTests: XCTestCase {
         XCTAssertTrue(r.hasSuffix("Stedet er ikke med i rapporten."))
     }
 
+    func testUkjentBatteriOgUlaastTelefon() {
+        let t = regn(lesLogg("1000 start 1700000000000 3600000 300000\n2000 funnet\n2000 batteri -1\n3000 puls 2 0\n5000 batteri -1\n5000 slutt bruker"))
+        XCTAssertTrue(rader(t).contains(Rad(hva: "Batteri", svar: "Ukjent")))
+        XCTAssertEqual(t.ulaast, 2, accuracy: 0.01)
+    }
+
     func testLyden() {
         XCTAssertEqual(Toner.post.sek, 0.52, accuracy: 0.001)
         XCTAssertEqual(Toner.post.wav.count, 44 + 22_932 * 2)

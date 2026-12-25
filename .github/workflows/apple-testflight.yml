@@ -24,7 +24,9 @@ jobs:
       - name: Utregningen svarer riktig
         run: swift test --package-path apple/Maaling
       - name: Bygger pakken uten signatur
-        run: bash apple/Maaling/pakke.sh "$RUNNER_TEMP/OkartMaaling.xcarchive" "$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }} # hvilken konto pakken er til. Nøkkelen er ikke med her
+        run: bash apple/Maaling/pakke.sh "$RUNNER_TEMP/OkartMaaling.xcarchive" "$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" "$TEAM"
       - name: Signerer og sender til TestFlight
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}

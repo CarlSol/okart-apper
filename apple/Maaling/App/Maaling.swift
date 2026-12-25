@@ -45,6 +45,7 @@ final class Maaling: NSObject, ObservableObject {
         n.addObserver(self, selector: #selector(lukkes), name: UIApplication.willTerminateNotification, object: nil)
         n.addObserver(self, selector: #selector(litePlass), name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
         n.addObserver(self, selector: #selector(avbrutt), name: AVAudioSession.interruptionNotification, object: nil)
+        if Prove.har("nullstill") { logg.slett() }
         oppdaterLov()
         if let vis = Prove.verdi("vis") { visEksempel(vis) } else { sePaaForrige() }
         if Prove.har("start") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.start() } }

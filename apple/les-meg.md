@@ -19,8 +19,8 @@ Du trenger en iPhone med iOS 16 eller nyere, og en time ute.
 1. Lad telefonen, og ta ut laderen. Har du Apple Watch, la den ligge hjemme. Ellers kan klokka ta imot ristingen i stedet for telefonen.
 2. Gå ut, og åpne «O-kart måling». Trykk «Prøv signalet», og skru opp lyden med knappen på siden til du hører det godt.
 3. Trykk «Start måling». Telefonen spør om to ting:
-   - Stedet: la «Nøyaktig» stå på, og velg «STEDKNAPP».
-   - Varsler: velg «Tillat».
+   - Om den får bruke posisjonen din: velg «Tillat mens appen er i bruk». Står det «Nøyaktig: av», trykker du på det først.
+   - Om den får sende varslinger: velg «Tillat».
 4. Vent til du hører ett langt pip. Lås telefonen, og legg den i lomma.
 5. Gå en tur i en time. Hvert femte minutt piper og rister telefonen to ganger. Tell pipene. Det skal bli 12. Merk deg om den rister hele tiden, eller bare i den første eller siste halvtimen.
 6. Når du hører fire pip oppover, åpner du appen og svarer på to spørsmål. Så står svaret øverst.
