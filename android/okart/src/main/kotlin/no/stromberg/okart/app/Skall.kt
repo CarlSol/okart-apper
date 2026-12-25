@@ -388,7 +388,10 @@ class Skall : Activity(), Skjermen {
     private fun lytt() {
         val skal = vilHaPosisjon && synes
         if (skal == lytter) return
-        if (skal) lytter = telefon.lytt(sted, hoved) else {
+        if (skal) {
+            lytter = telefon.lytt(sted, hoved)
+            telefon.siste()?.let(sted::onLocationChanged) // så siden slipper å vente på den neste
+        } else {
             telefon.slutt(sted)
             lytter = false
         }

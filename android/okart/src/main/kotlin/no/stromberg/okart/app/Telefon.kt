@@ -7,6 +7,7 @@ import android.app.AppOpsManager
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.location.LocationRequest
@@ -14,6 +15,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.PowerManager
 import android.os.Process
+import android.os.SystemClock
 
 /** Det appen trenger å vite om telefonen og tillatelsene. Svarene er ordene i felles/bro/bro.json. */
 class Telefon(private val ctx: Context) {
@@ -85,6 +87,13 @@ class Telefon(private val ctx: Context) {
         false
     } catch (e: IllegalArgumentException) {
         false // telefonen har ingen GPS
+    }
+
+    /** Den siste målingen, når den er under ti sekunder gammel. */
+    fun siste(): Location? = try {
+        steder.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.takeIf { SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos < 10_000_000_000 }
+    } catch (e: SecurityException) {
+        null
     }
 
     fun slutt(mottar: LocationListener) = steder.removeUpdates(mottar)
