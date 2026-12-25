@@ -169,7 +169,10 @@ class LopeneTest {
     @Test
     fun `løpet tåler at appen stoppes når som helst`() {
         val alle = listOf("post 1", "post 2", "post 3", "mål 4")
-        for (i in 1..115 step 3) {
+        spill(0)
+        val maal = be("lop.tilstand").getJSONObject("tilstand").let { (it.getLong("slutt") - it.getLong("start")) / 1000 }.toInt()
+        assertTrue("$maal", maal > 80)
+        for (i in 1 until maal step 3) {
             klar()
             lopene.kall("lop.slett", JSONObject().put("id", id))
             verden.sendt.clear()
