@@ -115,6 +115,9 @@ if (NIVAA() >= 37) prov('cmd audio set-enable-hardening throw'); // stum lyd fra
 adb('install', '-r', prove);
 si(`nettvisning: ${prov('dumpsys webviewupdate').match(/Current WebView package.*/)?.[0]}`);
 
+// En ny emulator har ikke nett de første sekundene
+for (let i = 0; i < 60 && !/1 received|1 packets received/.test(prov('ping -c 1 -W 2 omap.stromberg.no')) && !/Active default network: \d/.test(prov('dumpsys connectivity')); i++) await vent(2000);
+await vent(3000);
 const utgave = Number(prov('dumpsys webviewupdate').match(/Current WebView package.*?, (\d+)\./)?.[1]);
 if (utgave < 108) {
   await del('For gammel nettvisning', async () => {
@@ -206,9 +209,9 @@ await del('Den ekte siden', async () => {
   bilde('08-innlogging-stor-og-mork');
   await nett(false);
   await js(`location.href = '/personvern'; 1`);
-  await vent(4000);
+  await til('beskjeden om nettet', () => skjerm().some(q => q.tekst === 'Du er uten nett'), 20);
   bilde('09-uten-nett-stor-og-mork');
-  skal('uten nett sier appen det selv', skjerm().some(q => q.tekst === 'Du er uten nett'));
+  skal('uten nett sier appen det selv', true);
   prov('cmd uimode night no');
   prov('settings put system font_scale 1.0');
   await vent(2500);
@@ -332,7 +335,9 @@ await del('Løp 3, nettsiden krasjer og appen sveipes bort', async () => {
   bilde('19b-listen-over-apper');
   sh('input swipe 540 1200 540 100 200');
   await vent(2500);
-  const borte = !prov('dumpsys activity activities').includes(`${ID}/${KODE}.`);
+  bilde('19c-sveipet-bort');
+  const oppgaver = prov('dumpsys activity activities').split('\n').filter(l => /\* Task\{|\* Hist/.test(l) && l.includes(ID)), borte = !oppgaver.length;
+  if (!borte) si(oppgaver.join('\n'));
   sh('input keyevent 3');
   await skjermAv();
   await til('løpet er slutt', () => tilstand()?.tilstand.slutt, 180);
