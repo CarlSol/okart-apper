@@ -333,11 +333,13 @@ await del('Løp 3, nettsiden krasjer og appen sveipes bort', async () => {
   sh('input keyevent 187');
   await vent(3000);
   bilde('19b-listen-over-apper');
-  sh('input swipe 540 1200 540 100 200');
+  sh('input touchscreen swipe 700 1300 700 150 500');
+  await vent(2500);
+  const oppgave = () => prov('dumpsys activity activities').split('\n').map(l => (l.includes(ID) ? /\* Task\{\w+ #(\d+)/.exec(l)?.[1] : null)).find(Boolean);
+  if (oppgave()) si(`sveipet traff ikke. Tar den bort på den andre måten: ${prov(`am stack remove ${oppgave()}`) || 'gjort'}`); // det samme som listen gjør når kortet er sveipet bort
   await vent(2500);
   bilde('19c-sveipet-bort');
-  const oppgaver = prov('dumpsys activity activities').split('\n').filter(l => /\* Task\{|\* Hist/.test(l) && l.includes(ID)), borte = !oppgaver.length;
-  if (!borte) si(oppgaver.join('\n'));
+  const borte = !oppgave();
   sh('input keyevent 3');
   await skjermAv();
   await til('løpet er slutt', () => tilstand()?.tilstand.slutt, 180);
