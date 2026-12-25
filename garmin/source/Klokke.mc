@@ -444,6 +444,7 @@ class Klokke {
 
     // ---------- knappene ----------
     function knapp(k as Number) as Void {
+        Prove.si("knapp " + k);
         var s = skjerm;
         if (k == K_OPP || k == K_NED) {
             var ned = k == K_NED ? 1 : -1;

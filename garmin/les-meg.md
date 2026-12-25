@@ -87,7 +87,7 @@ Målt i simulatoren med løypa i `felles/pakke/prove.okk`. Kartet på skjermen l
 | Klokke | Appen får | Brukt på det meste |
 |---|---|---|
 | Forerunner 965 | 763 kB | 92 kB |
-| Forerunner 265 | 763 kB | 91 kB |
+| Forerunner 265 | 763 kB | 104 kB |
 | Forerunner 965 med 60 poster | 763 kB | 184 kB |
 
 Tallene tar med den oppdiktede løperen i prøveutgaven, som bruker opptil 20 kB (mer på lange løp).
