@@ -38,7 +38,7 @@ Loggen kan hentes med kabel: `adb pull /sdcard/Android/data/no.stromberg.okart.m
 ## Bygging og prøver
 | Fil | Hva |
 |---|---|
-| `gradle.properties` | Navnet og den faste id-en til appen. Bare her |
+| `gradle.properties` | Navnet og den faste id-en til appen. Byggingen henter dem herfra |
 | `app/src/maal/` | Måleappen |
 | `app/src/testMaal/` | Prøver av utregningen, med oppdiktede logger |
 | `prov/emulator.sh`, `prov/maal.mjs` | Starter en emulator og gjør en hel måling utenfra: trykker, slår av skjermen og leser svaret |

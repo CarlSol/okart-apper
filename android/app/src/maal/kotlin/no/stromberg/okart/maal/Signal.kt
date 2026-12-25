@@ -39,7 +39,7 @@ class Signal(ctx: Context) {
     fun spill(slag: Slag): Utfall {
         val bruk = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
         val be = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(bruk).build()
-        val lov = lyd.requestAudioFocus(be) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        val lov = try { lyd.requestAudioFocus(be) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED } catch (e: RuntimeException) { false }
         val ristet = rist(slag.rist)
         var spilt = false
         var ut = 0

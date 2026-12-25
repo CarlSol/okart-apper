@@ -3,7 +3,7 @@
 // Med hvile «ja» tvinges telefonen i dyp hvile (Doze) etter ett minutt, og holdes der.
 import fs from 'node:fs'; import path from 'node:path'; import { execFile, execFileSync } from 'node:child_process'; import { setTimeout as vent } from 'node:timers/promises';
 const [apk, ut, min, hvile] = process.argv.slice(2), MIN = Number(min); if (!apk || !ut || !(MIN >= 5 && MIN <= 240) || !['ja', 'nei'].includes(hvile)) throw new Error('Bruk: maal.mjs <apk> <mappe> <minutter, 5 til 240> <ja eller nei>');
-const ID = 'no.stromberg.okart.maaling', SKJERM = `${ID}/no.stromberg.okart.maal.MaalActivity`, FILER = `/data/data/${ID}/files`, HVERT = Math.round(MIN * 60 / 12), HULL = 12;
+const ID = `${/^okart\.id=(.+)$/m.exec(fs.readFileSync(new URL('../gradle.properties', import.meta.url), 'utf8'))[1].trim()}.maaling`, SKJERM = `${ID}/no.stromberg.okart.maal.MaalActivity`, FILER = `/data/data/${ID}/files`, HVERT = Math.round(MIN * 60 / 12), HULL = 12;
 fs.mkdirSync(ut, { recursive: true });
 const adb = (...a) => execFileSync('adb', ['-s', 'emulator-5554', ...a], { maxBuffer: 2 ** 28, timeout: 60_000 }), sh = (...a) => adb('shell', ...a).toString().trim(), prov = (...a) => { try { return sh(...a); } catch (e) { console.log(`  (${a.join(' ')}: ${String(e.stderr || e.message).trim().slice(0, 160)})`); return ''; } };
 const si = s => console.log(`${new Date().toISOString().slice(11, 19)} ${s}`), bilde = navn => fs.writeFileSync(path.join(ut, `${navn}.png`), adb('exec-out', 'screencap', '-p')), dump = (navn, ...a) => fs.writeFileSync(path.join(ut, `${navn}.txt`), prov(...a));
