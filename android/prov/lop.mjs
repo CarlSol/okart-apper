@@ -399,7 +399,7 @@ function slutt() {
   const alt = adb('logcat', '-d', '-v', 'time').toString().split('\n');
   const vaare = alt.filter(l => /okart/i.test(l));
   fs.writeFileSync(path.join(ut, 'logcat.txt'), alt.filter(l => /okart|AndroidRuntime|AudioHardening|chromium|ActivityManager.*(kill|freez|Foreground)/i.test(l)).slice(-5000).join('\n'));
-  skal('appen krasjet aldri', !alt.some(l => /FATAL EXCEPTION|ANR in no\.stromberg/.test(l)));
+  skal('appen krasjet aldri', !alt.some(l => /AndroidRuntime.*Process: no\.stromberg|ANR in no\.stromberg/.test(l)) && !/reason=\d+ \((CRASH|ANR|APP CRASH)/.test(prov(`dumpsys activity exit-info ${ID}`))); // prøveverktøyet til Android krasjer av og til selv. Det er ikke oss;
   skal('stedet står aldri i loggen', !vaare.some(l => /\/okart/.test(l) && /-27\.4|65\.11/.test(l)));
   si(`punkter emulatoren ikke tok: ${feilet}`);
   const ok = krav.every(k => k[1]);
