@@ -607,31 +607,27 @@ class Postlop {
             return ut;
         }
         var forrige = s;
-        var i = nesteRad(INGEN_POST);
-        while (i != INGEN_POST) {
+        var rad = [] as Array<Number>; // sorteres mens den fylles. Å lete etter den neste hver gang tok så lang tid med 60 poster at klokka stoppet appen
+        for (var k = 0; k < maate.size(); k++) {
+            if (_p.slag[k] == SLAG_START || (_p.slag[k] == SLAG_MAAL && !tatt(k))) {
+                continue;
+            }
+            rad.add(k);
+            for (var n = rad.size() - 1; n > 0 && foer(k, rad[n - 1]); n--) {
+                rad[n] = rad[n - 1];
+                rad[n - 1] = k;
+            }
+        }
+        for (var n = 0; n < rad.size(); n++) {
+            var i = rad[n];
             if (tatt(i)) {
                 ut.add([i, tid[i] - forrige, tid[i] - s]);
                 forrige = tid[i];
             } else {
                 ut.add([i, -1, -1]);
             }
-            i = nesteRad(i);
         }
         return ut;
-    }
-
-    //! Raden som kommer etter post i i resultatet
-    private function nesteRad(i as Number) as Number {
-        var best = INGEN_POST;
-        for (var k = 0; k < maate.size(); k++) {
-            if (_p.slag[k] == SLAG_START || (_p.slag[k] == SLAG_MAAL && !tatt(k))) {
-                continue;
-            }
-            if ((i == INGEN_POST || foer(i, k)) && (best == INGEN_POST || foer(k, best))) {
-                best = k;
-            }
-        }
-        return best;
     }
 
     private function foer(i as Number, k as Number) as Boolean {

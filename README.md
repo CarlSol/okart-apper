@@ -8,7 +8,7 @@ Ingenting om løperen eller løpet blir sendt fra appene.
 |---|---|
 | `android/` | Android-appen. Først en måleapp, som sjekker om telefonen lar en app gå en time med skjermen av. Reglene for når en post er tatt, ligger i `regler/` |
 | `apple/` | iPhone og Apple Watch. Foreløpig bare reglene. Appene kommer |
-| `garmin/` | Garmin-klokker. Reglene for når en post er tatt, er skrevet, men ikke kompilert. Resten kommer |
+| `garmin/` | Klokkeappen til Garmin. Prøvd i simulatoren, ikke på en klokke ennå |
 | `felles/` | Det alle appene deler: fasiten de må svare likt med, broen til nettsiden (`bro/bro.md`), formatet på løypa, lydene, ordene og oppdiktede GPS-spor |
 | `skript/` | Vakten, som hindrer at noe privat havner her |
 

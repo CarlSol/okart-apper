@@ -261,7 +261,7 @@ class Skjerm extends WatchUi.View {
             if (i > 0) {
                 alle.add("");
             }
-            alle.addAll(Skrift.linjer(dc(), a[i] as String, f, b * 0.78));
+            alle.addAll(Skrift.linjer(dc(), a[i] as String, f, b * 0.75));
         }
         var lh = b * 0.066 * 1.28;
         var side = (b * 0.6 / lh).toNumber();
@@ -365,7 +365,7 @@ class Skjerm extends WatchUi.View {
         var b = _b;
         var l = a.lop as Postlop;
         var p = a.pakke as Pakke;
-        var r = l.resultat();
+        var r = a.rader;
         var side = 4;
         a.rullMaks = (r.size() + side - 1) / side;
         if (a.rull == 0) {

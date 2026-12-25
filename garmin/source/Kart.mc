@@ -82,7 +82,7 @@ class Kart {
         }
     }
 
-    //! Noen ruter eller ett nummer om gangen, så knappene og GPS-en ikke må vente
+    //! Noen ruter eller tre nummer om gangen, så knappene og GPS-en ikke må vente
     function litt() as Void {
         _gaar = false;
         var v = _v;
@@ -94,16 +94,18 @@ class Kart {
             do {
                 var i = _ko[0];
                 _ko = _ko.slice(1, null) as Array<Number>;
-                tegnRute(v, i);
+                try {
+                    tegnRute(v, i);
+                } catch (e) {
+                    Prove.si("ruten feilet: " + e.getErrorMessage()); // et hull i kartet er bedre enn at løpet stopper
+                }
             } while (_ko.size() > 0 && System.getTimer() - t < 60);
         } else if (_nr < tall.size()) {
-            var hva = _app.visesNummer(_nr);
-            if (hva) {
-                tall[_nr] = plasser(v, _nr);
-            }
-            _nr++;
-            while (_nr < tall.size() && !_app.visesNummer(_nr)) {
-                _nr++;
+            for (var n = 0; n < 3 && _nr < tall.size(); _nr++) {
+                if (_app.visesNummer(_nr)) {
+                    tall[_nr] = plasser(v, _nr);
+                    n++;
+                }
             }
         }
         if (_ko.size() == 0) {
@@ -131,17 +133,13 @@ class Kart {
         var s = (m * Math.sin(v.vinkel)).toFloat();
         var t = new Graphics.AffineTransform();
         t.setMatrix([c, s, o[0] - 0.5 * (c + s), -s, c, o[1] - 0.5 * (c - s)] as [Float, Float, Float, Float, Float, Float]);
-        var fra = bilde;
-        if (_app.amoled) { // klokka glatter ikke et bilde med fargetabell, så ruten går innom et lite lerret
-            var r = _rute;
-            if (r == null || r.getWidth() != side) {
-                r = Graphics.createBufferedBitmap({:width => side, :height => side}).get() as Graphics.BufferedBitmap;
-                _rute = r;
-            }
-            r.getDc().drawBitmap(0, 0, bilde);
-            fra = r;
+        var r = _rute; // klokka kan ikke dreie et bilde med fargetabell, så ruten går innom et lite lerret
+        if (r == null || r.getWidth() != side) {
+            r = Graphics.createBufferedBitmap({:width => side, :height => side}).get() as Graphics.BufferedBitmap;
+            _rute = r;
         }
-        ((_lerret as Graphics.BufferedBitmap).getDc()).drawBitmap2(0, 0, fra, {:transform => t, :filterMode => _app.amoled ? Graphics.FILTER_MODE_BILINEAR : Graphics.FILTER_MODE_POINT});
+        r.getDc().drawBitmap(0, 0, bilde);
+        ((_lerret as Graphics.BufferedBitmap).getDc()).drawBitmap2(0, 0, r, {:transform => t, :filterMode => _app.amoled ? Graphics.FILTER_MODE_BILINEAR : Graphics.FILTER_MODE_POINT});
     }
 
     function tegn(dc as Graphics.Dc) as Void {

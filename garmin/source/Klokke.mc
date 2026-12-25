@@ -106,6 +106,7 @@ class Klokke {
     var okt as Okt = new Okt();
     var sted as Array<Float>? = null; // [x, y, feil]
     var stedTid as Number = 0;
+    var rader as Array<Array<Number>> = [] as Array<Array<Number>>; // tid per strekk
     var gpsBorte as Boolean = false;
     var visning as Number = V_STREKK;
     var post as Number = 0; // den det gjelder på «Post tatt» og «Feil post»
@@ -149,6 +150,9 @@ class Klokke {
         til = 0;
         fra = Tid.ms();
         valg = linjer(s);
+        if (s == S_RESULTAT) {
+            rader = (lop as Postlop).resultat();
+        }
         gps(s == S_FAATT || s == S_HENTER || s == S_SEDEG || s == S_KLAR || iGang());
         kart.klargjor(); // tegner neste strekk mens «Post 3» står
         Prove.si("skjerm " + s);
@@ -369,7 +373,7 @@ class Klokke {
                 if (Prove.hentRute(k, i)) {
                     return true;
                 }
-                Communications.makeImageRequest(TJENER + "/k/b/" + _billett + "/" + k + "/" + i + ".png", amoled ? {"f" => "1"} : null, {
+                Communications.makeImageRequest(TJENER + "/k/b/" + _billett + "/" + k + "/" + i + (amoled ? ".png?f=1" : ".png"), null, {
                     :maxWidth => side,
                     :maxHeight => side,
                     :palette => (d as Dictionary)[amoled ? "fe" : "f"] as Array<Number>,
