@@ -8,8 +8,8 @@ Ingenting om løperen eller løpet blir sendt fra appene.
 |---|---|
 | `android/` | Android-appen. Først en måleapp, som sjekker om telefonen lar en app gå en time med skjermen av |
 | `apple/` | iPhone og Apple Watch (kommer) |
-| `garmin/` | Garmin-klokker (kommer) |
-| `felles/` | Fasit, formater, lyder og ord som alle appene bruker (kommer) |
+| `garmin/` | Garmin-klokker. Reglene for når en post er tatt, er skrevet, men ikke kompilert. Resten kommer |
+| `felles/` | Fasiten som alle appene må svare likt med. Formater, lyder og ord kommer |
 | `skript/` | Vakten, som hindrer at noe privat havner her |
 
 ## Komme i gang

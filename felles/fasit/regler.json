@@ -1,0 +1,18 @@
+{
+  "ring": 20,
+  "vid": 25,
+  "bra": 15,
+  "darlig": 25,
+  "grov": 25,
+  "inner": 0.75,
+  "kort": 2,
+  "lenge": 8,
+  "minst": 10,
+  "fart": 8,
+  "slark": 10,
+  "uten": 1.2,
+  "hopp": 15,
+  "hull": 12,
+  "vindu": 20,
+  "ute": 1.6
+}
