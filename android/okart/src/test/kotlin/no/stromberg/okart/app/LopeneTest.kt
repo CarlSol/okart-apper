@@ -16,6 +16,8 @@ import java.io.File
 
 private fun felles(fil: String) = JSONObject(File("../../felles/$fil").readText())
 
+private fun JSONObject.navn(): Set<String> = keys().asSequence().toSet()
+
 private fun JSONArray.liste(): List<Any?> = (0 until length()).map { get(it) }
 
 /** En telefon som bare skriver ned det løpet ber om. */
@@ -257,12 +259,12 @@ class LopeneTest {
     @Test
     fun `ristingen er den samme som i broen`() {
         val lyder = bro.getJSONObject("lyder")
-        assertEquals(lyder.keySet(), RIST.keys - "borte")
-        for (navn in lyder.keySet()) assertEquals(lyder.getJSONObject(navn).getJSONArray("rist").liste().map { (it as Number).toLong() }, RIST.getValue(navn))
+        assertEquals(lyder.navn(), RIST.keys - "borte")
+        for (navn in lyder.navn()) assertEquals(lyder.getJSONObject(navn).getJSONArray("rist").liste().map { (it as Number).toLong() }, RIST.getValue(navn))
     }
 
     @Test
     fun `appen sier at den kan alt i eksemplet`() {
-        assertEquals(kall("app.hei").getJSONObject("svar").getJSONObject("data").getJSONObject("kan").keySet(), Bro.KAN.toSet())
+        assertEquals(kall("app.hei").getJSONObject("svar").getJSONObject("data").getJSONObject("kan").navn(), Bro.KAN.toSet())
     }
 }
