@@ -5,6 +5,7 @@ on:
     paths: ['garmin/**', 'felles/fasit/**', '.github/workflows/garmin.yml']
   pull_request:
     paths: ['garmin/**', 'felles/fasit/**', '.github/workflows/garmin.yml']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

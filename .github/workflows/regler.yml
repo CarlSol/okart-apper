@@ -6,6 +6,7 @@ on:
     paths: ['android/regler/**', 'apple/Regler/**', 'felles/fasit/**', 'felles/plass/**', '.github/workflows/regler.yml']
   pull_request:
     paths: ['android/regler/**', 'apple/Regler/**', 'felles/fasit/**', 'felles/plass/**', '.github/workflows/regler.yml']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
