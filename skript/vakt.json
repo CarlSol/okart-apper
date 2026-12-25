@@ -1,0 +1,16 @@
+{
+  "om": "Det vakten slipper gjennom. Forklart i vakt.mjs.",
+  "rot": ["LICENSE", "NOTICE", "README.md", "SIKKERHET.md", ".gitignore", ".gitattributes"],
+  "mapper": {
+    ".githooks": [""],
+    ".github": [".yml", ".md"],
+    "skript": [".mjs", ".json"],
+    "felles": [".json", ".md", ".mjs", ".js", ".html", ".css", ".wav", ".okk"],
+    "garmin": [".xml", ".jungle", ".mc", ".mjs", ".json", ".md", ".png"],
+    "apple": [".swift", ".yml", ".plist", ".entitlements", ".xcprivacy", ".xcstrings", ".strings", ".json", ".md", ".png"],
+    "android": [".kt", ".kts", ".xml", ".properties", ".html", ".mjs", ".sh", ".json", ".md", ".png"]
+  },
+  "storst": 300000,
+  "epost": ["noreply@anthropic.com", "noreply@github.com"],
+  "godkjent": []
+}

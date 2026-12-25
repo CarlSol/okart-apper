@@ -1,0 +1,16 @@
+# Det byggingen lager
+build/
+.gradle/
+.kotlin/
+local.properties
+ut/
+DerivedData/
+*.xcodeproj/
+
+# Nøkler hører aldri hjemme her. Vakten stopper dem også
+*.jks
+*.keystore
+*.p12
+*.p8
+*.der
+.env*

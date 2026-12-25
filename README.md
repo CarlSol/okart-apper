@@ -1,0 +1,30 @@
+# O-kart, apper for telefon og klokke
+
+O-kart lager orienteringskart i nettleseren, gratis og for barneidrett. Her ligger appene som trengs når skjermen skal være av: de følger løperen, piper og vibrerer når en post er funnet.
+
+Ingenting om løperen eller løpet blir sendt fra appene.
+
+| Mappe | Hva |
+|---|---|
+| `android/` | Android-appen. Først en måleapp, som sjekker om telefonen lar en app gå en time med skjermen av |
+| `apple/` | iPhone og Apple Watch (kommer) |
+| `garmin/` | Garmin-klokker (kommer) |
+| `felles/` | Fasit, formater, lyder og ord som alle appene bruker (kommer) |
+| `skript/` | Vakten, som hindrer at noe privat havner her |
+
+## Komme i gang
+Slå på vakten én gang etter at du har hentet prosjektet. Da ser den over alt før hver commit:
+
+```
+git config core.hooksPath .githooks
+```
+
+Alt bygges og prøves på GitHub. Se `android/les-meg.md` for måleappen.
+
+## Skal du bidra?
+- Bruk GitHubs anonyme e-postadresse i commits. Vakten stopper andre.
+- Legg aldri inn kart fra klubber, ekte GPS-spor, navn på barn, nøkler eller passord.
+- Skriv kommentarer og tekst på enkel norsk.
+
+## Lisens
+Apache 2.0, se `LICENSE`. Du kan bruke og endre koden, også i egne apper, men teksten i `NOTICE` må følge med. Du får ikke bruke navnet O-kart.
