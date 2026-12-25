@@ -450,7 +450,7 @@ class Skall : Activity(), Skjermen {
         /** Trykk på varselet. */
         const val LOPET = "no.stromberg.okart.LOPET"
         private const val SIDEN = "siden"
-        private const val MINST = 98 // den eldste nettvisningen siden virker i
+        private const val MINST = 108 // den eldste nettvisningen siden virker i
         private const val LOV = 1
         private const val FIL = 2
     }

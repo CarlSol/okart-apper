@@ -116,7 +116,7 @@ adb('install', '-r', prove);
 si(`nettvisning: ${prov('dumpsys webviewupdate').match(/Current WebView package.*/)?.[0]}`);
 
 const utgave = Number(prov('dumpsys webviewupdate').match(/Current WebView package.*?, (\d+)\./)?.[1]);
-if (utgave < 98) {
+if (utgave < 108) {
   await del('For gammel nettvisning', async () => {
     sh(`am start -W -n ${ID}/${KODE}.Skall`);
     await vent(6000);
