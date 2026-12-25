@@ -232,6 +232,7 @@ class Skall : Activity(), Skjermen {
         if (v != null && beskjed == null && v.canGoBack()) v.goBack() else moveTaskToBack(true)
     }
 
+    @SuppressLint("GestureBackNavigation") // fra Android 13 går det gjennom onBackInvokedDispatcher, se onCreate
     @Deprecated("Brukes før Android 13")
     override fun onBackPressed() = tilbake()
 
