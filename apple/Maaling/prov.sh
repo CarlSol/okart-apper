@@ -16,7 +16,7 @@ xcrun simctl boot "$SIM"; xcrun simctl bootstatus "$SIM" > /dev/null
 xcrun simctl spawn "$SIM" defaults write -g AppleLanguages -array nb-NO
 xcrun simctl spawn "$SIM" defaults write -g AppleLocale nb_NO
 xcrun simctl shutdown "$SIM"; xcrun simctl boot "$SIM"; xcrun simctl bootstatus "$SIM" > /dev/null
-trap 'xcrun simctl shutdown "$SIM" || true' EXIT
+trap 'xcrun simctl shutdown "$SIM" || true; rm -rf "$UT/bygg" "$UT/prove.xcresult"' EXIT
 
 # En tur fram og tilbake midt i Atlanterhavet, to meter i sekundet
 gaa() { xcrun simctl location "$SIM" start --speed=2 --interval=1 0,-30 0.02,-30 0,-30; }
@@ -28,10 +28,11 @@ APP="$UT/bygg/Build/Products/Debug-iphonesimulator/OkartMaaling.app"
 
 echo "::group::Bilder av skjermene"
 xcrun simctl install "$SIM" "$APP"
-xcrun simctl status_bar "$SIM" override --time 12:00 --batteryLevel 80 --batteryState discharging
+xcrun simctl status_bar "$SIM" override --batteryLevel 80 --batteryState discharging
 for UTSEENDE in light dark; do for SKRIFT in large accessibility-extra-extra-large; do
   xcrun simctl ui "$SIM" appearance "$UTSEENDE"; xcrun simctl ui "$SIM" content_size "$SKRIFT"
   for VIS in start leter gaar spor svar nei vetikke ulov; do for BUNN in "" -bunn; do
+    case "$VIS$BUNN" in leter-bunn|nei-bunn|vetikke-bunn) continue;; esac # det samme som et annet bilde
     xcrun simctl launch --terminate-running-process "$SIM" "$ID" -vis "$VIS" $BUNN > /dev/null
     sleep 3
     xcrun simctl io "$SIM" screenshot "$UT/bilder/$VIS$BUNN-$UTSEENDE-${SKRIFT%%-*}.png" 2> /dev/null
@@ -69,5 +70,4 @@ xcrun xcresulttool export attachments --path "$UT/prove.xcresult" --output-path 
 cp "$(mappe)/Library/Application Support/maaling/"*.txt "$UT/logg/" || true
 cat "$UT/logg/rapport.txt" || true
 echo "::endgroup::"
-rm -rf "$UT/bygg" "$UT/prove.xcresult"
 exit $FEIL
