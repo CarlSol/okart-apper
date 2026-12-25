@@ -16,7 +16,8 @@ const rull = ned => sh('input', 'swipe', '540', ned ? '1500' : '700', '540', ned
 const fase = () => prov('cat', `${FILER}/tilstand.txt`).split(' ')[0];
 
 // ---------- gjør klar ----------
-adb('root'); await vent(3000); adb('wait-for-device'); const versjon = `${sh('getprop', 'ro.build.version.release')} (${sh('getprop', 'ro.build.id')}), nivå ${sh('getprop', 'ro.build.version.sdk')}`; si(`Android ${versjon}, ${MIN} minutter, dyp hvile: ${hvile}`);
+for (let i = 0; ; i++) { try { adb('root'); break; } catch (e) { if (i > 8) throw e; await vent(5000); } } await vent(3000); // en ny emulator kan si nei de første sekundene
+ adb('wait-for-device'); const versjon = `${sh('getprop', 'ro.build.version.release')} (${sh('getprop', 'ro.build.id')}), nivå ${sh('getprop', 'ro.build.version.sdk')}`; si(`Android ${versjon}, ${MIN} minutter, dyp hvile: ${hvile}`);
 prov('settings', 'put', 'global', 'stay_on_while_plugged_in', '0'); prov('settings', 'put', 'system', 'screen_off_timeout', '600000'); prov('cmd', 'location', 'set-location-enabled', 'true'); sh('dumpsys', 'battery', 'unplug'); prov('cmd', 'media_session', 'volume', '--stream', '3', '--set', '12');
 if (+sh('getprop', 'ro.build.version.sdk') >= 37) prov('cmd', 'audio', 'set-enable-hardening', 'throw'); // stum lyd fra bakgrunnen blir en feil vi ser
 adb('install', '-r', '-g', apk); adb('logcat', '-c');
@@ -26,6 +27,7 @@ let lat = 10, feil = 0, sendt = 0; const gaa = setInterval(() => { lat += 2.5 / 
 let ok = false; try {
   // ---------- målingen ----------
   sh('am', 'start', '-W', '-n', SKJERM, '--ei', 'minutter', String(MIN), '--ei', 'hvert', String(HVERT)); await vent(3000); bilde('1-start'); await trykk('Start måling');
+  for (let i = 0; i < 4 && !fase(); i++) { await vent(4000); if (!fase() && skjerm().some(q => q.tekst === 'Start måling')) await trykk('Start måling'); } // like etter oppstart kan et systemvindu ligge oppå og ta det første trykket
   for (let i = 0; fase() !== 'gaar'; i++) { if (i > 60) { bilde('leter'); throw new Error(`Målingen kom ikke i gang. Fase: «${fase()}». Se leter.png.`); } await vent(2000); }
   await vent(2000); bilde('2-underveis'); sh('input', 'keyevent', '223'); await vent(3000); si(`skjermen: ${prov('dumpsys', 'power').match(/mWakefulness=\w+/)?.[0]}`);
   const start = Date.now(); let tvunget = hvile === 'nei', midt = false; while (fase() === 'gaar') {
