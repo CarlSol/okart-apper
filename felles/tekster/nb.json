@@ -29,6 +29,12 @@
   "uten_nett_tittel": "Du er uten nett",
   "uten_nett_tekst": "Åpne O-kart én gang med nett, så virker det i skogen.",
   "prov_igjen": "Prøv igjen",
+  "inn_epost_tittel": "Bruk e-posten din",
+  "inn_epost_tekst": "I appen logger du inn med en kode på e-post. Bruk den samme adressen, så er kartene dine der.",
+  "greit": "Greit",
+  "lagret": "Lagret i Nedlastinger",
+  "ikke_lagret": "Filen ble ikke lagret. Er telefonen full?",
+  "ingen_app": "Telefonen har ingen app som kan åpne dette.",
   "gammel_nettvisning_tittel": "Telefonen trenger en oppdatering",
   "gammel_nettvisning_tekst": "Oppdater «Android System WebView» i Google Play, og åpne O-kart igjen."
 }

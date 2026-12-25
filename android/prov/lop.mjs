@@ -1,0 +1,375 @@
+// Løper hele løp med prøveutgaven av O-kart i emulator, utenfra: skjermen av, uten nett, og med appen stoppet midt i. Ser også at et fremmed sted ikke når broen, og tar skjermbilder.
+// node android/prov/lop.mjs <okart-prove.apk> <okart.apk> <mappe til resultatet>
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFile, execFileSync } from 'node:child_process';
+import { setTimeout as vent } from 'node:timers/promises';
+
+const [prove, ekte, ut] = process.argv.slice(2);
+if (!prove || !ekte || !ut) throw new Error('Bruk: lop.mjs <okart-prove.apk> <okart.apk> <mappe>');
+const FAST = /^okart\.id=(.+)$/m.exec(fs.readFileSync(new URL('../gradle.properties', import.meta.url), 'utf8'))[1].trim();
+const ID = `${FAST}.prove`, KODE = 'no.stromberg.okart.app', VAAR = 'https://omap.stromberg.no', HAV = `${VAAR}/vis?prove=1&hav=1`;
+const LOP = JSON.parse(fs.readFileSync(new URL('../../felles/spor/lop.json', import.meta.url), 'utf8')).lop;
+fs.mkdirSync(ut, { recursive: true });
+
+// ---------- telefonen ----------
+const adb = (...a) => execFileSync('adb', ['-s', 'emulator-5554', ...a], { maxBuffer: 2 ** 28, timeout: 90_000 });
+const sh = kommando => adb('shell', kommando).toString().trim();
+const prov = kommando => { try { return sh(kommando); } catch (e) { return `${e.stdout ?? ''}`.trim(); } };
+const si = tekst => console.log(`${new Date().toISOString().slice(11, 19)} ${tekst}`);
+const bilde = navn => fs.writeFileSync(path.join(ut, `${navn}.png`), adb('exec-out', 'screencap', '-p'));
+const NIVAA = () => Number(sh('getprop ro.build.version.sdk'));
+
+/** Tekstene på skjermen, også i systemets egne vinduer. */
+function skjerm() {
+  prov('uiautomator dump /sdcard/skjerm.xml');
+  return [...prov('cat /sdcard/skjerm.xml').matchAll(/<node [^>]*?text="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)].map(([, tekst, a, b, c, d]) => ({ tekst, x: (+a + +c) >> 1, y: (+b + +d) >> 1 }));
+}
+async function trykk(ord, ganger = 6) {
+  for (let i = 0; i < ganger; i++) {
+    const treff = skjerm().find(q => ord.includes(q.tekst));
+    if (treff) { sh(`input tap ${treff.x} ${treff.y}`); si(`trykket «${treff.tekst}»`); await vent(1500); return true; }
+    await vent(1000);
+  }
+  return false;
+}
+const skjermAv = async () => { sh('input keyevent 223'); await vent(1500); si(`skjermen: ${prov('dumpsys power').match(/mWakefulness=\w+/)?.[0]}`); };
+const skjermPaa = async () => { sh('input keyevent 224'); await vent(1000); prov('wm dismiss-keyguard'); await vent(1500); };
+const nett = async paa => { sh(`cmd connectivity airplane-mode ${paa ? 'disable' : 'enable'}`); await vent(paa ? 15_000 : 4000); si(paa ? 'nettet er på' : 'flymodus'); };
+const pid = navn => prov(`pidof ${navn}`).split(' ')[0];
+
+/** Venter til f() gir noe sant. */
+async function til(hva, f, sekunder = 30) {
+  for (let i = 0; i < sekunder * 2; i++) { const svar = await f(); if (svar) return svar; await vent(500); }
+  throw new Error(`Ventet ${sekunder} s på: ${hva}`);
+}
+
+// ---------- siden inni appen ----------
+/** Kjører kode i siden, gjennom prøveutgavens kabel. Kobler til på nytt hver gang, for siden og prosessen byttes ut underveis. */
+async function cdp(jobb) {
+  const nr = pid(ID);
+  if (!nr) throw new Error('Appen kjører ikke');
+  adb('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${nr}`);
+  const sider = await (await fetch('http://127.0.0.1:9333/json')).json(), side = sider.find(s => s.type === 'page');
+  if (!side) throw new Error('Fant ingen side');
+  const ws = new WebSocket(side.webSocketDebuggerUrl), venter = new Map(), hendt = [];
+  let nummer = 0;
+  await new Promise((ja, nei) => { ws.onopen = ja; ws.onerror = () => nei(new Error('Får ikke kontakt med siden')); });
+  ws.onmessage = ({ data }) => { const m = JSON.parse(data); if (m.id) venter.get(m.id)?.(m); else hendt.push(m); };
+  const be = (method, params = {}) => new Promise((ja, nei) => { const id = ++nummer; venter.set(id, m => (m.error ? nei(new Error(m.error.message)) : ja(m.result))); ws.send(JSON.stringify({ id, method, params })); setTimeout(() => nei(new Error(`${method} svarte ikke`)), 20_000); });
+  try { return await jobb(be, hendt); } finally { ws.close(); }
+}
+const js = (kode, felt = {}) => cdp(async be => { const { result, exceptionDetails } = await be('Runtime.evaluate', { expression: kode, awaitPromise: true, returnByValue: true, ...felt }); if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text); return result.value; });
+const jsEller = async (kode, ellers = null) => { try { return await js(kode); } catch { return ellers; } };
+const gaaTil = async (adresse, klar, sekunder = 30) => { await js(`setTimeout(() => { location.href = ${JSON.stringify(adresse)}; }, 50); 1`); await vent(1000); return til(`${adresse} er åpen`, () => jsEller(klar), sekunder); };
+
+// ---------- løperen ----------
+/** Følger punktene i et spor, ett i sekundet. Uten et spor står løperen stille ved starten. */
+const loper = { punkter: LOP[0].punkter, nr: 0, staar: true };
+let feilet = 0;
+setInterval(() => {
+  const { punkter } = loper, [, lon, lat] = punkter[Math.min(loper.nr, punkter.length - 1)];
+  if (!loper.staar) loper.nr++;
+  execFile('adb', ['-s', 'emulator-5554', 'emu', 'geo', 'fix', String(lon), String(lat), '10', '12'], { timeout: 5000 }, e => { if (e) feilet++; });
+}, 1000).unref();
+const klar = nr => Object.assign(loper, { punkter: LOP[nr].punkter, nr: 0, staar: true });
+const sekund = () => loper.nr;
+
+/** Det siste løpet, rett fra filene til appen. Slik ser vi det uten å vekke noe. */
+function tilstand() {
+  const fil = prov(`ls -t /data/data/${ID}/files/lop/*.tilstand | head -1`);
+  try { return JSON.parse(prov(`cat ${fil}`)); } catch { return null; }
+}
+const tatt = () => Object.keys(tilstand()?.tilstand.tatt ?? {}).length;
+const logg = () => prov('logcat -d -v time -s okart:I').split('\n').filter(l => / okart/.test(l) || /\/okart/.test(l));
+const antall = (linjer, navn) => linjer.filter(l => l.includes(`signal ${navn} spilt=true`)).length;
+
+/** Starter løpet i siden, og ser at appen følger det. */
+async function start() {
+  await til('Start kan trykkes', () => jsEller(`!document.querySelector('#start').hidden && !document.querySelector('#start').disabled`), 60);
+  adb('logcat', '-c');
+  await js(`document.querySelector('#start').click()`);
+  await til('løpet går', () => jsEller(`document.title === 'går'`));
+  loper.staar = false;
+}
+
+// ---------- resultatene ----------
+const krav = [];
+const skal = (navn, ok, maalt = '') => { krav.push([navn, !!ok, String(maalt)]); si(`${ok ? 'ja ' : 'NEI'} ${navn}${maalt === '' ? '' : `: ${maalt}`}`); };
+async function del(navn, f) {
+  si(`---------- ${navn}`);
+  try { await f(); } catch (e) { skal(navn, false, e.message.split('\n')[0]); try { bilde(`feil-${navn.replace(/\W+/g, '-')}`); } catch { /* emulatoren svarer ikke */ } console.log(e.stack); }
+}
+
+for (let i = 0; ; i++) { try { adb('root'); break; } catch (e) { if (i > 8) throw e; await vent(5000); } }
+await vent(3000);
+adb('wait-for-device');
+const versjon = `Android ${sh('getprop ro.build.version.release')}, nivå ${NIVAA()}`;
+si(versjon);
+prov('settings put global stay_on_while_plugged_in 0');
+prov('settings put system screen_off_timeout 600000');
+prov('cmd location set-location-enabled true');
+prov('dumpsys battery unplug');
+prov('cmd media_session volume --stream 3 --set 12');
+if (NIVAA() >= 37) prov('cmd audio set-enable-hardening throw'); // stum lyd fra bakgrunnen blir en feil vi ser
+adb('install', '-r', prove);
+si(`nettvisning: ${prov('dumpsys webviewupdate').match(/Current WebView package.*/)?.[0]}`);
+
+await del('Første gang', async () => {
+  sh(`am start -W -n ${ID}/${KODE}.Proveloype`);
+  await til('prøveløypa er åpen', () => jsEller('document.documentElement.dataset.klar'), 60);
+  bilde('01-proveloype');
+  skal('siden får vite hva appen kan', await js('document.documentElement.dataset.klar') === '8');
+  await js(`document.querySelector('#lov').click()`);
+  await vent(2500);
+  bilde('02-spor-om-posisjon');
+  await trykk(['While using the app', 'WHILE USING THE APP', 'Only while using the app']);
+  await vent(1500);
+  bilde('03-spor-om-varsler');
+  if (NIVAA() >= 33) await trykk(['Allow', 'ALLOW']);
+  await til('siden fikk ja', () => jsEller(`!document.querySelector('#start').hidden`));
+  skal('løperen ga lov, og siden fikk vite det', true);
+  await til('posisjonen er klar', () => jsEller(`!document.querySelector('#start').disabled`), 60);
+  bilde('04-klar-til-start');
+});
+
+await del('Broen', async () => {
+  await gaaTil(`${VAAR}/bro/prove/?auto`, `['bestått', 'feilet'].includes(document.title)`, 90);
+  const resultat = await js('window.resultat'), galt = resultat.filter(r => !r.ok);
+  fs.writeFileSync(path.join(ut, 'broen.json'), JSON.stringify(resultat, null, 1));
+  skal('alle kallene i broen svarer riktig', !galt.length && resultat.length > 30, `${resultat.length} prøver, ${galt.map(g => `${g.navn}: ${g.feil}`).join('. ') || 'ingen feil'}`);
+  bilde('05-broen');
+  const fil = prov('ls /sdcard/Download');
+  skal('filen fra siden ble lagret i Nedlastinger', /Prøve.*\.gpx/.test(fil), fil.replaceAll('\n', ', '));
+});
+
+await del('Fremmede steder', async () => {
+  // En ramme fra vår egen adresse har kanskje broen, men får aldri svar
+  const ramme = await js(`(async () => {
+    const f = document.createElement('iframe'); f.src = '/bro/prove/index.html'; document.body.append(f); await new Promise(ok => { f.onload = ok; });
+    const bro = f.contentWindow.okartApp; if (!bro) return 'finnes ikke';
+    let svar = 'ingen svar'; bro.onmessage = h => { svar = h.data; };
+    bro.postMessage(JSON.stringify({ v: 1, id: 1, hva: 'app.hei', data: {} })); await new Promise(ok => setTimeout(ok, 3000)); f.remove(); return svar;
+  })()`);
+  skal('en ramme inni siden får ikke svar på broen', ['finnes ikke', 'ingen svar'].includes(ramme), ramme);
+  // Et ekte fremmed sted i en ramme
+  const fremmed = await cdp(async (be, hendt) => {
+    await be('Page.enable');
+    await be('Runtime.enable');
+    await be('Runtime.evaluate', { expression: `(async () => { const f = document.createElement('iframe'); f.id = 'fremmed'; f.src = 'https://example.com/'; document.body.append(f); await new Promise(ok => { f.onload = ok; setTimeout(ok, 15000); }); })()`, awaitPromise: true });
+    await vent(1500);
+    const sted = hendt.filter(h => h.method === 'Runtime.executionContextCreated').map(h => h.params.context).find(c => c.origin === 'https://example.com');
+    if (!sted) return 'fant ikke rammen';
+    return (await be('Runtime.evaluate', { expression: `location.origin + ' ' + typeof window.okartApp`, contextId: sted.id, returnByValue: true })).result.value;
+  });
+  skal('et fremmed sted ser ikke broen', fremmed === 'https://example.com undefined', fremmed);
+  // En lenke til et fremmed sted åpnes i nettleseren, og ikke i appen
+  await js(`document.getElementById('fremmed').remove(); const a = document.createElement('a'); a.href = 'https://example.com/'; a.textContent = 'x'; document.body.append(a); a.click(); 1`);
+  await vent(6000);
+  const oppe = prov('dumpsys activity activities').match(/(?:topResumedActivity|mResumedActivity)[^\n]*/)?.[0] ?? '';
+  const her = await jsEller('location.href', 'fikk ikke svar');
+  skal('en lenke til et fremmed sted åpnes i nettleseren', oppe && !oppe.includes(ID) && her.startsWith(VAAR), oppe.match(/u0 (\S+)/)?.[1]);
+  sh(`am start -W -n ${ID}/${KODE}.Skall`);
+  await vent(1500);
+  // Selv når noen tvinger nettvisningen dit, blir den ikke stående der
+  await cdp(be => be('Page.navigate', { url: 'https://example.com/' }).catch(() => {}));
+  await vent(8000);
+  const etter = await jsEller('location.href', '');
+  skal('et fremmed sted blir aldri stående i appen', etter.startsWith(VAAR), etter);
+});
+
+await del('Den ekte siden', async () => {
+  await gaaTil(`${VAAR}/inn`, `!!document.querySelector('#f') && document.readyState === 'complete'`, 60);
+  await vent(3000);
+  bilde('06-innlogging');
+  const google = await jsEller(`!!document.querySelector('#google')?.offsetParent`);
+  si(`knappen for Google synes: ${google}`);
+  await js(`location.href = '/inn/google?til=%2F'; 1`);
+  await vent(2500);
+  bilde('07-google');
+  skal('innlogging med Google åpnes ikke i appen, og løperen får vite hvorfor', skjerm().some(q => q.tekst === 'Bruk e-posten din') && (await js('location.pathname')) === '/inn');
+  await trykk(['Greit']);
+  prov('cmd uimode night yes');
+  prov('settings put system font_scale 1.5');
+  await vent(3000);
+  bilde('08-innlogging-stor-og-mork');
+  await nett(false);
+  await js(`location.href = '/personvern'; 1`);
+  await vent(4000);
+  bilde('09-uten-nett-stor-og-mork');
+  skal('uten nett sier appen det selv', skjerm().some(q => q.tekst === 'Du er uten nett'));
+  prov('cmd uimode night no');
+  prov('settings put system font_scale 1.0');
+  await vent(2500);
+  bilde('10-uten-nett');
+  await nett(true);
+  await trykk(['Prøv igjen']);
+  await til('siden kommer når nettet er tilbake', () => jsEller(`location.pathname === '/personvern' && document.readyState === 'complete'`), 40);
+  await vent(1500);
+  skal('siden kommer når nettet er tilbake', !skjerm().some(q => q.tekst === 'Du er uten nett'));
+  bilde('11-nettet-er-tilbake');
+});
+
+await del('Løp 1, skjermen av og dyp hvile', async () => {
+  klar(1);
+  await gaaTil(HAV, 'document.documentElement.dataset.klar');
+  await start();
+  await vent(2000);
+  bilde('12-lopet-gaar');
+  prov('cmd statusbar expand-notifications');
+  await vent(2000);
+  bilde('13-varselet');
+  prov('cmd statusbar collapse');
+  await skjermAv();
+  await vent(5000);
+  si(`dyp hvile: ${prov('dumpsys deviceidle force-idle deep')}`);
+  await til('løpet er slutt', () => tilstand()?.tilstand.slutt, 240);
+  await vent(4000);
+  const l = logg(), t = tilstand().tilstand, spor = Number(prov(`cat /data/data/${ID}/files/lop/*.spor | wc -l`));
+  fs.writeFileSync(path.join(ut, 'lop1.txt'), `${JSON.stringify(t, null, 1)}\n${l.join('\n')}`);
+  skal('alle postene og målet ble tatt av GPS-en med skjermen av', Object.values(t.tatt).length === 4 && Object.values(t.tatt).every(q => q.hvordan === 'gps'), JSON.stringify(Object.values(t.tatt).map(q => Math.round((q.tid - t.start) / 1000))));
+  skal('lydene ble spilt: start, feil post, tre poster og mål', antall(l, 'start') === 1 && antall(l, 'feil') === 1 && antall(l, 'post') === 3 && antall(l, 'mål') === 1, l.filter(q => q.includes('signal')).map(q => q.split('signal ')[1]).join(' | '));
+  skal('GPS-en hadde ingen hull', !t.hull.length && spor > 140, `${spor} målinger, ${t.hull.length} hull`);
+  skal('tjenesten slutter når løpet er slutt', !/isForeground=true/.test(prov(`dumpsys activity services ${ID}`)));
+  prov('dumpsys deviceidle unforce');
+  await skjermPaa();
+  prov('cmd statusbar expand-notifications');
+  await vent(2000);
+  bilde('14-i-maal-varsel');
+  prov('cmd statusbar collapse');
+  await vent(1000);
+  await til('siden viser resultatet', () => jsEller(`document.title === 'slutt'`));
+  bilde('15-resultatet');
+  skal('siden viser resultatet når skjermen slås på', true, await js(`document.querySelector('#svar').textContent`));
+});
+
+await del('Løp 2, uten nett, og appen stoppes to ganger', async () => {
+  klar(0);
+  await gaaTil(HAV, 'document.documentElement.dataset.klar');
+  await til('siden er lagret på telefonen', () => jsEller(`(async () => (await navigator.serviceWorker.getRegistration('/vis?prove=1'))?.active?.state === 'activated')()`));
+  await nett(false);
+  await js('setTimeout(() => location.reload(), 50); 1');
+  await vent(2500);
+  await til('siden åpner uten nett', () => jsEller('document.documentElement.dataset.klar'));
+  skal('siden åpner uten nett', true);
+  if (await js(`document.title === 'slutt'`)) await js(`document.querySelector('#igjen').click()`);
+  await start();
+  await skjermAv();
+
+  // Android dreper prosessen til løpet
+  await til('post 1', () => tatt() >= 1, 90);
+  loper.staar = true;
+  const gammel = pid(`${ID}:lop`);
+  sh(`kill -9 ${gammel}`);
+  si(`stoppet prosessen til løpet ved ${sekund()} s`);
+  const foer = tilstand();
+  let svar = '';
+  for (let i = 0; i < 60 && !svar; i++) { await vent(1000); svar = logg().find(l => l.includes('etter stopp'))?.split('etter stopp: ')[1] ?? ''; }
+  si(`etter stopp: ${svar || 'ingenting på 60 s'}`);
+  skal('løpet er lagret når prosessen dør', foer?.tilstand.slutt === null && Object.keys(foer.tilstand.tatt).length === 1);
+  if (svar !== 'følger løpet igjen') {
+    await skjermPaa();
+    prov('cmd statusbar expand-notifications');
+    await vent(2000);
+    bilde('16-telefonen-stoppet');
+    if (svar) skal('telefonen sier fra når den har stoppet appen', skjerm().some(q => q.tekst === 'Telefonen stoppet O-kart'));
+    if (!await trykk(['Telefonen stoppet O-kart'], 2)) { prov('cmd statusbar collapse'); sh(`am start -W -n ${ID}/${KODE}.Skall`); }
+    await til('løpet går igjen', () => jsEller(`document.title === 'går'`), 40);
+    bilde('17-gaar-igjen');
+    await skjermAv();
+  }
+  skal('løpet går videre etter at prosessen døde', !!pid(`${ID}:lop`), svar === 'følger løpet igjen' ? 'helt av seg selv, med skjermen av' : `løperen måtte åpne appen (${svar || 'Android startet den ikke igjen'})`);
+  loper.staar = false;
+
+  // Hele appen stoppes, som fra listen over aktive apper
+  await til('post 2', () => tatt() >= 2, 90);
+  loper.staar = true;
+  sh(`am force-stop ${ID}`);
+  await vent(8000);
+  skal('ingenting går når hele appen er stoppet', !pid(ID) && !pid(`${ID}:lop`));
+  await skjermPaa();
+  sh(`am start -W -n ${ID}/${KODE}.Skall`);
+  await til('løpet går igjen', () => jsEller(`document.title === 'går'`), 60);
+  bilde('18-etter-stopp-uten-nett');
+  skal('appen åpner rett i løpet og følger det igjen, uten nett', (await js('location.pathname + location.search')).startsWith('/vis?prove'));
+  await skjermAv();
+  loper.staar = false;
+  await til('løpet er slutt', () => tilstand()?.tilstand.slutt, 150);
+  await vent(3000);
+  const t = tilstand().tilstand;
+  fs.writeFileSync(path.join(ut, 'lop2.txt'), `${JSON.stringify(t, null, 1)}\n${logg().join('\n')}`);
+  skal('alle postene og målet ble tatt, og hullene står i resultatet', Object.values(t.tatt).length === 4 && Object.values(t.tatt).every(q => q.hvordan === 'gps') && t.hull.length >= 2, `${t.hull.length} hull: ${t.hull.map(([a, b]) => `${Math.round((b - a) / 1000)} s`).join(', ')}`);
+  await skjermPaa();
+  bilde('19-resultatet-uten-nett');
+  await nett(true);
+});
+
+await del('Løp 3, nettsiden krasjer og appen sveipes bort', async () => {
+  klar(0);
+  await gaaTil(HAV, 'document.documentElement.dataset.klar');
+  if (await js(`document.title === 'slutt'`)) await js(`document.querySelector('#igjen').click()`);
+  await start();
+  const appen = pid(ID), siden = prov('ps -A -o PID,NAME').split('\n').filter(l => /sandboxed_process/.test(l)).map(l => l.trim().split(/\s+/)[0]);
+  si(`stopper nettsiden: ${siden.join(' ')}`);
+  for (const p of siden) prov(`kill -9 ${p}`);
+  await vent(3000);
+  await til('siden kommer tilbake', () => jsEller(`document.title === 'går'`), 40);
+  skal('nettsiden krasjer, og verken appen eller løpet merker det', pid(ID) === appen && tilstand().tilstand.hull.length === 0);
+  const oppgave = prov('dumpsys activity activities').match(new RegExp(`(?:taskId=|Task\\{[^\\n]*?#)(\\d+)[^\\n]*${ID.replaceAll('.', '\\.')}`))?.[1] ?? prov('am stack list').split('\n').find(l => l.includes(ID))?.match(/taskId=(\d+)/)?.[1];
+  prov(`am stack remove ${oppgave}`);
+  await vent(1500);
+  const borte = !prov('dumpsys activity activities').includes(`${ID}/${KODE}.Skall`);
+  await skjermAv();
+  await til('løpet er slutt', () => tilstand()?.tilstand.slutt, 180);
+  const t = tilstand().tilstand;
+  skal('løpet går videre når appen sveipes bort', borte && Object.values(t.tatt).length === 4, `${borte ? 'sveipet bort' : 'fikk ikke sveipet den bort'}, ${Object.values(t.tatt).length} av 4, ${t.hull.length} hull`);
+  await skjermPaa();
+});
+
+await del('Mørk og stor skrift', async () => {
+  klar(0);
+  prov('cmd uimode night yes');
+  prov('settings put system font_scale 1.5');
+  prov(`logcat -d -v time > /sdcard/logg-lop3.txt`);
+  sh(`am start -W -n ${ID}/${KODE}.Proveloype`);
+  await til('prøveløypa er åpen', () => jsEller('document.documentElement.dataset.klar'), 60);
+  if (await js(`document.title === 'slutt'`)) { bilde('20-resultat-stor-og-mork'); await js(`document.querySelector('#igjen').click()`); }
+  await vent(1500);
+  bilde('21-proveloype-stor-og-mork');
+  await start();
+  await vent(3000);
+  bilde('22-lopet-stor-og-mork');
+  prov('cmd statusbar expand-notifications');
+  await vent(2000);
+  bilde('23-varsel-stor-og-mork');
+  prov('cmd statusbar collapse');
+  await js(`document.querySelector('#slutt').click()`);
+  await til('løpet er slutt', () => jsEller(`document.title === 'slutt'`));
+  sh('input keyevent 4');
+  await vent(1500);
+  prov('cmd uimode night no');
+  prov('settings put system font_scale 1.0');
+});
+
+await del('Den ekte appen', async () => {
+  adb('install', '-r', ekte);
+  sh(`am start -W -n ${FAST}/${KODE}.Skall`);
+  await vent(12_000);
+  bilde('24-den-ekte-appen');
+  const nr = pid(FAST);
+  skal('den ekte appen starter, og ingen kan se inn i siden utenfra', nr && !prov('cat /proc/net/unix').includes(`webview_devtools_remote_${nr}`));
+});
+
+// ---------- til slutt ----------
+const alt = adb('logcat', '-d', '-v', 'time').toString().split('\n');
+const vaare = alt.filter(l => /okart/i.test(l));
+fs.writeFileSync(path.join(ut, 'logcat.txt'), alt.filter(l => /okart|AndroidRuntime|AudioHardening|chromium|ActivityManager.*(kill|freez|Foreground)/i.test(l)).slice(-5000).join('\n'));
+skal('appen krasjet aldri', !alt.some(l => /FATAL EXCEPTION|ANR in no\.stromberg/.test(l)));
+skal('stedet står aldri i loggen', !vaare.some(l => /\/okart/.test(l) && /-27\.4|65\.11/.test(l)));
+si(`punkter emulatoren ikke tok: ${feilet}`);
+const ok = krav.every(k => k[1]);
+const tekst = `### ${versjon}\n\n| | Krav | Målt |\n|---|---|---|\n${krav.map(([k, b, m]) => `| ${b ? 'ja' : '**NEI**'} | ${k} | ${m.replaceAll('|', '·')} |`).join('\n')}\n`;
+console.log(tekst);
+fs.writeFileSync(path.join(ut, 'resultat.md'), tekst);
+if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${tekst}\n`);
+process.exit(ok ? 0 : 1);

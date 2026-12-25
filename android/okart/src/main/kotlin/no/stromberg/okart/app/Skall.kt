@@ -1,0 +1,449 @@
+package no.stromberg.okart.app
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.AlertDialog
+import android.app.NotificationManager
+import android.content.ActivityNotFoundException
+import android.content.ContentValues
+import android.content.Intent
+import android.content.res.ColorStateList
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Typeface
+import android.location.Location
+import android.location.LocationListener
+import android.net.Uri
+import android.net.http.SslError
+import android.os.Build
+import android.os.Bundle
+import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.os.Messenger
+import android.os.SystemClock
+import android.provider.MediaStore
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.webkit.CookieManager
+import android.webkit.GeolocationPermissions
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.ServiceWorkerClient
+import android.webkit.ServiceWorkerController
+import android.webkit.SslErrorHandler
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import android.window.OnBackInvokedDispatcher
+import androidx.webkit.JavaScriptReplyProxy
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import org.json.JSONObject
+import java.io.IOException
+
+/** Den eneste skjermen: nettsiden, med en bro til telefonen. Løpet går i LopTjeneste, i en annen prosess, og merker ikke om denne lukkes. */
+class Skall : Activity(), Skjermen {
+    override val telefon by lazy { Telefon(this) }
+    private val ord by lazy { Ord(assets.open("tekster/nb.json").use { it.readBytes().decodeToString() }) }
+    private val hoved = Handler(Looper.getMainLooper())
+    private lateinit var bro: Bro
+    private lateinit var ramme: FrameLayout
+    private var side: WebView? = null
+    private var beskjed: View? = null
+    private var kanal: JavaScriptReplyProxy? = null // veien til siden som sist snakket med oss
+    private var synes = false
+    private var vilHaPosisjon = false
+    private val spormaal = ArrayDeque<Pair<List<String>, () -> Unit>>() // det første er det telefonen viser nå
+    private var filTekst = ""
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        ramme = FrameLayout(this)
+        // Fra Android 15 går appen helt ut til kantene. Siden skal ikke ligge under klokka, knappene nederst eller tastaturet
+        ramme.setOnApplyWindowInsetsListener { v, i ->
+            if (Build.VERSION.SDK_INT >= 30) {
+                val k = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
+                v.setPadding(k.left, k.top, k.right, k.bottom)
+            } else {
+                @Suppress("DEPRECATION")
+                v.setPadding(i.systemWindowInsetLeft, i.systemWindowInsetTop, i.systemWindowInsetRight, i.systemWindowInsetBottom)
+            }
+            i
+        }
+        setContentView(ramme)
+        if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { tilbake() }
+        // Vinkene fra løpet. De sendes bare videre når siden synes
+        bro = Bro(this, this, Messenger(Handler(Looper.getMainLooper()) { m -> m.data.getString("tekst")?.let(::tilSiden); true }))
+        val nettvisning = try { WebView.getCurrentWebViewPackage() } catch (e: RuntimeException) { null }
+        if (nettvisning == null || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            visBeskjed("gammel_nettvisning_tittel", "gammel_nettvisning_tekst") { recreate() }
+            return
+        }
+        if (BuildConfig.PROVE) {
+            WebView.setWebContentsDebuggingEnabled(true) // så prøvene kan se inn i siden. Krever en kabel, og at løperen har sagt ja til den
+            ServiceWorkerController.getInstance().setServiceWorkerClient(object : ServiceWorkerClient() {
+                override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? = Proveside.svar(this@Skall, request.url.toString())
+            })
+        }
+        lagSide()
+        val skal = fraLenke(intent)
+        if (skal != null && savedInstanceState == null) side?.loadUrl(skal) else forste()
+    }
+
+    /** Åpner løpet når det går et, og ellers forsiden. */
+    private fun forste() = bro.sti { sti -> side?.loadUrl(VAAR + (sti ?: "/")) }
+
+    /** Adressen noen vil åpne: en lenke til en løype, eller prøveløypa. null når det ikke er noe appen skal vise. */
+    private fun fraLenke(i: Intent?): String? = Proveside.start(i?.component?.className) ?: i?.dataString?.takeIf { i.action == Intent.ACTION_VIEW && vei(it, BuildConfig.PROVE) == Vei.HER }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val skal = fraLenke(intent)
+        if (skal != null) {
+            if (side?.url != skal) side?.loadUrl(skal)
+        } else if (intent.action == LOPET) {
+            // Varselet. Står løpet alt på skjermen, skal siden være i fred
+            bro.sti { sti -> if (sti != null && side?.url?.startsWith(VAAR + sti) != true) side?.loadUrl(VAAR + sti) }
+        }
+    }
+
+    // ---------- nettvisningen ----------
+    @SuppressLint("SetJavaScriptEnabled") // bare vår egen side vises
+    private fun lagSide() {
+        val v = WebView(this)
+        v.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true // løyper og kart som skal virke uten nett
+            allowFileAccess = false
+            allowContentAccess = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            setSupportMultipleWindows(false)
+            textZoom = skrift()
+        }
+        v.setBackgroundColor(getColor(R.color.papir))
+        v.webViewClient = klient
+        v.webChromeClient = krom
+        // Låsen på broen. Android legger den bare inn på denne adressen, og vi ser etter en gang til. En ramme inni siden får aldri svar
+        WebViewCompat.addWebMessageListener(v, "okartApp", setOf(VAAR)) { visning, melding, fra, hovedsiden, svar ->
+            if (!hovedsiden || fra.toString() != VAAR || visning !== side) return@addWebMessageListener
+            val tekst = melding.data ?: return@addWebMessageListener
+            kanal = svar
+            bro.ta(tekst) { svar.postMessage(it) }
+        }
+        ramme.addView(v, 0, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        side = v
+        farger()
+    }
+
+    private fun skrift() = (resources.configuration.fontScale * 100).toInt()
+
+    private val klient = object : WebViewClient() {
+        private var feilet = false
+
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            if (!request.isForMainFrame) return false // en ramme får aldri svar på broen, og siden vår har ingen
+            return !skalVises(request.url.toString())
+        }
+
+        override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+            feilet = false
+            if (url.startsWith("about:") || vei(url, BuildConfig.PROVE) == Vei.HER) return
+            view.stopLoading() // skal ikke kunne skje, men et fremmed sted skal aldri bli stående i appen
+            view.loadUrl("$VAAR/")
+        }
+
+        override fun onPageFinished(view: WebView, url: String) {
+            if (!feilet) tie()
+        }
+
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = Proveside.svar(this@Skall, request.url.toString())
+
+        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+            if (request.isForMainFrame && error.errorCode != ERROR_UNKNOWN) utenNett(request.url.toString())
+        }
+
+        @SuppressLint("WebViewClientOnReceivedSslError") // vi sier alltid nei
+        override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+            handler.cancel()
+            if (vei(error.url) == Vei.HER) utenNett(error.url)
+        }
+
+        private fun utenNett(url: String) {
+            feilet = true
+            visBeskjed("uten_nett_tittel", "uten_nett_tekst") { side?.loadUrl(url) }
+        }
+
+        /** Nettsiden krasjet, eller telefonen trengte minnet. Løpet går i en annen prosess, så vi lager bare en ny. */
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            val url = view.url
+            ramme.removeView(view)
+            view.destroy()
+            side = null
+            kanal = null
+            folgPosisjon(false)
+            lagSide()
+            side?.loadUrl(url?.takeIf(::erVaar) ?: "$VAAR/")
+            return true // ellers stopper Android hele appen
+        }
+    }
+
+    private val krom = object : WebChromeClient() {
+        /** For sider som er eldre enn broen, og spør nettleseren om posisjonen. */
+        override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
+            if (origin.removeSuffix("/") != VAAR) callback.invoke(origin, false, false) else bePosisjon { callback.invoke(origin, it == "ja" || it == "omtrentlig", false) }
+        }
+    }
+
+    /** Sann når adressen skal vises her. Ellers er den tatt hånd om. */
+    private fun skalVises(url: String): Boolean {
+        when (vei(url, BuildConfig.PROVE)) {
+            Vei.HER -> return true
+            Vei.UT -> apneUt(url)
+            Vei.INNLOGGING -> AlertDialog.Builder(this).setTitle(ord.gi("inn_epost_tittel")).setMessage(ord.gi("inn_epost_tekst")).setPositiveButton(ord.gi("greit"), null).show()
+            Vei.STOPP -> Unit
+        }
+        return false
+    }
+
+    private fun tilSiden(tekst: String) {
+        if (synes) try { kanal?.postMessage(tekst) } catch (e: RuntimeException) { kanal = null } // siden er byttet ut
+    }
+
+    /** Siden bruker historikken til å lukke ark, og spør før et løp avsluttes. Er det ingen igjen, legges appen bort. */
+    private fun tilbake() {
+        val v = side
+        if (v != null && beskjed == null && v.canGoBack()) v.goBack() else moveTaskToBack(true)
+    }
+
+    @Deprecated("Brukes før Android 13")
+    override fun onBackPressed() = tilbake()
+
+    // ---------- livet til skjermen ----------
+    override fun onStart() {
+        super.onStart()
+        synes = true
+        side?.onResume()
+        getSystemService(NotificationManager::class.java).cancel(Motor.BESKJED)
+        lytt()
+    }
+
+    override fun onStop() {
+        synes = false
+        lytt()
+        side?.onPause()
+        CookieManager.getInstance().flush() // innloggingen skal tåle at appen blir stoppet
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        side?.destroy()
+        side = null
+        bro.lukk()
+        super.onDestroy()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        side?.settings?.textZoom = skrift()
+        beskjed?.let { visSist?.invoke() }
+        farger()
+    }
+
+    /** Nettsiden er alltid lys. Våre egne beskjeder følger telefonen. */
+    private fun farger() {
+        val lys = beskjed == null || resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK != Configuration.UI_MODE_NIGHT_YES
+        ramme.setBackgroundColor(getColor(if (beskjed == null) R.color.papir else R.color.bakgrunn))
+        if (Build.VERSION.SDK_INT >= 30) {
+            val begge = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if (lys) begge else 0, begge)
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = if (lys) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else 0
+        }
+    }
+
+    // ---------- våre egne beskjeder ----------
+    private var visSist: (() -> Unit)? = null
+
+    private fun visBeskjed(tittel: String, tekst: String, igjen: () -> Unit) {
+        visSist = { visBeskjed(tittel, tekst, igjen) }
+        beskjed?.let(ramme::removeView)
+        val dp = { v: Int -> (v * resources.displayMetrics.density).toInt() }
+        val inni = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(24), dp(24), dp(24), dp(24))
+            addView(TextView(context).apply { text = ord.gi(tittel); textSize = 26f; setTypeface(typeface, Typeface.BOLD); setTextColor(getColor(R.color.tekst)) })
+            addView(TextView(context).apply { text = ord.gi(tekst); textSize = 18f; setLineSpacing(0f, 1.2f); setTextColor(getColor(R.color.tekst)) }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
+            addView(
+                Button(context).apply {
+                    text = ord.gi("prov_igjen")
+                    textSize = 18f
+                    isAllCaps = false
+                    minHeight = dp(56)
+                    backgroundTintList = ColorStateList.valueOf(getColor(R.color.hoved))
+                    setTextColor(getColor(R.color.paaHoved))
+                    setOnClickListener { igjen() }
+                },
+                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(24) },
+            )
+        }
+        beskjed = ScrollView(this).apply {
+            isFillViewport = true
+            isClickable = true // trykk skal ikke gå gjennom til siden
+            setBackgroundColor(getColor(R.color.bakgrunn))
+            addView(inni)
+        }
+        ramme.addView(beskjed, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        farger()
+    }
+
+    private fun tie() {
+        beskjed?.let(ramme::removeView)
+        beskjed = null
+        farger()
+    }
+
+    // ---------- tillatelsene ----------
+    override fun posisjon(): String = telefon.posisjon(this)
+
+    override fun varsler(): String = telefon.varsler(this)
+
+    override fun bePosisjon(svar: (String) -> Unit) {
+        val naa = posisjon()
+        if (naa == "ja" || naa == "av" || naa == "aldri") return svar(naa)
+        be(listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) { svar(posisjon().ikkeSpurt()) }
+    }
+
+    override fun beVarsler(svar: (String) -> Unit) {
+        val naa = varsler()
+        if (Build.VERSION.SDK_INT < 33 || naa == "ja" || naa == "aldri") return svar(naa)
+        be(listOf(Manifest.permission.POST_NOTIFICATIONS)) { svar(varsler().ikkeSpurt()) }
+    }
+
+    /** Løperen lukket spørsmålet uten å svare. Da kan vi spørre igjen. */
+    private fun String.ikkeSpurt() = if (this == "ikke-spurt") "nei" else this
+
+    /** Telefonen viser ett spørsmål om gangen. */
+    private fun be(lov: List<String>, ferdig: () -> Unit) {
+        spormaal.addLast(lov to ferdig)
+        if (spormaal.size == 1) requestPermissions(lov.toTypedArray(), LOV)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != LOV || spormaal.isEmpty()) return
+        telefon.husk(this)
+        spormaal.removeAt(0).second()
+        spormaal.firstOrNull()?.let { requestPermissions(it.first.toTypedArray(), LOV) }
+    }
+
+    // ---------- posisjonen til siden ----------
+    override fun nySide() = folgPosisjon(false)
+
+    override fun folgPosisjon(paa: Boolean) {
+        if (vilHaPosisjon == paa) return
+        vilHaPosisjon = paa
+        lytt()
+    }
+
+    private var lytter = false
+    private val sted = object : LocationListener {
+        override fun onLocationChanged(l: Location) {
+            if (!l.hasAccuracy()) return
+            val tid = System.currentTimeMillis() - (SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos) / 1_000_000
+            tilSiden(JSONObject().put("v", 1).put("hva", "posisjon.ny").put("data", JSONObject().put("lon", l.longitude).put("lat", l.latitude).put("feil", Math.round(l.accuracy * 10) / 10.0).put("tid", tid)).toString())
+        }
+
+        override fun onProviderDisabled(provider: String) = Unit
+        override fun onProviderEnabled(provider: String) = Unit
+
+        @Deprecated("Brukes bare av gamle Android")
+        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
+    }
+
+    private fun lytt() {
+        val skal = vilHaPosisjon && synes
+        if (skal == lytter) return
+        if (skal) lytter = telefon.lytt(sted, hoved) else {
+            telefon.slutt(sted)
+            lytter = false
+        }
+    }
+
+    // ---------- ut av appen ----------
+    override fun apneInnstillinger(hva: String) {
+        val app = Uri.fromParts("package", packageName, null)
+        prov(
+            when (hva) {
+                "varsler" -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                "posisjon" -> if (telefon.posisjonPaa) Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app) else Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+                else -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app)
+            },
+        )
+    }
+
+    /** Åpner adressen i nettleseren, også når den er vår egen. Uten navnet på nettleseren kunne Android sendt den rett tilbake hit. */
+    override fun apneUt(url: String) {
+        val i = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
+        if (erVaar(url)) i.setPackage(packageManager.resolveActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com/")).addCategory(Intent.CATEGORY_BROWSABLE), 0)?.activityInfo?.packageName?.takeIf { it != "android" })
+        prov(i)
+    }
+
+    private fun prov(i: Intent) = try {
+        startActivity(i)
+    } catch (e: ActivityNotFoundException) {
+        Toast.makeText(this, ord.gi("ingen_app"), Toast.LENGTH_LONG).show()
+    }
+
+    override fun lagre(navn: String, type: String, tekst: String) {
+        if (Build.VERSION.SDK_INT < 29) { // her må løperen velge stedet selv
+            filTekst = tekst
+            @Suppress("DEPRECATION")
+            startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type).putExtra(Intent.EXTRA_TITLE, navn), FIL)
+            return
+        }
+        val felt = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, navn)
+            put(MediaStore.MediaColumns.MIME_TYPE, type)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+        }
+        val gikk = try { skriv(contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, felt), tekst) } catch (e: RuntimeException) { false }
+        Toast.makeText(this, ord.gi(if (gikk) "lagret" else "ikke_lagret"), Toast.LENGTH_LONG).show()
+    }
+
+    private fun skriv(til: Uri?, tekst: String): Boolean = try {
+        til != null && contentResolver.openOutputStream(til)?.use { it.write(tekst.toByteArray()) } != null
+    } catch (e: IOException) {
+        false
+    }
+
+    @Deprecated("Brukes før Android 10")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == FIL && resultCode == RESULT_OK) Toast.makeText(this, ord.gi(if (skriv(data?.data, filTekst)) "lagret" else "ikke_lagret"), Toast.LENGTH_LONG).show()
+    }
+
+    companion object {
+        /** Trykk på varselet. */
+        const val LOPET = "no.stromberg.okart.LOPET"
+        private const val LOV = 1
+        private const val FIL = 2
+    }
+}

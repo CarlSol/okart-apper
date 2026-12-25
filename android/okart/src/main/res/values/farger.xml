@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- papir er bakgrunnen på nettsiden, som er lys også om kvelden -->
+    <color name="papir">#FFFFFEFB</color>
+    <color name="bakgrunn">#FFFFFEFB</color>
+    <color name="tekst">#FF1B1A16</color>
+    <color name="hoved">#FF9C1F7C</color>
+    <color name="paaHoved">#FFFFFFFF</color>
+    <color name="ikonBakgrunn">#FF00695C</color>
+</resources>

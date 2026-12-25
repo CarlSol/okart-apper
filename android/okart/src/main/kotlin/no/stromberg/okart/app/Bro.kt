@@ -1,0 +1,109 @@
+package no.stromberg.okart.app
+
+import android.os.Handler
+import android.os.Looper
+import android.os.Messenger
+import org.json.JSONException
+import org.json.JSONObject
+import java.util.concurrent.Executors
+
+/** Det skjermen gjør for siden. Kalles på tråden til skjermen. */
+interface Skjermen {
+    val telefon: Telefon
+
+    /** En ny side har sagt hei. Det den forrige ba om, gjelder ikke lenger. */
+    fun nySide()
+    fun posisjon(): String
+    fun bePosisjon(svar: (String) -> Unit)
+    fun folgPosisjon(paa: Boolean)
+    fun varsler(): String
+    fun beVarsler(svar: (String) -> Unit)
+    fun apneInnstillinger(hva: String)
+    fun lagre(navn: String, type: String, tekst: String)
+    fun apneUt(url: String)
+}
+
+/**
+ * Broen: tar imot meldingene fra siden og svarer, slik avtalen i felles/bro/bro.md sier.
+ * Hvem som får bruke den, avgjøres i Skall, før noe kommer hit.
+ */
+class Bro(private val skall: Skall, private val skjerm: Skjermen, private val fraLopet: Messenger) {
+    private val hoved = Handler(Looper.getMainLooper())
+    private val ko = Executors.newSingleThreadExecutor() // én om gangen, så svarene kommer i riktig rekkefølge
+    private val signal = Signal(skall)
+
+    /** Tar en melding fra siden. svar kjøres på tråden til skjermen. */
+    fun ta(tekst: String, svar: (String) -> Unit) {
+        val m = try { JSONObject(tekst) } catch (e: JSONException) { return }
+        val id = m.opt("id") as? Number ?: return
+        val hva = m.opt("hva") as? String ?: return
+        if (m.optInt("v") != 1) return
+        val data = m.optJSONObject("data") ?: JSONObject()
+        val ferdig = { o: JSONObject -> hoved.post { svar(o.put("v", 1).put("id", id).toString()) } }
+        val ja = { d: Any? -> ferdig(JSONObject().put("ok", true).put("data", d ?: JSONObject.NULL)) }
+        // Løperen må svare telefonen først. Det skal ikke holde igjen resten
+        if (hva == "posisjon.be") return skjerm.bePosisjon { ja(it) }
+        if (hva == "varsler.be") return skjerm.beVarsler { ja(it) }
+        ko.execute {
+            try {
+                ja(gjor(hva, data))
+            } catch (e: Nei) {
+                ferdig(JSONObject().put("ok", false).put("feil", e.feil))
+            } catch (e: JSONException) {
+                ferdig(JSONObject().put("ok", false).put("feil", "ugyldig"))
+            }
+        }
+    }
+
+    /** Siden som skal åpnes først. Svaret kommer på tråden til skjermen. */
+    fun sti(svar: (String?) -> Unit) = ko.execute {
+        val s = try { LopDor.spor(skall, LopDor.STI, JSONObject(), fraLopet) as? String } catch (e: Nei) { null }
+        hoved.post { svar(s) }
+    }
+
+    private fun gjor(hva: String, d: JSONObject): Any? = when (hva) {
+        "app.hei" -> {
+            hoved.post { skjerm.nySide() }
+            JSONObject().put("app", "android").put("utgave", BuildConfig.VERSION_NAME).put("bro", 1).put("kan", KAN.fold(JSONObject()) { o, navn -> o.put(navn, 1) })
+        }
+        "posisjon.start", "posisjon.stopp" -> {
+            hoved.post { skjerm.folgPosisjon(hva == "posisjon.start") }
+            null
+        }
+        "lop.klar" -> JSONObject().put("posisjon", skjerm.posisjon()).put("varsler", skjerm.varsler()).put("volum", signal.volum).put("sparing", skjerm.telefon.sparing())
+        "lyd.prov" -> {
+            val navn = d.getString("hva")
+            if (navn == "borte" || navn !in RIST) throw Nei("ugyldig")
+            JSONObject().put("hort", signal.spill(navn) && signal.volum > 0)
+        }
+        "innstillinger.apne" -> {
+            val navn = d.getString("hva")
+            if (navn !in listOf("posisjon", "varsler", "strom")) throw Nei("ugyldig")
+            hoved.post { skjerm.apneInnstillinger(navn) }
+            null
+        }
+        "fil.lagre" -> {
+            val navn = filnavn(d.getString("navn")) ?: throw Nei("ugyldig")
+            val type = d.getString("type")
+            if (!TYPE.matches(type)) throw Nei("ugyldig")
+            val tekst = d.getString("data")
+            hoved.post { skjerm.lagre(navn, type, tekst) }
+            null
+        }
+        "lenke.ut" -> {
+            val url = d.getString("url")
+            if (!url.startsWith("https://")) throw Nei("ugyldig")
+            hoved.post { skjerm.apneUt(url) }
+            null
+        }
+        else -> if (hva.startsWith("lop.")) LopDor.spor(skall, hva, d, fraLopet) else throw Nei("ukjent")
+    }
+
+    fun lukk() = ko.shutdown()
+
+    companion object {
+        /** Det første i kallene appen kan. «regler» er utgaven av reglene for når en post er tatt. */
+        val KAN = listOf("lop", "regler", "posisjon", "varsler", "lyd", "innstillinger", "fil", "lenke")
+        private val TYPE = Regex("[a-z]+/[a-z0-9.+-]{1,60}")
+    }
+}

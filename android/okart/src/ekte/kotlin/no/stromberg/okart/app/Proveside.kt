@@ -1,0 +1,13 @@
+package no.stromberg.okart.app
+
+import android.content.Context
+import android.webkit.WebResourceResponse
+
+/** Prøvesidene finnes bare i prøveutgaven. */
+object Proveside {
+    @Suppress("UNUSED_PARAMETER")
+    fun start(ikon: String?): String? = null
+
+    @Suppress("UNUSED_PARAMETER")
+    fun svar(ctx: Context, url: String): WebResourceResponse? = null
+}

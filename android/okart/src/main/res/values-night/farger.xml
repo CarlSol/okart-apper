@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bakgrunn">#FF141311</color>
+    <color name="tekst">#FFF4F1EA</color>
+    <color name="hoved">#FFE79BD0</color>
+    <color name="paaHoved">#FF2B0A22</color>
+</resources>
