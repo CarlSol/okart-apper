@@ -1,7 +1,7 @@
 {
-  "varsel_kanal": "Løp uten postflagg",
+  "varsel_kanal": "Løp uten postskjermer",
   "varsel_kanal_om": "Viser tiden og neste post mens du løper.",
-  "varsel_tittel": "Løp uten postflagg",
+  "varsel_tittel": "Løp uten postskjermer",
   "varsel_neste": "{tid} · Neste: post {nr} ({kode})",
   "varsel_til_mal": "{tid} · Løp til mål",
   "varsel_plukk": "{tid} · {tatt} av {alle} poster",
