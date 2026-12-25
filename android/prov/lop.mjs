@@ -98,7 +98,9 @@ const krav = [];
 const skal = (navn, ok, maalt = '') => { krav.push([navn, !!ok, String(maalt)]); si(`${ok ? 'ja ' : 'NEI'} ${navn}${maalt === '' ? '' : `: ${maalt}`}`); };
 async function del(navn, f) {
   si(`---------- ${navn}`);
-  try { await f(); } catch (e) { skal(navn, false, e.message.split('\n')[0]); try { bilde(`feil-${navn.replace(/\W+/g, '-')}`); } catch { /* emulatoren svarer ikke */ } console.log(e.stack); }
+  try { await f(); } catch (e) {
+    fs.writeFileSync(path.join(ut, `feil-${navn.replace(/\W+/g, '-')}.txt`), `${prov(`dumpsys activity exit-info ${ID}`)}\n${prov('logcat -d -v time | tail -3000')}`); // hvorfor, mens telefonen husker det
+    skal(navn, false, e.message.split('\n')[0]); try { bilde(`feil-${navn.replace(/\W+/g, '-')}`); } catch { /* emulatoren svarer ikke */ } console.log(e.stack); }
 }
 
 for (let i = 0; ; i++) { try { adb('root'); break; } catch (e) { if (i > 8) throw e; await vent(5000); } }
@@ -337,9 +339,10 @@ await del('Løp 3, nettsiden krasjer og appen sveipes bort', async () => {
   await vent(2500);
   const oppgave = () => prov('dumpsys activity activities').split('\n').map(l => (l.includes(ID) ? /\* Task\{\w+ #(\d+)/.exec(l)?.[1] : null)).find(Boolean);
   if (oppgave()) si(`sveipet traff ikke. Tar den bort på den andre måten: ${prov(`am stack remove ${oppgave()}`) || 'gjort'}`); // det samme som listen gjør når kortet er sveipet bort
-  await vent(2500);
+  for (let i = 0; i < 10 && oppgave(); i++) await vent(1000);
   bilde('19c-sveipet-bort');
   const borte = !oppgave();
+  if (!borte) fs.writeFileSync(path.join(ut, 'oppgaver.txt'), prov('dumpsys activity activities'));
   sh('input keyevent 3');
   await skjermAv();
   await til('løpet er slutt', () => tilstand()?.tilstand.slutt, 180);
@@ -384,6 +387,7 @@ await del('Den ekte appen', async () => {
 // ---------- til slutt ----------
 slutt();
 function slutt() {
+  fs.writeFileSync(path.join(ut, 'stoppet.txt'), prov(`dumpsys activity exit-info ${ID}`)); // hver gang Android har stoppet en av prosessene våre, og hvorfor
   const alt = adb('logcat', '-d', '-v', 'time').toString().split('\n');
   const vaare = alt.filter(l => /okart/i.test(l));
   fs.writeFileSync(path.join(ut, 'logcat.txt'), alt.filter(l => /okart|AndroidRuntime|AudioHardening|chromium|ActivityManager.*(kill|freez|Foreground)/i.test(l)).slice(-5000).join('\n'));
