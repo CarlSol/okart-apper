@@ -89,9 +89,12 @@ await del('Delen er av', async () => {
   skal('er delen av på tjeneren, starter ingenting', (await bli(KODE))[0] === 'stengt' && !filer().length && !fremst(), JSON.stringify(filer()));
   tjener.paa = true;
   if (NIVAA() >= 33) {
-    sh(`appops set ${ID} POST_NOTIFICATION ignore`);
+    sh(`pm revoke ${ID} android.permission.POST_NOTIFICATIONS`); // Android stopper appen når lov tas bort
+    await vent(2000);
+    apne();
+    await side(PROVE);
     skal('uten lov til varsler blir telefonen ikke med', (await bli(KODE))[0] === 'varsler-nei' && !fremst());
-    sh(`appops set ${ID} POST_NOTIFICATION allow`);
+    sh(`pm grant ${ID} android.permission.POST_NOTIFICATIONS`);
   }
   skal('en gal kode gir nei', (await bli('000000'))[0] === 'kode' && !fremst());
 });
