@@ -59,19 +59,24 @@ class Bro(private val skall: Skall, private val skjerm: Skjermen, private val fr
         }
     }
 
+    /** Skjermen kan være lukket mens et svar var på vei. Da er det ingen å svare. */
+    private fun iKo(f: () -> Unit) {
+        if (!ko.isShutdown) ko.execute(f)
+    }
+
     /** Hvordan det står med Trygg trening, eller null når telefonen ikke er med. Svaret kommer på tråden til skjermen. */
-    fun trygg(hva: String = "trygg.tilstand", svar: (JSONObject?) -> Unit) = ko.execute {
+    fun trygg(hva: String = "trygg.tilstand", svar: (JSONObject?) -> Unit) = iKo {
         val t = if (TryggLager.noe(skall.filesDir)) try { TryggDor.spor(skall, hva, JSONObject(), fraLopet, skjerm.synes) as? JSONObject } catch (e: Nei) { null } else null
-        hoved.post { svar(t?.takeIf { it.optString("hva") != "kode" }) }
+        hoved.post { if (!ko.isShutdown) svar(t?.takeIf { it.optString("hva") != "kode" }) }
     }
 
     /** Siden som skal åpnes først. Er telefonen med på Trygg trening, er det skjermen med hjelpeknappen. Svaret kommer på tråden til skjermen. */
     fun sti(svar: (String?) -> Unit) = trygg { t -> if (t != null) svar(TRYGG) else lopet(svar) }
 
     /** Løpet som går, eller resultatet av det siste. */
-    fun lopet(svar: (String?) -> Unit) = ko.execute {
+    fun lopet(svar: (String?) -> Unit) = iKo {
         val s = try { LopDor.spor(skall, LopDor.STI, JSONObject(), fraLopet) as? String } catch (e: Nei) { null }
-        hoved.post { svar(s) }
+        hoved.post { if (!ko.isShutdown) svar(s) }
     }
 
     private fun gjor(hva: String, d: JSONObject): Any? = when (hva) {

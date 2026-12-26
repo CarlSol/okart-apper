@@ -212,7 +212,8 @@ class Trygg(private val lager: TryggLager, private val klokke: Klokke, private v
             o.hva == "send" && o.h == 0L && stille && gps(naa) == "god" && sekunder(o, "om") > FORT -> Leting.SPAR
             else -> Leting.FULL
         }
-        if (skal == leter && !(nektet && naa - letForsok >= LET_IGJEN)) return
+        val igjen = naa - letForsok >= LET_IGJEN
+        if (if (skal == leter) !nektet || !igjen else nektet && skal != Leting.AV && !igjen) return // et nei fra telefonen prøves igjen, men ikke hvert sekund
         letForsok = naa
         if (verden.leting(skal)) leter = skal else nektet = true
     }

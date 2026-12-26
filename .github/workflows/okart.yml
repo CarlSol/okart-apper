@@ -96,8 +96,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Nettvisningen i emulatoren med Android 11 er for gammel til siden, så der kan ingen skrive koden
         include:
-          - { utgave: '30', navn: '11' }
           - { utgave: '34', navn: '14' }
           - { utgave: '36', navn: '16' }
           - { utgave: '37.2', navn: '17 QPR2 (Pixel 10 Pro)' }

@@ -107,7 +107,7 @@ class Skall : Activity(), Skjermen {
         val sist = savedInstanceState?.getString(SIDEN)?.takeIf { vei(it, BuildConfig.PROVE) == Vei.HER }
         val skal = if (savedInstanceState == null) fraLenke(intent) else null
         // Går det en trening eller et løp, åpnes det. Ellers siden som sto her da Android tok bort skjermen, eller forsiden
-        if (skal != null) side?.loadUrl(skal) else if (intent.action == LOPET) bro.lopet { sti -> side?.loadUrl(VAAR + (sti ?: "/")) } else bro.sti { sti -> side?.loadUrl(sti?.let { VAAR + it } ?: sist ?: "$VAAR/") }
+        if (skal != null) apne(skal) else if (intent.action == LOPET) bro.lopet { sti -> apne(VAAR + (sti ?: "/")) } else bro.sti { sti -> apne(sti?.let { VAAR + it } ?: sist ?: "$VAAR/") }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -123,12 +123,12 @@ class Skall : Activity(), Skjermen {
         setIntent(intent)
         val skal = fraLenke(intent)
         if (skal != null) {
-            if (side?.url != skal) side?.loadUrl(skal)
+            if (side?.url != skal) apne(skal)
         } else if (intent.action == TRYGG_VARSEL) {
-            if (side?.url?.let { erVaar(it) && sti(it) == TRYGG } != true) side?.loadUrl(VAAR + TRYGG)
+            if (side?.url?.let(::erTrygg) != true) apne(VAAR + TRYGG)
         } else if (intent.action == LOPET) {
             // Varselet. Står løpet alt på skjermen, skal siden være i fred
-            bro.lopet { sti -> if (sti != null && side?.url?.startsWith(VAAR + sti) != true) side?.loadUrl(VAAR + sti) }
+            bro.lopet { sti -> if (sti != null && side?.url?.startsWith(VAAR + sti) != true) apne(VAAR + sti) }
         }
     }
 
@@ -172,22 +172,22 @@ class Skall : Activity(), Skjermen {
 
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
             feilet = false
-            hoved.removeCallbacks(treg)
-            if (erVaar(url) && sti(url) == TRYGG) hoved.postDelayed(treg, 3000)
             if (url.startsWith("about:") || vei(url, BuildConfig.PROVE) == Vei.HER) return
             view.stopLoading() // skal ikke kunne skje, men et fremmed sted skal aldri bli stående i appen
             view.loadUrl("$VAAR/")
         }
 
         override fun onPageFinished(view: WebView, url: String) {
-            hoved.removeCallbacks(treg)
-            if (!feilet) ferdigLastet()
+            if (feilet) return
+            if (!vilTrygg || erTrygg(url)) return ferdigLastet()
+            // Tjeneren sendte oss et annet sted, for eksempel til innloggingen. Et barn som er med på en trening, skal ha hjelpeknappen
+            bro.trygg { t -> if (t != null) visTrygg(VAAR + TRYGG, t) else ferdigLastet() }
         }
 
         /** Tjeneren svarte, men ikke med siden. Er delen stengt mens barnet er ute, skal hjelpeknappen fortsatt virke. */
         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
             val url = request.url.toString()
-            if (!request.isForMainFrame || !erVaar(url) || sti(url) != TRYGG) return
+            if (!request.isForMainFrame || !erTrygg(url)) return
             if (tryggskjerm != null) feilet = true // skjermen vår skal ikke blinke mens et barn holder på knappen
             bro.trygg { t ->
                 if (t == null) return@trygg
@@ -224,7 +224,7 @@ class Skall : Activity(), Skjermen {
             kanal = null
             folgPosisjon(false)
             lagSide()
-            side?.loadUrl(url?.takeIf(::erVaar) ?: "$VAAR/")
+            apne(url?.takeIf(::erVaar) ?: "$VAAR/")
             return true // ellers stopper Android hele appen
         }
     }
@@ -338,7 +338,7 @@ class Skall : Activity(), Skjermen {
         // Er det nett igjen, eller er treningen slutt, prøver vi siden på nytt
         if (tryggskjerm?.holder != false || naa - tryggProvd < 15_000 || t != null && !t.getBoolean("kontakt") && t.getString("hva") != "slutt") return
         tryggProvd = naa
-        side?.loadUrl(if (t != null) tryggUrl else "$VAAR/")
+        apne(if (t != null) tryggUrl else "$VAAR/")
     }
 
     private val spor = object : Runnable {
@@ -355,10 +355,23 @@ class Skall : Activity(), Skjermen {
     }
 
     /** Siden bruker lang tid på å komme, som den gjør med dårlig dekning. */
-    private val treg = Runnable { bro.trygg { t -> if (t != null && side?.progress != 100) visTrygg(VAAR + TRYGG, t) } }
+    private val treg = Runnable { bro.trygg { t -> if (t != null && vilTrygg) visTrygg(VAAR + TRYGG, t) } }
+    private var vilTrygg = false // skjermen til Trygg trening er på vei
+
+    private fun erTrygg(url: String) = erVaar(url) && sti(url) == TRYGG
+
+    /** Åpner en av våre sider. */
+    private fun apne(url: String) {
+        vilTrygg = erTrygg(url)
+        hoved.removeCallbacks(treg)
+        if (vilTrygg) hoved.postDelayed(treg, 3000)
+        side?.loadUrl(url)
+    }
 
     /** Tar bort beskjeden når siden er hentet, men ikke midt i at et barn holder inne hjelpeknappen. */
     private fun ferdigLastet() {
+        vilTrygg = false
+        hoved.removeCallbacks(treg)
         if (tryggskjerm?.holder == true) hoved.postDelayed(::ferdigLastet, 200) else tie()
     }
 

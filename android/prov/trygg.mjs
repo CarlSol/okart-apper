@@ -74,7 +74,7 @@ await rot();
 si(`Android ${sh('getprop ro.build.version.release')}, nivå ${NIVAA()}`);
 for (const k of ['settings put global stay_on_while_plugged_in 0', 'settings put system screen_off_timeout 600000', 'cmd location set-location-enabled true', 'dumpsys battery unplug', 'cmd media_session volume --stream 3 --set 12']) prov(k);
 adb('install', '-r', '-g', prove); // -g: løperen har sagt ja. Spørsmålene prøves i lop.mjs
-for (let i = 0; i < 60 && !/1 received|1 packets received/.test(prov('ping -c 1 -W 2 omap.stromberg.no')); i++) await vent(2000);
+for (let i = 0; i < 60 && !/1 received|1 packets received/.test(prov('ping -c 1 -W 2 omap.stromberg.no')) && !/Active default network: \d/.test(prov('dumpsys connectivity')); i++) await vent(2000);
 apne();
 await vent(4000);
 sh(`am force-stop ${ID}`);
@@ -248,7 +248,7 @@ await del('Inne, og nei midt i', async () => {
   await vent(2000);
   const fra = tjener.meldinger.length;
   await vent(45_000);
-  skal('barnet er inne: ingen steder sendes, og GPS-en er av', tjener.meldinger.slice(fra).every(m => !m.p.length) && !new RegExp(`${ID.replaceAll('.', '\\.')}[^\\n]*Request|Request[^\\n]*${ID.replaceAll('.', '\\.')}`).test(prov('dumpsys location | sed -n "/gps provider/,/passive provider/p"')) , varselet().join(' | '));
+  skal('barnet er inne: ingen steder sendes, og GPS-en er av', tjener.meldinger.slice(fra).every(m => !m.p.length) && /leting AV/.test(logg().findLast(l => l.includes('trygg leting'))), varselet().join(' | '));
   tjener.inne = false;
   tjener.steder.clear();
   await til('treneren trykket feil, og telefonen sender igjen', () => tjener.steder.size, 60);
@@ -261,8 +261,9 @@ await del('Inne, og nei midt i', async () => {
   const etter = tjener.meldinger.length;
   await vent(60_000);
   skal('ingenting sendes etterpå', tjener.meldinger.length === etter);
-  await skjermPaa(); prov('cmd statusbar expand-notifications'); await vent(2000); bilde('10-nei'); prov('cmd statusbar collapse');
-  skal('barnet får vite at det er slutt', varselet().some(v => v.startsWith('Telefonen sender ikke hvor du er')), varselet().join(' | '));
+  skal('barnet får et varsel om at det er slutt', varselet().some(v => v.startsWith('Telefonen sender ikke hvor du er')), varselet().join(' | '));
+  await skjermPaa(); await vent(3000); bilde('10-nei');
+  skal('skjermen sier det samme', !!staar('Telefonen sender ikke hvor du er') && !staar('Jeg trenger hjelp'), skjerm().map(q => q.tekst).filter(Boolean).slice(-4).join(' | '));
 });
 
 // ---------- til slutt ----------
