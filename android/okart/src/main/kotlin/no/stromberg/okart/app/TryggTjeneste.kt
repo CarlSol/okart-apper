@@ -54,7 +54,8 @@ class TryggMotor private constructor(private val ctx: Context) : TryggVerden {
     var skjerm: Messenger? = null
 
     // ---------- det Trygg trenger ----------
-    override fun stengt(): String? = telefon.stengt()
+    /** Uten lov til varsler ville telefonen sendt uten at noen så det. Da blir den ikke med. */
+    override fun stengt(): String? = telefon.stengt() ?: if (varsler.areNotificationsEnabled()) null else "varsler-nei"
 
     override fun batteri(): Int? = ctx.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).takeIf { it in 0..100 }
 

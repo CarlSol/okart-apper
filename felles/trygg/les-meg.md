@@ -72,6 +72,7 @@ Alle svarer med det samme. Fra appen, av seg selv: `trygg.endret`, som et vink o
 | `stengt` | Delen er av på tjeneren |
 | `nett` | Ingen kontakt |
 | `i-gang` | Telefonen er alt med på en trening |
+| `varsler-nei` | Appen får ikke vise varsler. Da ville den sendt uten at noen så det |
 | `posisjon-nei`, `posisjon-av`, `fullt`, `ugyldig`, `finnes-ikke` | Som i `felles/bro/bro.md` |
 
 ## Når siden ikke kan hentes

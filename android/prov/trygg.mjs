@@ -88,6 +88,11 @@ await del('Delen er av', async () => {
   tjener.paa = false;
   skal('er delen av på tjeneren, starter ingenting', (await bli(KODE))[0] === 'stengt' && !filer().length && !fremst(), JSON.stringify(filer()));
   tjener.paa = true;
+  if (NIVAA() >= 33) {
+    sh(`appops set ${ID} POST_NOTIFICATION ignore`);
+    skal('uten lov til varsler blir telefonen ikke med', (await bli(KODE))[0] === 'varsler-nei' && !fremst());
+    sh(`appops set ${ID} POST_NOTIFICATION allow`);
+  }
   skal('en gal kode gir nei', (await bli('000000'))[0] === 'kode' && !fremst());
 });
 

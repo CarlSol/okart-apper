@@ -3,7 +3,7 @@
  "kall": [
   {
    "hva": "trygg.bli",
-   "nei": ["ugyldig", "kode", "mange", "stengt", "nett", "i-gang", "fullt", "posisjon-nei", "posisjon-av"],
+   "nei": ["ugyldig", "kode", "mange", "stengt", "nett", "i-gang", "fullt", "varsler-nei", "posisjon-nei", "posisjon-av"],
    "send": {"v": 1, "id": 4720001, "hva": "trygg.bli", "data": {"kode": "135790"}},
    "svar": {"v": 1, "id": 4720001, "ok": true, "data": {"hva": "vent", "grunn": null, "navn": "Gul 3", "barn": null, "folger": 1, "ser": [], "hjelp": null, "telefon": null, "kart": false, "kontakt": true, "svarFor": 0, "nytt": false, "gps": "god", "venter": 0, "billett": "b7-0000prove0000prove0000pro0-00000000000000000000000000000abc"}}
   },

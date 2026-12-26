@@ -13,7 +13,7 @@ enum class Leting { AV, SPAR, FULL }
 
 /** Det Trygg trening trenger fra telefonen. */
 interface TryggVerden {
-    /** null når telefonen får vite hvor den er, ellers «posisjon-nei» eller «posisjon-av». */
+    /** null når telefonen får vite hvor den er, ellers «posisjon-nei», «posisjon-av» eller «varsler-nei». */
     fun stengt(): String?
 
     /** Batteriet i prosent. */
