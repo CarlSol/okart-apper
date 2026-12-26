@@ -44,9 +44,9 @@ struct Lop: View {
         })
         .focusable()
         .focused($fokus)
-        .digitalCrownRotation($hjul, from: 0, through: Double(k.visninger.count - 1), by: 1, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
+        .digitalCrownRotation($hjul, from: -Double(k.visninger.count - 1), through: 0, by: 1, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
         .onChange(of: hjul) { _, ny in
-            let i = Int(ny.rounded())
+            let i = -Int(ny.rounded()) // ned er neste side, som når en liste rulles
             if k.visninger.indices.contains(i) { k.bla(til: k.visninger[i]) }
         }
         .onChange(of: k.visning) { still() }
@@ -56,7 +56,7 @@ struct Lop: View {
 
     /// Hjulet følger med når appen selv bytter bilde, for eksempel etter en post.
     private func still() {
-        let i = Double(k.visninger.firstIndex(of: k.visning) ?? 0)
+        let i = -Double(k.visninger.firstIndex(of: k.visning) ?? 0)
         if hjul.rounded() != i { hjul = i }
     }
 }

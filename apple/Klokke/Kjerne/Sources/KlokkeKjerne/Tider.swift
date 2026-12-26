@@ -79,15 +79,23 @@ public struct Tider: Equatable, Sendable {
         posterIgjen = l.igjen.count
         siste = Array(rader.filter { r in r.tatt && tatt[r.i] != nil }.sorted { (tatt[$0.i]?.tid ?? 0) > (tatt[$1.i]?.tid ?? 0) }.prefix(4))
         guard p.rekke else { meterIgjen = nil; maal = nil; return }
-        let gjort = [0] + tatt.keys.sorted(), rest = [gjort[gjort.count - 1]] + p.steder.indices.filter { $0 > gjort[gjort.count - 1] && (l.igjen.contains($0) || p.steder[$0].slag == .maal) }
-        func langt(_ v: [Int]) -> Double { return zip(v, v.dropFirst()).reduce(0) { $0 + meter(p.steder[$1.0], p.steder[$1.1]) } }
+        let gjort: [Int] = [0] + tatt.keys.sorted()
+        let ved: Int = gjort[gjort.count - 1], igjenNaa = Set(l.igjen)
+        let rest: [Int] = [ved] + p.steder.indices.filter { $0 > ved && (igjenNaa.contains($0) || p.steder[$0].slag == .maal) }
+        func langt(_ v: [Int]) -> Double {
+            var m = 0.0
+            for (a, z) in zip(v, v.dropFirst()) { m += meter(p.steder[a], p.steder[z]) }
+            return m
+        }
         let igjen = langt(rest), foer = langt(gjort)
         meterIgjen = igjen
         guard tatt.count >= 2, let s = sist, foer >= 50 else { maal = nil; return }
         let perMeter = Double(s.value.tid - start) / foer
         let etterNeste = rest.count > 2 ? langt(Array(rest.dropFirst())) : 0
         // Bruker løperen lenger tid på strekket enn ventet, flyttes målet etter hvert som tiden går
-        maal = Int64(max(Double(s.value.tid - start) + perMeter * igjen, Double(naa - start) + perMeter * etterNeste))
+        let ventet: Double = Double(s.value.tid - start) + perMeter * igjen
+        let tidligst: Double = Double(naa - start) + perMeter * etterNeste
+        maal = Int64(max(ventet, tidligst))
     }
 }
 

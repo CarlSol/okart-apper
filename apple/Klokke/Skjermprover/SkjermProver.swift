@@ -103,6 +103,9 @@ final class SkjermProver: XCTestCase {
         XCTAssertTrue(t.waitForExistence(timeout: sek), "Så aldri «\(tekst)»", line: linje)
     }
 
+    /// Vrir på hjulet. 1 er en hel runde, og under 0 er ned.
+    private func hjul(_ runder: Double) { XCUIDevice.shared.rotateDigitalCrown(delta: runder, velocity: .default) }
+
     private func verdi() -> [Double] {
         return (app.descendants(matching: .any)["flytt"].firstMatch.value as? String ?? "").split(separator: " ").compactMap { Double($0) }
     }
@@ -128,11 +131,15 @@ final class SkjermProver: XCTestCase {
         nede("2 · kode 32", 20)
 
         // hjulet bytter side
-        XCUIDevice.shared.rotateDigitalCrown(delta: 0.3)
-        Thread.sleep(forTimeInterval: 1.5)
-        bilde("11-hjulet")
-        for i in 0..<6 { XCUIDevice.shared.rotateDigitalCrown(delta: 0.3); Thread.sleep(forTimeInterval: 1); bilde("12-side-\(i)") }
-        for _ in 0..<12 { XCUIDevice.shared.rotateDigitalCrown(delta: -0.5) }
+        var sett: Set<String> = []
+        for i in 0..<12 {
+            hjul(-0.12)
+            Thread.sleep(forTimeInterval: 0.8)
+            let s = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'side-'")).firstMatch
+            if s.exists && sett.insert(s.identifier).inserted { bilde("11-\(s.identifier)-\(i)") }
+        }
+        XCTAssertGreaterThanOrEqual(sett.count, 3, "Hjulet bytter ikke side: \(sett)")
+        hjul(3)
 
         // se på kartet: hjulet zoomer og fingeren flytter
         dra(CGVector(dx: 0.85, dy: 0.5), CGVector(dx: 0.2, dy: 0.5))
@@ -144,7 +151,7 @@ final class SkjermProver: XCTestCase {
         bilde("14-kart")
         let foer = verdi()
         XCTAssertEqual(foer.count, 3)
-        XCUIDevice.shared.rotateDigitalCrown(delta: 0.5)
+        hjul(0.4)
         Thread.sleep(forTimeInterval: 1)
         let zoomet = verdi()
         XCTAssertNotEqual(zoomet[2], foer[2], "Hjulet zoomet ikke")

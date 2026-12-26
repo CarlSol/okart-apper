@@ -68,14 +68,15 @@ struct Kart: View, Equatable {
     // ---------- løypa ----------
     private func loype(_ c: inout GraphicsContext) {
         let u = q.u, b = u.b, r = max(b * 0.033, 30 * u.skala), strek = max(2, b / 145) // ringen er 30 meter ute i terrenget, men aldri så liten at den ikke synes
-        let lilla = Color(rgb: p.lilla), steder = p.steder.map { u.punkt($0).cg }
+        let lilla = Color(rgb: p.lilla), steder = p.steder.map { u.punkt($0) }
         func farge(_ i: Int) -> Color { return q.plukk && q.tatt.contains(i) ? Color(white: 0.33) : lilla }
         func med(_ i: Int) -> Bool { return q.hele || abs(i - q.naa) <= 1 }
         if q.streker && !q.plukk {
             for i in 1..<steder.count where q.hele || i == q.naa {
-                let a = steder[i - 1], z = steder[i], langt = hypot(z.x - a.x, z.y - a.y)
+                let a = steder[i - 1], z = steder[i]
+                let langt: Double = hypot(z.x - a.x, z.y - a.y)
                 if langt <= 2 * r { continue }
-                let dx = (z.x - a.x) / langt * r, dy = (z.y - a.y) / langt * r
+                let dx: Double = (z.x - a.x) / langt * r, dy: Double = (z.y - a.y) / langt * r
                 var s = Path()
                 s.move(to: CGPoint(x: a.x + dx, y: a.y + dy))
                 s.addLine(to: CGPoint(x: z.x - dx, y: z.y - dy))
@@ -96,12 +97,13 @@ struct Kart: View, Equatable {
     }
 
     /// Trekant for start, ring for post og to ringer for mål.
-    private func form(_ slag: Slag, _ s: CGPoint, _ r: Double, _ neste: CGPoint?) -> Path {
+    private func form(_ slag: Slag, _ s: Skjermpunkt, _ r: Double, _ neste: Skjermpunkt?) -> Path {
         var p = Path()
         if slag == .start {
-            let a = neste.map { atan2($0.y - s.y, $0.x - s.x) } ?? -.pi / 2
+            let a: Double = neste.map { atan2($0.y - s.y, $0.x - s.x) } ?? -Double.pi / 2
             for k in 0..<3 {
-                let v = a + Double(k) * 2 * .pi / 3, q = CGPoint(x: s.x + r * cos(v), y: s.y + r * sin(v))
+                let v: Double = a + Double(k) * 2 * Double.pi / 3
+                let q = CGPoint(x: s.x + r * cos(v), y: s.y + r * sin(v))
                 if k == 0 { p.move(to: q) } else { p.addLine(to: q) }
             }
             p.closeSubpath()
@@ -113,22 +115,28 @@ struct Kart: View, Equatable {
     }
 
     /// Tallene ved ringene, der de dekker minst: ikke oppå en annen ring, streken eller et annet tall.
-    private func numre(_ c: inout GraphicsContext, _ steder: [CGPoint], _ r: Double, _ farge: (Int) -> Color, _ med: (Int) -> Bool) {
+    private func numre(_ c: inout GraphicsContext, _ steder: [Skjermpunkt], _ r: Double, _ farge: (Int) -> Color, _ med: (Int) -> Bool) {
         let u = q.u, b = u.b, h = u.h, s = b * (q.hele && u.skala < 0.8 ? 0.075 : 0.1), felt = h * 0.125
         var brukt: [CGRect] = []
         for i in steder.indices where med(i) && p.steder[i].slag == .post {
             let t = steder[i]
             guard t.x > -r, t.y > -r, t.x < b + r, t.y < h + r else { continue }
             let ord = Text(q.plukk ? "\(p.steder[i].kode)" : "\(i)").font(.system(size: s, weight: .heavy))
-            let w = c.resolve(ord).measure(in: CGSize(width: b, height: h)).width / 2, hh = s * 0.38
-            var best = Double.infinity, sted = CGPoint.zero
+            let w = Double(c.resolve(ord).measure(in: CGSize(width: b, height: h)).width) / 2, hh: Double = s * 0.38
+            var best = Double.infinity, sted = Skjermpunkt(x: 0, y: 0)
             for k in 0..<16 {
-                let a = -Double.pi / 4 + Double(k) * .pi / 8, ux = cos(a), uy = sin(a)
-                let langt = r + s * 0.12 + min(w / max(1e-6, abs(ux)), hh / max(1e-6, abs(uy)))
-                let m = CGPoint(x: t.x + ux * langt, y: t.y + uy * langt), boks = CGRect(x: m.x - w, y: m.y - hh, width: 2 * w, height: 2 * hh)
-                var pris = Double(min(k, 16 - k)) * 0.1
-                if boks.minY < felt || boks.maxY > h - felt || boks.minX < b * 0.02 || boks.maxX > b * 0.98 { pris += 20 }
-                for o in steder where hypot(max(0, abs(o.x - m.x) - w), max(0, abs(o.y - m.y) - hh)) < r { pris += 6 }
+                let a: Double = (Double(k) - 2) * Double.pi / 8, ux: Double = cos(a), uy: Double = sin(a)
+                let sideveis: Double = w / max(1e-6, abs(ux)), oppned: Double = hh / max(1e-6, abs(uy))
+                let langt: Double = r + s * 0.12 + min(sideveis, oppned)
+                let m = Skjermpunkt(x: t.x + ux * langt, y: t.y + uy * langt)
+                let boks = CGRect(x: m.x - w, y: m.y - hh, width: 2 * w, height: 2 * hh)
+                var pris: Double = Double(min(k, 16 - k)) * 0.1
+                if m.y - hh < felt || m.y + hh > h - felt { pris += 20 }
+                if m.x - w < b * 0.02 || m.x + w > b * 0.98 { pris += 20 }
+                for o in steder {
+                    let vekk: Double = max(0, abs(o.x - m.x) - w), ned: Double = max(0, abs(o.y - m.y) - hh)
+                    if hypot(vekk, ned) < r { pris += 6 }
+                }
                 for o in brukt where o.intersects(boks) { pris += 10 }
                 if q.streker && !q.plukk {
                     for j in 1..<steder.count where q.hele || j == q.naa {
@@ -143,14 +151,15 @@ struct Kart: View, Equatable {
             for (dx, dy) in [(-1.0, -1.0), (0, -1.4), (1, -1), (-1.4, 0), (1.4, 0), (-1, 1), (0, 1.4), (1, 1)] {
                 c.draw(ord.foregroundColor(.white), at: CGPoint(x: sted.x + dx * kant, y: sted.y + dy * kant))
             }
-            c.draw(ord.foregroundColor(farge(i)), at: sted)
+            c.draw(ord.foregroundColor(farge(i)), at: sted.cg)
         }
     }
 
-    private func nermest(_ m: CGPoint, _ a: CGPoint, _ z: CGPoint) -> CGPoint {
-        let dx = z.x - a.x, dy = z.y - a.y, l = dx * dx + dy * dy
-        let t = l > 0 ? max(0, min(1, ((m.x - a.x) * dx + (m.y - a.y) * dy) / l)) : 0
-        return CGPoint(x: a.x + t * dx, y: a.y + t * dy)
+    private func nermest(_ m: Skjermpunkt, _ a: Skjermpunkt, _ z: Skjermpunkt) -> Skjermpunkt {
+        let dx: Double = z.x - a.x, dy: Double = z.y - a.y, l: Double = dx * dx + dy * dy
+        let langs: Double = (m.x - a.x) * dx + (m.y - a.y) * dy
+        let t: Double = l > 0 ? max(0, min(1, langs / l)) : 0
+        return Skjermpunkt(x: a.x + t * dx, y: a.y + t * dy)
     }
 
     // ---------- løperen og veien tilbake ----------
@@ -183,9 +192,10 @@ struct Kart: View, Equatable {
     /// Løperen: en blå prikk med ring så stor som GPS-en kan bomme. Er hun utenfor skjermen, står prikken i kanten på den siden hun er.
     private func meg(_ c: inout GraphicsContext, _ m: Maaling, _ strek: Double) {
         let u = q.u, b = u.b, h = u.h
-        var s = u.punkt(m).cg
-        let dx = s.x - b / 2, dy = s.y - h / 2, ut = max(abs(dx) / (b * 0.42), abs(dy) / (h * 0.32))
-        if ut > 1 { s = CGPoint(x: b / 2 + dx / ut, y: h / 2 + dy / ut) }
+        var s = u.punkt(m)
+        let dx: Double = s.x - b / 2, dy: Double = s.y - h / 2
+        let ut: Double = max(abs(dx) / (b * 0.42), abs(dy) / (h * 0.32))
+        if ut > 1 { s = Skjermpunkt(x: b / 2 + dx / ut, y: h / 2 + dy / ut) }
         if let pil = q.pil { // en stor pil: dit skal du
             var d = c
             d.translateBy(x: s.x, y: s.y)
@@ -211,13 +221,15 @@ struct Kart: View, Equatable {
 
     /// En N i kanten, i den retningen nord er.
     private func nord(_ c: inout GraphicsContext, _ r: Double) {
-        let u = q.u, b = u.b, h = u.h, felt = h * 0.125, a = -u.vinkel - .pi / 2, n = b * 0.042
-        let bred = b / 2 - n * 1.4, hoy = h / 2 - felt - n * 1.3
-        let t = min(bred / max(1e-9, abs(cos(a))), hoy / max(1e-9, abs(sin(a))))
-        var m = CGPoint(x: b / 2 + cos(a) * t, y: h / 2 + sin(a) * t)
-        if abs(m.y - h / 2) > hoy - n && abs(m.x - b / 2) < r + n * 2 { m.x = b / 2 + (m.x < b / 2 ? -1 : 1) * (r + n * 2) } // aldri oppå ringen
+        let u = q.u, b = u.b, h = u.h, felt: Double = h * 0.125, a: Double = -u.vinkel - Double.pi / 2, n: Double = b * 0.042
+        let bred: Double = b / 2 - n * 1.4, hoy: Double = h / 2 - felt - n * 1.3
+        let sideveis: Double = bred / max(1e-9, abs(cos(a))), oppned: Double = hoy / max(1e-9, abs(sin(a)))
+        let t: Double = min(sideveis, oppned)
+        var m = Skjermpunkt(x: b / 2 + cos(a) * t, y: h / 2 + sin(a) * t)
+        let luft: Double = r + n * 2
+        if abs(m.y - h / 2) > hoy - n && abs(m.x - b / 2) < luft { m.x = m.x < b / 2 ? b / 2 - luft : b / 2 + luft } // aldri oppå ringen
         c.fill(Path(ellipseIn: CGRect(x: m.x - n, y: m.y - n, width: 2 * n, height: 2 * n)), with: .color(.blaa))
-        c.draw(Text("N").font(.system(size: n * 1.4, weight: .bold)).foregroundColor(.white), at: m)
+        c.draw(Text("N").font(.system(size: n * 1.4, weight: .bold)).foregroundColor(.white), at: m.cg)
     }
 }
 

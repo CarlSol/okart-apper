@@ -84,8 +84,10 @@ public enum Visning {
         let xs = p.steder.map { $0.x }, ys = p.steder.map { $0.y }
         let x0 = xs.min() ?? 0, x1 = xs.max() ?? 0, y0 = ys.min() ?? 0, y1 = ys.max() ?? 0
         let x = (x0 + x1) / 2, y = (y0 + y1) / 2
-        let r = p.steder.map { (($0.x - x) * ($0.x - x) + ($0.y - y) * ($0.y - y)).squareRoot() }.max() ?? 0
-        let skala = min(b / 2 * 0.88 / (r + luft / 2), h * fyll / (y1 - y0 + luft), naermestHele)
+        let midt = Sted(slag: .post, kode: 0, x: x, y: y)
+        let r: Double = p.steder.map { meter($0, midt) }.max() ?? 0
+        let bredt: Double = b / 2 * 0.88 / (r + luft / 2), hoyt: Double = h * fyll / (y1 - y0 + luft)
+        let skala: Double = min(bredt, hoyt, naermestHele)
         return Utsnitt(x: x, y: y, vinkel: 0, skala: skala, bilde: bilde(p, skala, grovtHele), b: b, h: h)
     }
 

@@ -20,6 +20,7 @@ struct LagretLop: Codable, Equatable {
 
 /// Det som ligger på klokka når appen er lukket, som filer i én mappe:
 ///   loyper.json     de siste løypene, den nyeste først
+///   valg.json       rolig varsling, puls, og sidene løperen ikke vil ha
 ///   <id>.json       løypa slik den kom
 ///   <id>.okk        løypa med kartet
 ///   lop.json        løpet som går
@@ -48,11 +49,15 @@ public final class Lager {
         return String(id.unicodeScalars.filter { ("a"..."z").contains($0) || ("A"..."Z").contains($0) || ("0"..."9").contains($0) }.map(Character.init).prefix(40))
     }
 
-    public var loyper: [Lagret] {
-        return les("loyper.json").flatMap { try? JSONDecoder().decode([Lagret].self, from: $0) } ?? []
+    private func les<T: Decodable>(_ type: T.Type, _ navn: String) -> T? {
+        return les(navn).flatMap { try? JSONDecoder().decode(type, from: $0) }
     }
 
+    // Skjermen spør om disse hvert sekund, så de leses bare én gang
+    public private(set) lazy var loyper: [Lagret] = les([Lagret].self, "loyper.json") ?? []
+
     private func settLoyper(_ l: [Lagret]) -> Bool {
+        loyper = l
         return (try? JSONEncoder().encode(l)).map { skriv("loyper.json", $0) } ?? false
     }
 
@@ -77,28 +82,34 @@ public final class Lager {
     }
 
     // ---------- valg ----------
+    private struct Valgt: Codable {
+        var rolig = false
+        var puls = false
+        var avslaatt: [Bildevalg] = []
+    }
+
+    private lazy var valgt: Valgt = les(Valgt.self, "valg.json") ?? Valgt()
+    private func husk() { if let d = try? JSONEncoder().encode(valgt) { _ = skriv("valg.json", d) } }
+
     var rolig: Bool {
-        get { return finnes("rolig") }
-        set { sett("rolig", newValue) }
+        get { return valgt.rolig }
+        set { valgt.rolig = newValue; husk() }
     }
 
     var puls: Bool {
-        get { return finnes("puls") }
-        set { sett("puls", newValue) }
+        get { return valgt.puls }
+        set { valgt.puls = newValue; husk() }
     }
-
-    private func finnes(_ navn: String) -> Bool { return filer.fileExists(atPath: fil(navn).path) }
-    private func sett(_ navn: String, _ v: Bool) { if v { _ = skriv(navn, Data()) } else { slettFil(navn) } }
 
     /// Sidene løperen ikke vil ha med.
     var avslaatt: [Bildevalg] {
-        get { return les("sider.json").flatMap { try? JSONDecoder().decode([Bildevalg].self, from: $0) } ?? [] }
-        set { if let d = try? JSONEncoder().encode(newValue) { _ = skriv("sider.json", d) } }
+        get { return valgt.avslaatt }
+        set { valgt.avslaatt = newValue; husk() }
     }
 
     // ---------- løpet ----------
     var lop: LagretLop? {
-        get { return les("lop.json").flatMap { try? JSONDecoder().decode(LagretLop.self, from: $0) } }
+        get { return les(LagretLop.self, "lop.json") }
         set {
             if let l = newValue, let d = try? JSONEncoder().encode(l) { _ = skriv("lop.json", d) } else { slettFil("lop.json"); slettFil("spor.txt") }
         }

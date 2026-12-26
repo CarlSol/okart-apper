@@ -106,11 +106,12 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
             }
             if !runder.isEmpty { try await b.addWorkoutEvents(runder) }
             try await b.endCollection(at: slutt)
-            guard let trening = try await b.finishWorkout() else { siste = "ingen tur"; return false }
-            siste = "\(Int(trening.duration)) s, \(runder.count) runder"
+            let trening = try await b.finishWorkout()
             okt = nil
             bygger = nil
             hel = false
+            guard let trening else { siste = "klokka var låst"; return true } // turen er lagret, men sporet kan ikke legges til nå
+            siste = "\(Int(trening.duration)) s, \(runder.count) runder"
             if helse.authorizationStatus(for: HKSeriesType.workoutRoute()) == .sharingAuthorized, tur.spor.count > 1 {
                 let rute = HKWorkoutRouteBuilder(healthStore: helse, device: nil)
                 try? await rute.insertRouteData(tur.spor.map {
