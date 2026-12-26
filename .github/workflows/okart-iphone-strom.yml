@@ -1,0 +1,31 @@
+# Måler hva O-kart-appen gjør når løperen løper, står stille og er uten GPS. Tar en halvtime, så den kjøres bare når noe som bruker strøm, er endret.
+name: okart-iphone-strom
+on:
+  push:
+    branches: [main, iphone-app]
+    paths: ['apple/Okart/Kjerne/Sparing.swift', 'apple/Okart/App/Motor.swift', 'apple/Okart/App/Steder.swift', 'apple/Okart/strom.*', 'apple/Okart/simulator.sh', '.github/workflows/okart-iphone-strom.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: okart-iphone-strom-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  strom:
+    name: Hva appen gjør når løperen står stille, og når GPS-en er borte
+    runs-on: macos-26
+    timeout-minutes: 50
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Måler
+        run: bash apple/Okart/strom.sh 'iPhone 17e' "$GITHUB_WORKSPACE/ut"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: okart-iphone-strom
+          path: ut
+          if-no-files-found: error

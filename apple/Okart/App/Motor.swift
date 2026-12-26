@@ -28,6 +28,9 @@ final class Motor: NSObject, Verden {
     /// Tar imot vinkene til siden. De sendes bare når siden synes.
     var tilSiden: ((String) -> Void)?
 
+    /// Kjøres når appen begynner å følge et løp.
+    var begynt: (() -> Void)?
+
     /// Synes appen på skjermen?
     var synes = false {
         didSet {
@@ -101,6 +104,8 @@ final class Motor: NSObject, Verden {
         sparing = Sparing(fra: naa(), grov: lop.loype.regler.grov)
         steder.innsats = .full
         steder.folgLopet(true)
+        if let l = steder.siste, -l.timestamp.timeIntervalSinceNow < 10 { sted(l) } // så løpet vet hvor løperen er med en gang
+        varsletVed = nil
         slag = 0
         puls?.invalidate()
         let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.slaa() }
@@ -110,6 +115,7 @@ final class Motor: NSObject, Verden {
         varsler.rydd()
         varsler.siStoppet(om: Varsler.STILLE)
         signal.gjorKlar()
+        begynt?()
         Krok.logg("følger 1")
         return true
     }
@@ -145,7 +151,6 @@ final class Motor: NSObject, Verden {
     }
 
     private func slaa() {
-        steder.sjekk()
         lopene.tikk()
         guard lopene.aktiv != nil else { return }
         slag += 1

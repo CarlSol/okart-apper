@@ -36,6 +36,7 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
         view.backgroundColor = Farge.papir
         lagNettvisning()
         motor.tilSiden = { [weak self] in self?.tilSiden($0) }
+        motor.begynt = { [weak self] in self?.lavLyd(0) }
         NotificationCenter.default.addObserver(self, selector: #selector(nySkrift), name: UIContentSizeCategory.didChangeNotification, object: nil)
         // Løperen har tatt fram telefonen. Da skal den ikke fortsette å pipe
         let trykk = UITapGestureRecognizer(target: self, action: #selector(trykket))
@@ -183,7 +184,7 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
         simulert = nil
         if !feilet { tie() }
         Krok.logg("side \(sti(v.url?.absoluteString ?? VAAR))")
-        if let kode = Krok.verdi("js"), !krokGjort {
+        if let kode = Krok.kode, !krokGjort {
             krokGjort = true
             v.callAsyncJavaScript(kode, arguments: [:], in: nil, in: .page) { svar in
                 switch svar {
@@ -375,6 +376,7 @@ final class Stripe: UIView {
         backgroundColor = UIColor(red: 1, green: 0.85, blue: 0.3, alpha: 1)
         linje.font = .preferredFont(forTextStyle: .headline)
         linje.adjustsFontForContentSizeCategory = true
+        linje.maximumContentSizeCategory = .accessibilityMedium // større enn det dekker den siden
         linje.numberOfLines = 0
         linje.textColor = .black
         linje.translatesAutoresizingMaskIntoConstraints = false

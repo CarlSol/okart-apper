@@ -2,7 +2,7 @@ import CoreLocation
 
 /// Posisjonen, til løpet og til siden. GPS-en startes mens appen synes, så «Når appen er i bruk» holder, også etter at telefonen er låst. iPhone viser et blått merke så lenge løpet går. Vi ber aldri om «Alltid».
 final class Steder: NSObject, CLLocationManagerDelegate {
-    private let gps = CLLocationManager()
+    private let gps = CLLocationManager() // spør aldri om gps.location: i simulatoren sto appen stille i over ti sekunder mens den ventet på svaret
     private var okt: Any? // CLBackgroundActivitySession, fra iOS 17
     private var paa = true // er posisjon slått på for hele telefonen?
     private var gaar = false
@@ -82,7 +82,7 @@ final class Steder: NSObject, CLLocationManagerDelegate {
     func folgSiden(_ ja: Bool) {
         sidenVil = ja
         oppdater()
-        if ja, synes, let l = siste ?? gps.location, -l.timestamp.timeIntervalSinceNow < 10 { siden?(l) } // så siden slipper å vente på den neste
+        if ja, synes, let l = siste, -l.timestamp.timeIntervalSinceNow < 10 { siden?(l) } // så siden slipper å vente på den neste
     }
 
     /// Hvor hardt GPS-en skal jobbe. Målingene kommer like ofte uansett.
@@ -123,11 +123,6 @@ final class Steder: NSObject, CLLocationManagerDelegate {
     private func sendIgjen() {
         if !sendt, let l = siste, -l.timestamp.timeIntervalSinceNow < 10 { siden?(l) }
         sendt = false
-    }
-
-    /// Kjøres hvert sekund i et løp. Har telefonen en nyere måling enn den siste vi fikk, tar vi den.
-    func sjekk() {
-        if let l = gps.location, l.timestamp > (siste?.timestamp ?? .distantPast), -l.timestamp.timeIntervalSinceNow < 5 { ta(l) }
     }
 
     private func ta(_ l: CLLocation) {

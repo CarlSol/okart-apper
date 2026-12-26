@@ -26,8 +26,6 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
-	<key>LSApplicationCategoryType</key>
-	<string>public.app-category.sports</string>
 	<!-- Appen har ingen egen kryptering, bare vanlig https. Uten denne spør App Store Connect om det for hvert bygg -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>

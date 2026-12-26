@@ -56,6 +56,8 @@ final class SkjermProver: XCTestCase {
         app.launch()
     }
 
+    private func b64(_ kode: String) -> String { Data(kode.utf8).base64EncodedString() }
+
     /// Låseknappen finnes ikke i det åpne verktøyet til Apple, men simulatoren har den.
     private func laas() {
         let l = NSSelectorFromString("pressLockButton")
@@ -126,7 +128,7 @@ final class SkjermProver: XCTestCase {
         const g = document.createElement('iframe'); g.src = 'https://example.com/'; document.body.append(g); await vent(1500);
         dom.textContent = `Rammen fikk ${ramme} svar, og siden fikk ${svar - ramme}`; return dom.textContent;
         """
-        start(["-nullstill", "-side", "/bro/prove/index.html", "-js", kode])
+        start(["-nullstill", "-side", "/bro/prove/index.html", "-js64", b64(kode)])
         let gikk = tekst("Rammen fikk 0 svar, og siden fikk 1").waitForExistence(timeout: 60)
         XCTAssertTrue(gikk, "Låsen på broen holder ikke: \(alleTekster)")
     }
@@ -134,11 +136,11 @@ final class SkjermProver: XCTestCase {
     /// En lenke til et fremmed sted åpnes i nettleseren, og ikke i appen.
     func test4FremmedeSteder() throws {
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        start(["-nullstill", "-side", "/bro/prove/index.html", "-js", "location.href = 'https://example.com/'; return 1"])
+        start(["-nullstill", "-side", "/bro/prove/index.html", "-js64", b64("location.href = 'https://example.com/'; return 1")])
         XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 60), "Safari åpnet seg ikke")
         app.activate()
         XCTAssertTrue(side.buttons["Start"].waitForExistence(timeout: 20), "Appen skal fortsatt vise siden vår")
-        start(["-nullstill", "-side", "/bro/prove/index.html", "-js", "location.href = '/inn/google?til=%2F'; return 1"])
+        start(["-nullstill", "-side", "/bro/prove/index.html", "-js64", b64("location.href = '/inn/google?til=%2F'; return 1")])
         XCTAssertTrue(app.alerts["Bruk e-posten din"].waitForExistence(timeout: 30))
         bilde("07-innlogging-hos-andre")
         app.alerts.buttons["Greit"].tap()
@@ -153,7 +155,13 @@ final class SkjermProver: XCTestCase {
         startLopet(punkter[0])
         bilde("10-lopet-gaar")
         laas()
-        gaa(punkter[...]) { i in if i % 20 == 19 { bilde("11-laast-\(i)") } }
+        gaa(punkter[...]) { i in
+            guard i % 20 == 19 else { return }
+            laas() // tenner skjermen, som når løperen tar fram telefonen og ser på den
+            Thread.sleep(forTimeInterval: 1)
+            bilde("11-laast-\(String(format: "%03d", i))")
+            laas()
+        }
         _ = ventStille(punkter.last!, 5) { false }
         bilde("13-i-maal-laast")
         app.activate()
@@ -174,6 +182,8 @@ final class SkjermProver: XCTestCase {
         print("STOPPET etter 45 målinger")
         let varsel = system.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Telefonen stoppet O-kart'")).firstMatch
         let sagt = ventStille(punkter[45], 110) { varsel.exists }
+        laas()
+        Thread.sleep(forTimeInterval: 1)
         bilde("15-telefonen-stoppet")
         XCTAssertTrue(sagt, "Telefonen sa ikke fra")
         start([])

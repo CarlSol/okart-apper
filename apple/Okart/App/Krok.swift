@@ -14,6 +14,9 @@ enum Krok {
     static func har(_ navn: String) -> Bool { ord.contains("-" + navn) }
     static func verdi(_ navn: String) -> String? { ord.firstIndex(of: "-" + navn).flatMap { $0 + 1 < ord.count ? ord[$0 + 1] : nil } }
 
+    /// Kode som kjøres i siden når den er åpnet. Skjermprøvene sender den som base64, for hermetegn blir borte på veien.
+    static var kode: String? { verdi("js") ?? verdi("js64").flatMap { Data(base64Encoded: $0) }.map { String(decoding: $0, as: UTF8.self) } }
+
     static func start() {
         if har("nullstill") {
             try? FileManager.default.removeItem(at: fil)
@@ -44,6 +47,7 @@ enum Krok {
     #else
     static func har(_ navn: String) -> Bool { false }
     static func verdi(_ navn: String) -> String? { nil }
+    static var kode: String? { nil }
     static func start() {}
     static func logg(_ tekst: @autoclosure () -> String) {}
     static func puls(_ innsats: Innsats, _ skrevet: Int, _ synes: Bool) {}
