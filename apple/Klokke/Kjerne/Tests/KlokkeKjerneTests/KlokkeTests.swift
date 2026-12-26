@@ -1,0 +1,509 @@
+import Foundation
+import XCTest
+@testable import KlokkeKjerne
+@testable import OkartRegler
+
+/// Hele appen uten skjermen: henting, løpet, og det som skjer når noe går galt.
+@MainActor
+final class KlokkeTests: XCTestCase {
+    private func tomKlokke(_ v: Proveverden) -> (Klokke, Lager) {
+        let lager = Lager(FileManager.default.temporaryDirectory.appendingPathComponent("okart-\(UUID().uuidString)"))
+        return (Klokke(v, lager, bredde: 324, hoyde: 394), lager)
+    }
+
+    // ---------- hente løypa ----------
+    func testLoypaHentesMedFireSifreOgLiggerPaKlokkaEtterpa() async throws {
+        let v = Proveverden(), q = try okk(), (k, lager) = tomKlokke(v)
+        XCTAssertEqual(k.skjerm, .meny)
+        v.json(#"{"kode":"4719","lapp":"abc","sek":600}"#)
+        k.hentTall()
+        var ok = await ventTil { k.skjerm == .tall }
+        XCTAssertTrue(ok)
+        XCTAssertEqual(k.tall, "4719")
+        v.json(#"{"venter":1}"#)
+        v.naa += 4000
+        k.tikk()
+        ok = await ventTil { v.svar.isEmpty }
+        XCTAssertEqual(k.skjerm, .tall)
+        _ = await ventTil { false } // svaret skal rekke fram
+        v.svar.append(nil) // nettet er borte et øyeblikk
+        v.naa += 4000
+        k.tikk()
+        ok = await ventTil { k.borte }
+        XCTAssertTrue(ok)
+        v.svar.append(Nettsvar(status: 200, data: try endret(q.json) { $0["bill"] = "b1" }))
+        v.naa += 4000
+        k.tikk()
+        ok = await ventTil { k.skjerm == .faatt }
+        XCTAssertTrue(ok)
+        XCTAssertTrue(v.gpsPaa) // GPS-en får tid til å våkne mens løperen leser
+        v.svar += [Nettsvar(status: 500, data: Data()), Nettsvar(status: 200, data: q.alt)]
+        k.taImot()
+        XCTAssertEqual(k.skjerm, .henter)
+        ok = await ventTil { k.skjerm == .sedeg }
+        XCTAssertTrue(ok)
+        XCTAssertFalse(k.manglerKart)
+        XCTAssertEqual(v.spurte, ["/k/ny", "/k/v/abc", "/k/v/abc", "/k/v/abc", "/k/b/b1/alt", "/k/b/b1/alt"])
+        k.lest()
+        XCTAssertEqual(k.skjerm, .klar)
+        k.lukk()
+        XCTAssertFalse(v.gpsPaa)
+        XCTAssertEqual(k.loyper.map { $0.navn }, ["Løype 2"])
+        // etterpå trengs det ikke noe nett
+        k.apne(k.loyper[0].id)
+        XCTAssertEqual(k.skjerm, .sedeg)
+        XCTAssertFalse(k.manglerKart)
+        XCTAssertEqual(v.spurte.count, 6)
+        XCTAssertNotNil(lager.kart(k.loyper[0].id))
+    }
+
+    func testLoperenFarViteHvaHunSkalGjoreNarNoeGarGalt() async throws {
+        let v = Proveverden(), q = try okk(), (k, _) = tomKlokke(v)
+        k.hentTall() // uten nett
+        var ok = await ventTil { k.skjerm == .stopp }
+        XCTAssertTrue(ok)
+        XCTAssertTrue(k.tekst.contains("uten nett"))
+        XCTAssertEqual(k.igjen, .tall)
+        func medTall() async {
+            v.json(#"{"kode":"0042","lapp":"abc","sek":600}"#)
+            k.hentTall()
+            _ = await ventTil { k.skjerm == .tall }
+            v.naa += 4000
+        }
+        let bill = try endret(q.json) { $0["bill"] = "b" }
+        let prover: [(Nettsvar, String, Igjen)] = [
+            (Nettsvar(status: 404, data: Data(#"{"feil":"Fra tjeneren."}"#.utf8)), "Fra tjeneren.", .tall),
+            (Nettsvar(status: 200, data: try endret(bill) { $0["g"] = [1] }), "Løypa kom ikke helt fram. Send den på nytt.", .tall),
+            (Nettsvar(status: 200, data: q.json), "Løypa kom ikke helt fram. Send den på nytt.", .tall), // uten billett
+            (Nettsvar(status: 200, data: try endret(bill) { $0["v"] = 2 }), "O-kart på klokka er for gammel. Oppdater appen.", .meny),
+        ]
+        for (svar, venter, igjen) in prover {
+            await medTall()
+            v.svar.append(svar)
+            k.tikk()
+            ok = await ventTil { k.skjerm == .stopp }
+            XCTAssertTrue(ok)
+            XCTAssertEqual(k.tekst, venter)
+            XCTAssertEqual(k.igjen, igjen)
+        }
+        k.proevIgjen()
+        XCTAssertEqual(k.skjerm, .meny)
+        await medTall()
+        v.naa += 600_000
+        k.tikk()
+        XCTAssertEqual(k.tekst, "Tallet gjelder ikke lenger.")
+        XCTAssertEqual(Klokke.hvorfor(Nettsvar(status: 429, data: Data()), "x"), "For mange har spurt herfra. Vent ti minutter.")
+        XCTAssertEqual(Klokke.hvorfor(Nettsvar(status: 418, data: Data()), "x"), "x")
+    }
+
+    func testKartetSomIkkeKomKanHentesIgjen() async throws {
+        let q = try okk(), l = try await Proveloper(q.json) // løypa ligger på klokka, men kartet mangler
+        var ok = await ventTil { !l.klokke.henterKart }
+        XCTAssertTrue(ok)
+        XCTAssertTrue(l.klokke.manglerKart)
+        XCTAssertFalse(l.klokke.kartBorte)
+        XCTAssertTrue(l.klokke.kartStopp.contains("uten nett"))
+        l.verden.svar = [Nettsvar(status: 200, data: Data("tull".utf8)), Nettsvar(status: 200, data: q.alt)]
+        l.klokke.hentKart()
+        ok = await ventTil { !l.klokke.manglerKart }
+        XCTAssertTrue(ok)
+        let m = try await Proveloper(q.json)
+        _ = await ventTil { !m.klokke.henterKart }
+        m.verden.json(#"{"feil":"x"}"#, 404)
+        m.klokke.hentKart()
+        ok = await ventTil { m.klokke.kartBorte }
+        XCTAssertTrue(ok)
+        m.start() // løypa kan løpes likevel
+        XCTAssertEqual(m.klokke.skjerm, .lop)
+    }
+
+    func testFemLoyperPaKlokkaOgDenSjetteTarPlassenTilDenEldste() throws {
+        let v = Proveverden(), q = try okk(), (k, lager) = tomKlokke(v)
+        for i in 0..<7 {
+            let json = try endret(q.json) { $0["id"] = "prove\(i == 6 ? 5 : i)"; $0["navn"] = "nummer \(i)" }
+            XCTAssertTrue(lager.legg(json, try Pakke(json: json), "b\(i)"))
+        }
+        XCTAssertEqual(k.loyper.map { $0.navn }, ["nummer 6", "nummer 4", "nummer 3", "nummer 2", "nummer 1"])
+        XCTAssertNil(lager.loype("prove0"))
+        k.slettLoype("prove3")
+        XCTAssertEqual(k.loyper.count, 4)
+        XCTAssertNil(lager.loype("prove3"))
+        k.apne("finnes ikke")
+        XCTAssertEqual(k.tekst, "Løypa er borte. Hent den på nytt.")
+        XCTAssertNil(lager.kart("../../noe")) // navnet fra nettet kan ikke peke ut av mappen
+    }
+
+    // ---------- løpet ----------
+    func testEtHeltLop() async throws {
+        let l = try await Proveloper(), k = l.klokke
+        XCTAssertEqual(k.skjerm, .klar)
+        k.begynn() // ingen GPS ennå
+        XCTAssertEqual(k.skjerm, .klar)
+        l.start()
+        XCTAssertEqual(k.skjerm, .lop)
+        XCTAssertEqual(l.verden.okter, ["start"])
+        for i in 1..<l.p.steder.count {
+            l.gaa((l.p.steder[i].x, l.p.steder[i].y))
+            if l.p.steder[i].slag == .post {
+                if k.skjerm == .lop { l.staa(3) }
+                XCTAssertEqual(k.skjerm, .tatt, "post \(i)")
+                XCTAssertEqual(k.post, i)
+                l.staa(4)
+                XCTAssertEqual(k.skjerm, .lop)
+                XCTAssertEqual(k.tatte, i)
+            }
+        }
+        if k.skjerm == .lop { l.staa(3) }
+        XCTAssertEqual(k.skjerm, .resultat)
+        XCTAssertTrue(k.iMaal)
+        XCTAssertEqual(l.verden.varsler, [.start] + Array(repeating: .post, count: 9) + [.maal])
+        XCTAssertEqual(k.rader.count, 10)
+        XCTAssertTrue(k.rader.allSatisfy { $0.tatt })
+        XCTAssertEqual(k.rader.last?.navn, "Mål")
+        XCTAssertEqual(k.merknader, [])
+        XCTAssertEqual(l.verden.turer.count, 0) // ingenting lagres uten et ja
+        k.ferdigLest()
+        k.lagreTuren()
+        let ok = await ventTil { k.skjerm == .lagret }
+        XCTAssertTrue(ok)
+        let t = try XCTUnwrap(l.verden.turer.first)
+        XCTAssertEqual(t.poster.count, 10)
+        XCTAssertGreaterThan(t.spor.count, 900)
+        XCTAssertTrue(zip(t.spor, t.spor.dropFirst()).allSatisfy { $0.punkt.tid < $1.punkt.tid })
+        k.meny()
+        XCTAssertFalse(l.verden.gpsPaa)
+        l.omstart(etter: 1000)
+        XCTAssertEqual(l.klokke.skjerm, .meny) // løpet er lagret og glemt
+    }
+
+    func testSierLoperenNeiBlirTurenBorte() async throws {
+        let l = try await Proveloper(), k = l.klokke
+        l.start()
+        l.gaa(til: 1)
+        l.staa(4)
+        k.aapneValg()
+        k.velg(.avslutt)
+        k.ja() // et dobbelt trykk avgjør ingenting
+        XCTAssertEqual(k.skjerm, .bekreft)
+        l.verden.naa += 800
+        k.ja()
+        XCTAssertEqual(k.skjerm, .resultat)
+        XCTAssertFalse(k.iMaal)
+        XCTAssertEqual(k.rader[1].tid, "mangler")
+        k.ferdigLest()
+        k.ikkeLagre()
+        k.nei()
+        XCTAssertEqual(k.skjerm, .lagre)
+        k.ikkeLagre()
+        l.verden.naa += 800
+        k.ja()
+        XCTAssertEqual(k.skjerm, .meny)
+        XCTAssertEqual(l.verden.okter, ["start", "kast"])
+        XCTAssertEqual(l.verden.turer.count, 0)
+        l.omstart(etter: 1000)
+        XCTAssertEqual(l.klokke.skjerm, .meny)
+    }
+
+    func testKlarerIkkeKlokkaALagreMisterLoperenIkkeTuren() async throws {
+        let l = try await Proveloper(), k = l.klokke
+        l.start()
+        l.gaa(til: 1)
+        l.staa(4)
+        k.aapneValg()
+        k.velg(.avslutt)
+        l.verden.naa += 800
+        k.ja()
+        k.ferdigLest()
+        l.verden.faarLagre = false
+        k.lagreTuren()
+        var ok = await ventTil { k.skjerm == .stopp }
+        XCTAssertTrue(ok)
+        k.proevIgjen()
+        XCTAssertEqual(k.skjerm, .lagre)
+        l.verden.faarLagre = true
+        k.lagreTuren()
+        ok = await ventTil { k.skjerm == .lagret }
+        XCTAssertTrue(ok)
+    }
+
+    func testFeilPostSierFraOgLopetGarVidere() async throws {
+        let l = try await Proveloper(), k = l.klokke
+        l.start()
+        l.gaa((l.p.steder[2].x, l.p.steder[2].y))
+        if k.skjerm == .lop { l.staa(4) }
+        XCTAssertEqual(k.skjerm, .feilpost)
+        XCTAssertEqual(k.post, 2)
+        XCTAssertEqual(l.verden.varsler, [.start, .feil])
+        l.staa(9)
+        XCTAssertEqual(k.skjerm, .lop)
+        XCTAssertEqual(k.tatte, 0)
+        l.gaa(til: 1)
+        XCTAssertEqual(k.tatte, 1)
+    }
+
+    func testKlokkaSierFraEnGangNarGpsenErBorte() async throws {
+        let l = try await Proveloper(), k = l.klokke
+        l.start()
+        l.staa(20)
+        l.staa(40, gps: false)
+        XCTAssertTrue(k.gpsBorte)
+        XCTAssertEqual(l.verden.varsler, [.start, .feil])
+        l.staa(2)
+        XCTAssertFalse(k.gpsBorte)
+        l.feil = 60 // en måling som er for dårlig, hjelper ikke
+        l.staa(30)
+        XCTAssertTrue(k.gpsBorte)
+        XCTAssertEqual(l.verden.varsler, [.start, .feil, .feil])
+        l.feil = -1 // slik klokka sier at den ikke vet
+        l.staa(3)
+        XCTAssertNil(k.fersk)
+    }
+
+    func testJegErVedPostenOgHoppOver() async throws {
+        let l = try await Proveloper(), k = l.klokke
+        l.start()
+        XCTAssertEqual(k.valgene, [.seKart, .tilbake, .ved, .her, .hopp, .avslutt])
+        k.aapneValg()
+        k.velg(.ved)
+        XCTAssertEqual(k.sporsmaal?.tittel, "Er du ved 1\u{A0}(31)?")
+        XCTAssertTrue(k.sporsmaal?.tekst.hasPrefix("Klokka tror du er et annet sted.") ?? false)
+        k.nei()
+        XCTAssertEqual(k.skjerm, .lop)
+        XCTAssertEqual(k.tatte, 0)
+        k.aapneValg()
+        k.velg(.ved)
+        k.ja()
+        XCTAssertEqual(k.skjerm, .tatt)
+        XCTAssertEqual(k.rader[0].tid.suffix(2), " *")
+        l.staa(4)
+        k.aapneValg()
+        k.velg(.hopp)
+        k.ja()
+        XCTAssertEqual(k.lop?.neste, 3)
+        XCTAssertEqual(k.rader[1].tid, "hoppet over")
+        XCTAssertEqual(k.tatte, 1)
+        k.aapneValg()
+        l.staa(31)
+        XCTAssertEqual(k.skjerm, .lop) // ingen løper videre uten kart
+        XCTAssertEqual(k.merknader, ["* med knappen"])
+    }
+
+    func testPostplukk() async throws {
+        let q = try okk().json
+        let l = try await Proveloper(try endret(q) { $0["rekke"] = 0; $0["km"] = nil }), k = l.klokke
+        _ = await ventTil { !k.henterKart }
+        l.start()
+        XCTAssertEqual(k.visninger, [.hele, .tall])
+        XCTAssertEqual(k.nesteTekst, "0 av 9")
+        l.gaa((l.p.steder[1].x, l.p.steder[1].y))
+        l.staa(8)
+        XCTAssertEqual(k.tatte, 1)
+        k.aapneValg()
+        k.velg(.ved)
+        XCTAssertEqual(k.skjerm, .hvilken)
+        XCTAssertEqual(k.hvilke.first, 2)
+        k.vedPost(9)
+        k.ja()
+        XCTAssertEqual(k.tatte, 2)
+        XCTAssertEqual(k.rader.prefix(2).map { $0.navn }, ["31", "39"]) // i den rekkefølgen de ble tatt
+    }
+
+    // ---------- når løperen lurer på hvor hun er ----------
+    func testSeKartetKanZoomesOgFlyttes() async throws {
+        let l = try await Proveloper(), k = l.klokke
+        l.start()
+        let foer = try XCTUnwrap(k.utsnitt)
+        k.zoom(til: 3)
+        k.flytt(50, 0)
+        XCTAssertEqual(k.utsnitt, foer) // ikke mens løperen løper
+        k.aapneValg()
+        k.velg(.seKart)
+        XCTAssertEqual(k.skjerm, .kart)
+        XCTAssertEqual(k.utsnitt, foer) // begynner der løperen var
+        k.zoom(til: 3)
+        XCTAssertEqual(k.utsnitt?.skala, 3)
+        k.flytt(50, 30)
+        XCTAssertNotEqual(k.utsnitt?.x, foer.x)
+        l.staa(60)
+        XCTAssertEqual(k.skjerm, .kart) // blir til løperen er ferdig
+        l.gaa(til: 1)
+        XCTAssertEqual(k.tatte, 1) // posten blir tatt likevel
+        XCTAssertNotEqual(k.skjerm, .kart)
+        XCTAssertEqual(k.merknader, []) // kartet viser ikke hvor hun er, så det er ikke hjelp
+    }
+
+    func testDenSomLagerLoypaKanSperreKartetMenAldriVeienTilbake() async throws {
+        let q = try okk()
+        let l = try await Proveloper(try endret(q.json) { $0["zoom"] = 0 }), k = l.klokke
+        _ = await ventTil { !k.henterKart }
+        l.start()
+        XCTAssertFalse(k.valgene.contains(.seKart))
+        XCTAssertTrue(k.valgene.contains(.tilbake))
+        k.aapneValg()
+        k.velg(.seKart)
+        XCTAssertEqual(k.skjerm, .valg)
+        k.velg(.her)
+        k.ja()
+        XCTAssertEqual(k.skjerm, .her)
+        let v = k.utsnitt
+        XCTAssertNotNil(v)
+        k.zoom(til: 4)
+        k.flytt(90, 90)
+        XCTAssertEqual(k.utsnitt, v)
+        XCTAssertEqual(k.merknader, ["Du så hvor du var"])
+        l.staa(16)
+        XCTAssertEqual(k.skjerm, .lop)
+        l.gaa((l.x + 100, l.y))
+        k.aapneValg()
+        k.velg(.tilbake)
+        XCTAssertEqual(k.skjerm, k.tilbakevalg.count == 1 ? .tilbake : .hvorTil)
+        XCTAssertTrue(k.tilbakevalg.contains { $0.maal == .start })
+    }
+
+    func testVeienTilbakeTilSistePost() async throws {
+        let l = try await Proveloper(), k = l.klokke
+        l.start()
+        k.aapneValg()
+        k.velg(.tilbake)
+        XCTAssertEqual(k.skjerm, .hvorTil) // ikke gått noe ennå
+        XCTAssertTrue(k.tilbakevalg.isEmpty)
+        k.lukk()
+        l.gaa(til: 1)
+        let post = (l.x, l.y)
+        l.staa(4)
+        l.gaa((post.0 - 60, post.1 - 200))
+        l.gaa((l.x - 150, l.y))
+        k.aapneValg()
+        k.velg(.tilbake)
+        XCTAssertEqual(k.skjerm, .hvorTil)
+        XCTAssertEqual(k.tilbakevalg.last?.maal, .start) // det korteste først
+        let til = try XCTUnwrap(k.tilbakevalg.first { $0.maal == .post(1) })
+        XCTAssertEqual(til.meter, 359, accuracy: 30)
+        k.folgTilbake(til)
+        XCTAssertEqual(k.veinavn, "post 1\u{A0}(31)")
+        let spor = k.spor.map { $0.punkt }
+        XCTAssertTrue(try XCTUnwrap(k.vei).linje.allSatisfy { spor.contains($0) })
+        l.gaa((post.0 - 60, post.1 - 200))
+        XCTAssertEqual(k.skjerm, .tilbake)
+        XCTAssertNotNil(k.pil)
+        XCTAssertLessThan(try XCTUnwrap(k.vei).igjen, 235)
+        l.gaa(post)
+        XCTAssertEqual(k.skjerm, .framme)
+        XCTAssertNil(k.vei)
+        l.staa(11)
+        XCTAssertEqual(k.skjerm, .lop)
+        XCTAssertEqual(k.lop?.neste, 2)
+        XCTAssertEqual(k.merknader, ["Du så hvor du var"])
+    }
+
+    func testPilaPekerDitLoperenSkal() async throws {
+        let l = try await Proveloper(), k = l.klokke
+        l.start()
+        l.gaa((l.x + 200, l.y)) // rett øst
+        k.aapneValg()
+        k.velg(.tilbake)
+        if k.skjerm == .hvorTil { k.folgTilbake(k.tilbakevalg.last!) }
+        XCTAssertEqual(k.veiTil, .start)
+        XCTAssertEqual(abs(try XCTUnwrap(k.pil)), .pi, accuracy: 0.05) // hun gikk østover, så veien er rett bak henne
+        k.kompass = -.pi / 2 // nå ser hun mot vest
+        XCTAssertEqual(try XCTUnwrap(k.pil), 0, accuracy: 0.05)
+        k.kompass = 0
+        XCTAssertEqual(try XCTUnwrap(k.pil), -.pi / 2, accuracy: 0.05) // hun ser mot nord, og veien er til venstre
+        l.staa(20, gps: false)
+        XCTAssertNil(k.pil) // uten GPS vet ikke klokka hvor hun er
+    }
+
+    func testVeienTilbakeEtterAtLopetErAvsluttet() async throws {
+        let l = try await Proveloper(), k = l.klokke
+        l.start()
+        let start = (l.x, l.y)
+        l.gaa((l.x + 5, l.y + 150))
+        k.aapneValg()
+        k.velg(.avslutt)
+        l.verden.naa += 800
+        k.ja()
+        XCTAssertFalse(l.verden.gpsPaa)
+        let slutt = k.tid
+        k.tilbake()
+        if k.skjerm == .hvorTil { k.folgTilbake(k.tilbakevalg.last!) }
+        XCTAssertEqual(k.skjerm, .tilbake)
+        XCTAssertTrue(l.verden.gpsPaa)
+        l.gaa(start)
+        XCTAssertEqual(k.skjerm, .framme)
+        k.lukk()
+        XCTAssertEqual(k.skjerm, .resultat)
+        XCTAssertEqual(k.tid, slutt) // tiden sto stille
+        k.ferdigLest()
+        k.lagreTuren()
+        let ok = await ventTil { k.skjerm == .lagret }
+        XCTAssertTrue(ok)
+        let t = l.verden.turer[0]
+        XCTAssertTrue(t.spor.allSatisfy { $0.punkt.tid <= t.slutt }) // hjemveien er ikke en del av løpet
+    }
+
+    // ---------- når appen stopper ----------
+    func testLopetOgSporetGarVidereNarAppenHarStoppet() async throws {
+        let l = try await Proveloper()
+        l.start()
+        l.gaa(til: 1)
+        l.staa(4)
+        l.gaa((l.x, l.y - 100))
+        let spor = l.klokke.spor, tid = l.klokke.tid
+        l.klokke.bla(til: .hele)
+        l.omstart(etter: 60_000)
+        let k = l.klokke
+        XCTAssertEqual(k.skjerm, .videre)
+        XCTAssertEqual(l.verden.okter, ["start", "videre"])
+        XCTAssertEqual(k.tid, tid + 60_000)
+        XCTAssertEqual(k.tatte, 1)
+        XCTAssertEqual(k.visning, .hele)
+        XCTAssertFalse(k.manglerKart)
+        XCTAssertEqual(k.spor, spor)
+        l.staa(6)
+        XCTAssertEqual(k.skjerm, .lop)
+        XCTAssertTrue(try XCTUnwrap(k.spor.first { $0.punkt.tid > spor.last!.punkt.tid }).punkt.hull) // veien mellom er ukjent
+        k.aapneValg()
+        k.velg(.tilbake)
+        XCTAssertTrue(k.tilbakevalg.contains { $0.maal == .post(1) })
+        k.lukk()
+        l.gaa(til: 2)
+        XCTAssertEqual(k.tatte, 2)
+    }
+
+    func testEtGlemtLopBlirEtResultat() async throws {
+        let l = try await Proveloper()
+        l.start()
+        l.gaa(til: 1)
+        l.omstart(etter: 7 * 3_600_000)
+        XCTAssertEqual(l.klokke.skjerm, .resultat)
+        XCTAssertLessThan(l.klokke.tid, 600_000)
+        l.omstart(etter: 1000)
+        XCTAssertEqual(l.klokke.skjerm, .resultat) // til løperen har valgt
+        XCTAssertEqual(l.klokke.tatte, 1)
+    }
+
+    func testKlokkaSporrForstBareNarDenMa() async throws {
+        let l = try await Proveloper(), k = l.klokke
+        k.lukk()
+        l.verden.maaSpoerre = true
+        k.apne(k.loyper[0].id)
+        k.lest()
+        XCTAssertEqual(k.skjerm, .lov)
+        k.spoer()
+        let ok = await ventTil { k.skjerm == .klar }
+        XCTAssertTrue(ok)
+        k.lukk()
+        k.omKartet()
+        XCTAssertFalse(l.verden.gpsPaa)
+        k.lest()
+        XCTAssertEqual(k.skjerm, .meny)
+    }
+
+    func testTidenSkrivesSomPaTelefonen() {
+        XCTAssertEqual(Klokke.klokke(247_900), "4:07")
+        XCTAssertEqual(Klokke.klokke(3_753_000), "1:02:33")
+        XCTAssertEqual(Klokke.klokke(-5), "0:00")
+        XCTAssertEqual(Klokke.poster(1), "1\u{A0}post")
+        XCTAssertEqual(Klokke.poster(9), "9\u{A0}poster")
+    }
+}
