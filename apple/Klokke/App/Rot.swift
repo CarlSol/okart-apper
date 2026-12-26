@@ -1,0 +1,118 @@
+import KlokkeKjerne
+import OkartRegler
+import SwiftUI
+
+/// Velger skjermen. Alt den viser, står i Klokke.
+struct Rot: View {
+    @ObservedObject var motor: Motor
+
+    var body: some View {
+        let k = motor.klokke!
+        ZStack {
+            Color.black.ignoresSafeArea()
+            switch k.skjerm {
+            case .meny: Meny(k: k)
+            case .omAppen: OmAppen(k: k)
+            case .venter: Venter(tekst: "Henter et tall …", k: k)
+            case .tall: Tallet(k: k)
+            case .stopp: Stopp(k: k)
+            case .faatt: Faatt(k: k)
+            case .henter: Henter(k: k)
+            case .sedeg: SeDegFor(k: k)
+            case .lov: Lov(k: k)
+            case .klar: Klar(k: k)
+            case .lop: Lop(k: k)
+            case .valg: Valgene(k: k)
+            case .hvilken: Hvilken(k: k)
+            case .bekreft: Bekreft(k: k)
+            case .tatt, .feilpost, .framme: Flate(k: k)
+            case .her, .kart: SeKart(k: k)
+            case .hvorTil: HvorTil(k: k)
+            case .tilbake: Tilbake(k: k)
+            case .videre: Videre(k: k)
+            case .resultat: Resultat(k: k)
+            case .lagre: Lagre(k: k)
+            case .lagrer: Venter(tekst: "Lagrer turen …", k: k)
+            case .lagret: LagretTur(k: k)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("skjerm-\(k.skjerm.rawValue)")
+    }
+}
+
+// ---------- byggeklosser ----------
+/// Én stor knapp over hele bredden. Små fingre skal treffe den.
+struct Knapp: View {
+    let tekst: String
+    var ikon: String?
+    var farge = Color.knapp
+    var svart = false
+    let gjor: () -> Void
+
+    var body: some View {
+        Button(action: gjor) {
+            HStack(spacing: 6) {
+                if let ikon { Image(systemName: ikon) }
+                Text(tekst).multilineTextAlignment(.center)
+            }
+            .font(.system(.title3, design: .rounded, weight: .bold))
+            .minimumScaleFactor(0.7)
+            .foregroundStyle(svart ? .black : .white)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .background(farge, in: RoundedRectangle(cornerRadius: 16))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Krysset oppe til venstre: tilbake.
+struct Kryss: View {
+    let gjor: () -> Void
+
+    var body: some View {
+        Button(action: gjor) {
+            Image(systemName: "xmark")
+                .font(.system(size: 17, weight: .heavy))
+                .foregroundStyle(.white)
+                .frame(width: 36, height: 36)
+                .background(Color(white: 0.25), in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Lukk")
+    }
+}
+
+/// En skjerm med tekst og knapper som kan rulles, og et kryss øverst når løperen kan gå tilbake.
+struct Side<Innhold: View>: View {
+    var kryss: (() -> Void)?
+    var tittel = ""
+    @ViewBuilder let innhold: () -> Innhold
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 10) {
+                if let kryss {
+                    HStack(spacing: 8) {
+                        Kryss(gjor: kryss)
+                        Text(tittel).font(.system(.headline, design: .rounded)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.6)
+                        Spacer(minLength: 0)
+                    }
+                }
+                innhold()
+            }
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 6)
+            .padding(.bottom, 12)
+        }
+        .font(.system(.body, design: .rounded))
+    }
+}
+
+struct Stor: View {
+    let tekst: String
+    init(_ t: String) { tekst = t }
+    var body: some View {
+        Text(tekst).font(.system(.title2, design: .rounded, weight: .bold)).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true)
+    }
+}

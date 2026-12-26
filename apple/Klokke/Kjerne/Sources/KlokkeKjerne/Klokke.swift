@@ -1,7 +1,7 @@
 import Foundation
 import OkartRegler
 
-/// Skjermene. Rekkefølgen og ordene er de samme som på Garmin. Der spør appen om alderen først, for Garmin krever det. Her er det ingen aldersgrense.
+/// Skjermene. Rekkefølgen og ordene er de samme som på Garmin.
 public enum Skjerm: String, Sendable {
     case meny, omAppen
     case venter, tall, stopp, faatt, henter, sedeg, lov, klar
@@ -766,6 +766,18 @@ public final class Klokke {
         case .lagre: gaa(.lagre)
         }
     }
+
+    #if DEBUG
+    /// Bare i prøveutgaven: legger inn en løype uten å hente den.
+    public func provLeggInn(_ json: Data, _ alt: Data, plukk: Bool, laast: Bool) -> Bool {
+        guard var d = try? JSONSerialization.jsonObject(with: json) as? [String: Any] else { return false }
+        if plukk { d["rekke"] = 0; d["km"] = nil }
+        if laast { d["zoom"] = 0 }
+        guard let ny = try? JSONSerialization.data(withJSONObject: d), let p = try? Pakke(json: ny), lager.legg(ny, p, ""), lager.leggKart(p.id, alt) else { return false }
+        apne(p.id)
+        return true
+    }
+    #endif
 
     // ---------- når appen stopper midt i ----------
     /// Kalles også når appen legges bort.

@@ -64,18 +64,22 @@ public struct Veien: Equatable, Sendable {
         var i = sist
         var fra: [Double] = [] // meter fra løperen til hvert sted, det siste i sporet først
         while i >= 0 && ende - lengder[i] <= Veien.fremst {
-            fra.append(i < sist && !punkter[i + 1].hull ? fraStreken(p, punkter[i], punkter[i + 1]) : meter(p, punkter[i]))
+            fra.append(fraStykket(p, i))
             i -= 1
             if punkter[i + 1].hull { break } // aldri over et hull før løperen selv har kommet over det
         }
         let naermest = fra.min() ?? .infinity
-        if naermest <= naer, let k = fra.lastIndex(where: { $0 <= min(naer, naermest + 4) }) {
-            eldre = nil
+        if naermest <= naer, let k = fra.lastIndex(where: { $0 <= min(naer, naermest + 1) }) {
             if k > 0 {
                 kutt(sist - k)
-            } else if meter(p, punkter[sist]) > (paaVei.last.map { meter($0, punkter[sist]) } ?? 0) + 3 {
+                eldre = nil
+                kortest = min(kortest, igjen)
+                return
+            }
+            if meter(p, punkter[sist]) > (paaVei.last.map { meter($0, punkter[sist]) } ?? 0) + 3 {
                 paaVei.append(p)
             }
+            folg(p, naer, til: i)
         } else if hullForan {
             if meter(p, punkter[sist - 1]) <= naer { kutt(sist - 1) } else { folg(p, naer, til: i) }
         } else {
@@ -87,6 +91,13 @@ public struct Veien: Equatable, Sendable {
             folg(p, naer, til: i)
         }
         kortest = min(kortest, igjen)
+    }
+
+    /// Meter fra p til stykket fra punkt i og bort til det neste. Er p nærmest det neste, hører den til der, og da er svaret avstanden til i.
+    private func fraStykket(_ p: Sporpunkt, _ i: Int) -> Double {
+        guard i + 1 < punkter.count, !punkter[i + 1].hull else { return meter(p, punkter[i]) }
+        let a = punkter[i], c = punkter[i + 1]
+        return (p.x - c.x) * (c.x - a.x) + (p.y - c.y) * (c.y - a.y) < 0 ? fraStreken(p, a, c) : meter(p, a)
     }
 
     /// Har løperen fulgt en eldre del av sporet en stund, er han der, og ikke der sporet sluttet. til er det siste stedet som regnes som eldre.

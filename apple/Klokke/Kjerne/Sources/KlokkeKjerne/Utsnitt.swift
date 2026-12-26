@@ -23,6 +23,16 @@ public struct Utsnitt: Equatable, Sendable {
     public let b: Double // skjermen, i ekte skjermpunkter
     public let h: Double
 
+    public init(x: Double, y: Double, vinkel: Double, skala: Double, bilde: Int, b: Double, h: Double) {
+        self.x = x
+        self.y = y
+        self.vinkel = vinkel
+        self.skala = skala
+        self.bilde = bilde
+        self.b = b
+        self.h = h
+    }
+
     /// Fra midten til det ytterste som synes, i meter.
     public var radius: Double { return (b * b + h * h).squareRoot() / 2 / skala }
 

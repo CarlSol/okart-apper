@@ -1,0 +1,161 @@
+import Combine
+import CoreLocation
+import Foundation
+import KlokkeKjerne
+import UserNotifications
+import WatchKit
+
+/// Det ekte klokka gir appen: nettet, GPS-en, ristingen og treningsøkten. Hva som skjer med det, står i Klokke.
+@MainActor
+final class Motor: ObservableObject, Verden {
+    static let tjener = "https://omap.stromberg.no"
+
+    private(set) var klokke: Klokke!
+    private let posisjon = Posisjon()
+    private let okt = Okt()
+    private let signal = Signal()
+    private var sekund: Timer?
+    private var framme = true
+    private let nett: URLSession
+    #if DEBUG
+    let prove = Prove()
+    #endif
+
+    init() {
+        let oppsett = URLSessionConfiguration.ephemeral // ingen informasjonskapsler, og ingenting blir liggende
+        oppsett.timeoutIntervalForRequest = 20
+        oppsett.waitsForConnectivity = false
+        nett = URLSession(configuration: oppsett)
+
+        var mappe = URL.applicationSupportDirectory.appendingPathComponent("okart", isDirectory: true)
+        let lager = Lager(mappe)
+        var ikkeKopi = URLResourceValues()
+        ikkeKopi.isExcludedFromBackup = true // sporet blir på klokka, også når den sikkerhetskopieres
+        try? mappe.setResourceValues(ikkeKopi)
+        #if DEBUG
+        prove.forStart(mappe)
+        #endif
+
+        let d = WKInterfaceDevice.current()
+        klokke = Klokke(self, lager, bredde: d.screenBounds.width * d.screenScale, hoyde: d.screenBounds.height * d.screenScale)
+        klokke.endret = { [weak self] in
+            guard let self else { return }
+            self.posisjon.kompass(self.klokke.skjerm == .tilbake && self.framme)
+            self.objectWillChange.send()
+        }
+        posisjon.nytt = { [weak self] p in
+            self?.klokke.maaling(lon: p.coordinate.longitude, lat: p.coordinate.latitude, feil: p.horizontalAccuracy, tid: Int64(p.timestamp.timeIntervalSince1970 * 1000))
+        }
+        posisjon.retning = { [weak self] r in
+            self?.klokke.kompass = r
+            self?.objectWillChange.send()
+        }
+        #if DEBUG
+        if prove.vis(self) { return }
+        #endif
+        sekund = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.klokke.tikk() }
+        }
+        sekund?.tolerance = 0.1
+    }
+
+    /// Løperen ser på klokka.
+    func synes() {
+        framme = true
+        if klokke.iGang && !okt.gaar { startOkt(klokke.lop?.tilstand.start ?? naa, videre: true) } // en annen treningsapp tok over, eller Helse ble slått på
+        klokke.tikk()
+    }
+
+    func bort() {
+        framme = false
+        posisjon.kompass(false)
+        klokke.lagreLopet()
+    }
+
+    // ---------- Verden ----------
+    var naa: Int64 {
+        let t = Int64(Date().timeIntervalSince1970 * 1000)
+        #if DEBUG
+        return t + prove.framover
+        #else
+        return t
+        #endif
+    }
+
+    func vent(_ ms: Int64) async { try? await Task.sleep(for: .milliseconds(ms)) }
+
+    func hent(_ sti: String, _ innhold: Data?) async -> Nettsvar? {
+        #if DEBUG
+        let adresse = prove.tjener ?? Motor.tjener
+        #else
+        let adresse = Motor.tjener
+        #endif
+        guard let u = URL(string: adresse + sti) else { return nil }
+        var q = URLRequest(url: u)
+        if let innhold {
+            q.httpMethod = "POST"
+            q.httpBody = innhold
+            q.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        guard let (d, s) = try? await nett.data(for: q), let status = (s as? HTTPURLResponse)?.statusCode, d.count < 3_000_000 else { return nil }
+        return Nettsvar(status: status, data: d)
+    }
+
+    func varsle(_ v: Varsel) {
+        #if DEBUG
+        prove.si("varsel \(v.rawValue)")
+        if prove.stille { return }
+        #endif
+        signal.gi(v)
+        if !okt.gaar && !framme { signal.melding(v) } // uten treningsøkt får ikke appen riste når armen er nede
+    }
+
+    func gps(_ paa: Bool) {
+        posisjon.paa(paa)
+    }
+
+    var maaSpoerre: Bool { return posisjon.maaSpoerre || okt.maaSpoerre }
+
+    func spoer() async {
+        await posisjon.spoer()
+        await okt.spoer()
+        if okt.nei { await signal.spoer() }
+    }
+
+    var hinder: Hinder? {
+        if posisjon.nei { return .posisjonNei }
+        if posisjon.upresis { return .upresis }
+        return okt.nei ? .helseNei : nil
+    }
+
+    func startOkt(_ fra: Int64, videre: Bool) {
+        #if DEBUG
+        if prove.stille { return }
+        #endif
+        Task {
+            let ok = await okt.start(fra, videre: videre)
+            posisjon.bakgrunn(!ok)
+            #if DEBUG
+            prove.si("økt \(ok ? "går" : "nei")")
+            #endif
+        }
+    }
+
+    func stoppOkt() {
+        okt.stopp()
+        posisjon.bakgrunn(false)
+    }
+
+    func lagre(_ tur: Tur) async -> Bool {
+        let ok = await okt.lagre(tur)
+        #if DEBUG
+        prove.si("lagret \(ok) \(okt.siste)")
+        #endif
+        return ok
+    }
+
+    func kastOkt() {
+        okt.kast()
+        posisjon.bakgrunn(false)
+    }
+}
