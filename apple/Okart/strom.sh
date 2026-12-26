@@ -19,7 +19,7 @@ gaa
 xcrun simctl launch --terminate-running-process "$SIM" "$ID" -nullstill -side '/vis?prove=1&hav=1' -js "$STARTKNAPP" > /dev/null
 til 'følger 1' 90; sleep 5
 del "Løper, siden synes"; sleep 60; bilde lopet
-xcrun simctl launch "$SIM" com.apple.Preferences > /dev/null; sleep 5
+xcrun simctl launch "$SIM" com.apple.Preferences > /dev/null; til 'skjerm 0' 60; sleep 5 # delen begynner når siden faktisk er borte
 del "Løper, telefonen i lomma"; sleep 120
 xcrun simctl location "$SIM" start --speed=0.02 --interval=1 65.1170,-27.4900 65.1171,-27.4900; sleep 5
 del "Står stille, de første to minuttene"; sleep 105
