@@ -1,0 +1,94 @@
+# Bygger O-kart-appen for iPhone, og løper hele løp i simulator: telefonen låst, uten nett, og stoppet midt i. Alt kjøres hos GitHub, og ingen nøkler trengs. Den sendes ingen steder herfra.
+name: okart-iphone
+on:
+  push:
+    branches: [main, iphone-app]
+    paths: ['apple/Okart/**', 'apple/Klokke/**', 'apple/Regler/**', 'felles/**', '.github/workflows/okart-iphone.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: okart-iphone-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # Det som ikke trenger en telefon: broen, løpet, lagringen og adressene, og reglene mot hele fasiten
+  kjerne:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Broen, løpet og lagringen svarer riktig
+        run: swift test --package-path apple/Okart
+      - name: Reglene svarer likt med fasiten
+        run: swift test --package-path apple/Regler
+
+  # Den samme pakken som går til TestFlight, men uten signatur
+  pakke:
+    needs: kjerne
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Bygger appen til App Store
+        run: bash apple/Okart/pakke.sh "$RUNNER_TEMP/Okart.xcarchive" "$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" Release
+      - name: Bygger prøveutgaven til TestFlight
+        run: bash apple/Okart/pakke.sh "$RUNNER_TEMP/Prove.xcarchive" "$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" Prove
+      - name: Reglene svarer likt med fasiten på Apples egen Swift
+        run: |
+          swift test --package-path apple/Regler
+          swift test --package-path apple/Okart
+      # Er ikke klokkeappen her ennå, bygges en tom en, så vi vet at det er plass til den i pakken
+      - name: Bygger med en del for Apple Watch
+        run: bash apple/Okart/klokke-prove.sh "$RUNNER_TEMP/Klokke.xcarchive"
+
+  simulator:
+    name: ${{ matrix.modell }}, ${{ matrix.ios }}
+    needs: kjerne
+    runs-on: ${{ matrix.maskin }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { maskin: macos-26, xcode: '26.6', modell: 'iPhone 17e', ios: 'iOS 26' }
+          - { maskin: xcode-27, xcode: '27.2', modell: 'iPhone 18 Pro', ios: 'iOS 27' }
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Løper i simulator
+        run: bash apple/Okart/prov.sh "${{ matrix.modell }}" "$GITHUB_WORKSPACE/ut"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: okart-iphone-${{ matrix.xcode }}
+          path: ut
+          if-no-files-found: error
+
+  strom:
+    name: Hva appen gjør når løperen står stille, og når GPS-en er borte
+    needs: kjerne
+    runs-on: macos-26
+    timeout-minutes: 50
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Måler
+        run: bash apple/Okart/strom.sh 'iPhone 17e' "$GITHUB_WORKSPACE/ut"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: okart-iphone-strom
+          path: ut
+          if-no-files-found: error

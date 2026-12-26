@@ -1,0 +1,72 @@
+import Foundation
+import UserNotifications
+
+/// Varslene på låst skjerm. De er også det som får telefonen til å riste når den er låst.
+final class Varsler {
+    /// Så lenge må appen være stille før telefonen sier at den er stoppet, i sekunder.
+    static let STILLE = 90.0
+    private static let LOP = "lop", STOPPET = "stoppet", STILLEFIL = "stille.wav"
+    private let sentral = UNUserNotificationCenter.current()
+    private let ord: Ord
+
+    init(_ ord: Ord) {
+        self.ord = ord
+        lagStilleFil()
+    }
+
+    /// Ordene i felles/bro/bro.json. En iPhone spør bare én gang.
+    func lov(_ svar: @escaping (String) -> Void) {
+        sentral.getNotificationSettings { s in
+            let ord: String
+            switch s.authorizationStatus {
+            case .notDetermined: ord = "ikke-spurt"
+            case .denied: ord = "aldri"
+            default: ord = s.soundSetting == .disabled ? "aldri" : "ja" // er lyden på varslene slått av, rister ikke telefonen
+            }
+            DispatchQueue.main.async { svar(ord) }
+        }
+    }
+
+    func be(_ svar: @escaping (String) -> Void) {
+        sentral.requestAuthorization(options: [.alert, .sound]) { _, _ in self.lov(svar) }
+    }
+
+    /// Hvert varsel tar plassen til det forrige, så det bare ligger ett på låst skjerm. Lyden i det høres ikke, for pipet kommer fra appen. Uten en lyd rister ikke telefonen.
+    func vis(_ tittel: String, _ tekst: String) { send(Varsler.LOP, tittel, tekst, UNNotificationSound(named: UNNotificationSoundName(Varsler.STILLEFIL)), nil) }
+
+    /// Telefonen viser dette om så mange sekunder, også når appen er borte.
+    func siStoppet(om sekunder: Double) {
+        send(Varsler.STOPPET, ord.gi("stoppet_tittel"), ord.gi("stoppet_tekst"), .default, UNTimeIntervalNotificationTrigger(timeInterval: sekunder, repeats: false))
+    }
+
+    func ikkeStoppet() {
+        sentral.removePendingNotificationRequests(withIdentifiers: [Varsler.STOPPET])
+        sentral.removeDeliveredNotifications(withIdentifiers: [Varsler.STOPPET])
+    }
+
+    /// Løperen har åpnet appen, så det som ligger på låst skjerm, er lest.
+    func rydd() { sentral.removeDeliveredNotifications(withIdentifiers: [Varsler.LOP, Varsler.STOPPET]) }
+
+    private func send(_ id: String, _ tittel: String, _ tekst: String, _ lyd: UNNotificationSound, _ naar: UNNotificationTrigger?) {
+        let v = UNMutableNotificationContent()
+        v.title = tittel
+        v.body = tekst
+        v.sound = lyd
+        v.interruptionLevel = .timeSensitive // vises også når løperen har på «Trening» eller «Ikke forstyrr»
+        v.threadIdentifier = Varsler.LOP
+        sentral.add(UNNotificationRequest(identifier: id, content: v, trigger: naar))
+        Krok.antall.varsler += 1
+    }
+
+    /// Ett sekund stillhet. Lages her, så den ikke må ligge i appen.
+    private func lagStilleFil() {
+        let mappe = URL.libraryDirectory.appendingPathComponent("Sounds", isDirectory: true), rate: UInt32 = 8000, byte = rate * 2
+        var d = Data()
+        func tall<T: FixedWidthInteger>(_ v: T) { withUnsafeBytes(of: v.littleEndian) { d.append(contentsOf: $0) } }
+        d.append(contentsOf: Array("RIFF".utf8)); tall(36 + byte); d.append(contentsOf: Array("WAVEfmt ".utf8))
+        tall(UInt32(16)); tall(UInt16(1)); tall(UInt16(1)); tall(rate); tall(rate * 2); tall(UInt16(2)); tall(UInt16(16))
+        d.append(contentsOf: Array("data".utf8)); tall(byte); d.append(Data(count: Int(byte)))
+        try? FileManager.default.createDirectory(at: mappe, withIntermediateDirectories: true)
+        try? d.write(to: mappe.appendingPathComponent(Varsler.STILLEFIL), options: .noFileProtection) // telefonen leser den mens den er låst
+    }
+}

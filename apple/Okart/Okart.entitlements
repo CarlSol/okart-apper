@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Begge må være krysset av på app-id-en hos Apple. Se til-app-store.md -->
+<plist version="1.0">
+<dict>
+	<!-- Lenker til løyper og innlogging åpner appen -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:omap.stromberg.no</string>
+	</array>
+	<!-- Varselet om en post kommer også når «Trening» eller «Ikke forstyrr» er på -->
+	<key>com.apple.developer.usernotifications.time-sensitive</key>
+	<true/>
+</dict>
+</plist>

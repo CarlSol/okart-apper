@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>nb</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>nb</string>
+	</array>
+	<key>CFBundleDisplayName</key>
+	<string>$(OKART_NAVN)</string>
+	<key>CFBundleName</key>
+	<string>$(OKART_NAVN)</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.sports</string>
+	<!-- Appen har ingen egen kryptering, bare vanlig https. Uten denne spør App Store Connect om det for hvert bygg -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<!-- Den eneste adressen nettvisningen kan åpne. Det er også dette som lar siden virke uten nett (service worker) -->
+	<key>WKAppBoundDomains</key>
+	<array>
+		<string>omap.stromberg.no</string>
+	</array>
+	<!-- location: følger løpet med telefonen låst. audio: piper med telefonen låst, også når bryteren står på lydløs -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+		<string>audio</string>
+	</array>
+	<!-- De samme ordene som i felles/tekster/nb.json. En prøve ser etter at de er like -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>O-kart ser når du er ved en post, også når skjermen er av. Posisjonen blir på telefonen.</string>
+	<key>NSLocationTemporaryUsageDescriptionDictionary</key>
+	<dict>
+		<key>lop</key>
+		<string>Med omtrentlig posisjon vet ikke O-kart når du er ved posten. Posisjonen blir på telefonen.</string>
+	</dict>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>Papir</string>
+	</dict>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+</dict>
+</plist>

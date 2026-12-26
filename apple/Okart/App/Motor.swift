@@ -1,0 +1,154 @@
+import CoreLocation
+import UIKit
+
+/// Løpet på telefonen: tar imot GPS-en, piper, rister og lagrer, også når telefonen er låst. Nettsiden går i en annen prosess, så krasjer den, merkes det ikke her.
+/// Alt skjer på hovedtråden. Bare lyden går for seg selv, så et pip aldri holder igjen en måling.
+final class Motor: NSObject, Verden {
+    static let den = Motor()
+
+    let steder = Steder()
+    let signal = Signal()
+    let varsler: Varsler
+    let ord: Ord
+    private(set) var lopene: Lopene!
+    private let lager: Lager
+    private var puls: Timer?
+    private var slag = 0
+    private var sparing: Sparing?
+    private var forskjell: Int64 = 0 // fra tiden siden telefonen ble slått på, til klokka
+
+    /// De som får hver måling i et løp, i bakgrunnen også: stedet, og tiden i ms på klokka til løpet. Skal posisjonen en gang sendes til en trener eller en forelder, er det her den kobles på.
+    /// En som sender, må ha sin egen kø og aldri holde igjen de andre. Uten nett skal løpet gå akkurat som før.
+    private var mottakere: [(CLLocation, Int64) -> Void] = []
+
+    /// Tar imot vinkene til siden. De sendes bare når siden synes.
+    var tilSiden: ((String) -> Void)?
+
+    /// Synes appen på skjermen?
+    var synes = false {
+        didSet {
+            steder.synes = synes
+            if synes { varsler.rydd() }
+            Krok.logg("skjerm \(synes ? 1 : 0)")
+        }
+    }
+
+    private override init() {
+        ord = Ord(Bundle.main.url(forResource: "nb", withExtension: "json").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "")
+        varsler = Varsler(ord)
+        var mappe = URL.applicationSupportDirectory.appendingPathComponent("lop", isDirectory: true)
+        lager = Lager(mappe)
+        var ikkeKopi = URLResourceValues()
+        ikkeKopi.isExcludedFromBackup = true // løpene skal bli på telefonen, og ikke til iCloud
+        try? mappe.setResourceValues(ikkeKopi)
+        super.init()
+        lopene = Lopene(lager, self)
+        mottakere = [
+            { [weak self] l, tid in
+                let meter = 111_320.0, bredde = l.coordinate.latitude * .pi / 180
+                self?.sparing?.maaling(x: l.coordinate.longitude * meter * cos(bredde), y: l.coordinate.latitude * meter, feil: l.horizontalAccuracy, tid: tid)
+            },
+            { [weak self] l, tid in self?.lopene.sted(lon: l.coordinate.longitude, lat: l.coordinate.latitude, feil: l.horizontalAccuracy, tid: tid) },
+        ]
+        steder.lopet = { [weak self] in self?.sted($0) }
+        steder.siden = { [weak self] in self?.stedTilSiden($0) }
+    }
+
+    /// Kjøres når appen starter. Er det telefonen selv som starter den uten at noen ser det, var den stoppet midt i et løp. Da går løpet videre når vi får lov.
+    /// Åpner løperen appen, er det siden som ber om det (se felles/bro/bro.md).
+    func oppstart() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [self] in
+            guard !synes, UIApplication.shared.applicationState == .background, let l = lopene.avbrutt() else { return }
+            let gikk = lopene.fortsett(l)
+            Krok.logg("etter stopp \(gikk ? 1 : 0)")
+            if !gikk { varsler.siStoppet(om: 1) }
+        }
+    }
+
+    /// Appen lukkes mens den går, for eksempel fordi løperen sveiper den bort.
+    func lukkes() {
+        guard lopene.aktiv != nil else { return }
+        lopene.stoppet()
+        varsler.siStoppet(om: 3)
+    }
+
+    // ---------- det løpet trenger ----------
+    /// Denne klokka går også når telefonen sover, og bryr seg ikke om at noen stiller den andre.
+    private func sidenPaa() -> Int64 { Int64(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) / 1_000_000) }
+
+    func naa() -> Int64 {
+        if lopene.aktiv == nil { forskjell = Int64(Date().timeIntervalSince1970 * 1000) - sidenPaa() }
+        return sidenPaa() + forskjell
+    }
+
+    func stengt() -> String? {
+        switch steder.lov {
+        case "ja": return nil
+        case "av": return "posisjon-av"
+        default: return "posisjon-nei"
+        }
+    }
+
+    func folg(_ lop: Lop) -> Bool {
+        guard stengt() == nil else { return false }
+        sparing = Sparing(fra: naa(), grov: lop.loype.regler.grov)
+        steder.innsats = .full
+        steder.folgLopet(true)
+        slag = 0
+        puls?.invalidate()
+        let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.slaa() }
+        t.tolerance = 0.1
+        RunLoop.main.add(t, forMode: .common)
+        puls = t
+        varsler.rydd()
+        varsler.siStoppet(om: Varsler.STILLE)
+        Krok.logg("følger 1")
+        return true
+    }
+
+    func slipp(_ lop: Lop, ferdig: Bool) {
+        puls?.invalidate()
+        puls = nil
+        varsler.ikkeStoppet()
+        Krok.logg("følger 0")
+        // GPS-en går til lyden er ferdig. Ellers kan telefonen sette appen på vent midt i den
+        signal.etterpaa { [self] in if lopene.aktiv == nil { steder.folgLopet(false) } }
+    }
+
+    func signal(_ navn: String, _ lop: Lop, _ i: Int?) {
+        signal.spill(navn)
+        if !synes, let v = ord.varsel(navn, lop, i) { varsler.vis(v.tittel, v.tekst) }
+    }
+
+    func send(_ hva: String, _ data: Json) {
+        guard synes else { return }
+        Krok.antall.vink += 1
+        tilSiden?(Json.objekt([.init(navn: "v", verdi: .nr(1)), .init(navn: "hva", verdi: .tekst(hva)), .init(navn: "data", verdi: data)]).utskrift)
+    }
+
+    private func slaa() {
+        steder.sjekk()
+        lopene.tikk()
+        guard lopene.aktiv != nil else { return }
+        slag += 1
+        steder.innsats = sparing?.innsats(naa()) ?? .full
+        // Stopper telefonen appen, kommer dette varselet av seg selv. Så lenge appen går, blir det skjøvet på
+        if slag % 20 == 0 { varsler.siStoppet(om: Varsler.STILLE) }
+        Krok.puls(steder.innsats, lager.skrevet, synes)
+    }
+
+    // ---------- stedene ----------
+    private func sted(_ l: CLLocation) {
+        Krok.antall.steder += 1
+        let tid = naa() - Int64(max(0, -l.timestamp.timeIntervalSinceNow) * 1000)
+        for ta in mottakere { ta(l, tid) }
+    }
+
+    private func stedTilSiden(_ l: CLLocation) {
+        guard l.horizontalAccuracy >= 0 else { return }
+        send("posisjon.ny", .objekt([
+            .init(navn: "lon", verdi: .nr(l.coordinate.longitude)), .init(navn: "lat", verdi: .nr(l.coordinate.latitude)),
+            .init(navn: "feil", verdi: .nr((l.horizontalAccuracy * 10).rounded() / 10)), .init(navn: "tid", verdi: .nr(Int64(l.timestamp.timeIntervalSince1970 * 1000))),
+        ]))
+    }
+}

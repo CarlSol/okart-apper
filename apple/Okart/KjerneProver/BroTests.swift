@@ -1,0 +1,125 @@
+import XCTest
+@testable import Kjerne
+
+private final class ProveSkjerm: Skjermen {
+    var gjort: [String] = []
+    var venter: [(Bool) -> Void] = [] // lyder som ikke er ferdige
+    var haandLyd = false
+    var svarPosisjon: ((String) -> Void)?
+
+    func nySide() { gjort.append("ny side") }
+    func bePosisjon(_ svar: @escaping (String) -> Void) { svarPosisjon = svar }
+    func folgPosisjon(_ paa: Bool) { gjort.append("følg \(paa)") }
+    func beVarsler(_ svar: @escaping (String) -> Void) { svar("ja") }
+    func klar(_ svar: @escaping (Klar) -> Void) { svar(Klar(posisjon: "ja", varsler: "ikke-spurt", volum: 80, sparing: false)) }
+    func provLyd(_ navn: String, _ svar: @escaping (Bool) -> Void) { if haandLyd { venter.append(svar) } else { svar(true) } }
+    func apneInnstillinger(_ hva: String) { gjort.append("innstillinger \(hva)") }
+    func lagre(navn: String, type: String, tekst: String) { gjort.append("lagre \(navn) \(type) \(tekst)") }
+    func apneUt(_ url: String) { gjort.append("ut \(url)") }
+}
+
+final class BroTests: LopProve {
+    private let skjerm = ProveSkjerm()
+    private var svarene: [Json] = []
+    private var broen: Bro!
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        svarene = []
+        broen = Bro(lopene, skjerm, utgave: "1.0.7")
+    }
+
+    private func send(_ j: Json) -> Json? {
+        let foer = svarene.count
+        broen.ta(j.utskrift) { self.svarene.append(Json($0)!) }
+        return svarene.count == foer + 1 ? svarene.last : nil
+    }
+
+    /// Hele avtalen: teksten i «send» gir et svar med samme id og samme form som «svar». Løpet startes først, og slettes sist.
+    func testHvertKallIBroenSvarerSomEksemplet() throws {
+        let alle = try XCTUnwrap(bro["kall"]).liste
+        let rekkefolge = alle.filter { $0["hva"]?.ord != "lop.slett" } + alle.filter { $0["hva"]?.ord == "lop.slett" }
+        XCTAssertGreaterThanOrEqual(rekkefolge.count, 21)
+        for k in rekkefolge {
+            let hva = k["hva"]!.ord!
+            var svar = send(k["send"]!)
+            if hva == "posisjon.be" {
+                XCTAssertNil(svar, "Løperen må svare først")
+                skjerm.svarPosisjon?("ja")
+                svar = svarene.last
+            }
+            XCTAssertEqual(svar?["v"], k["svar"]?["v"], hva)
+            XCTAssertEqual(svar?["id"], k["svar"]?["id"], hva)
+            XCTAssertEqual(svar?["ok"], .bool(true), "\(hva): \(svar?.utskrift ?? "ikke noe svar")")
+            if hva == "lop.tilstand", k["send"]?["data"]?["id"] == nil { // eksemplet er uten et løp, men her går det et
+                XCTAssertEqual(svar?["data"]?["side"]?.utskrift, try startData["side"]?.utskrift, "side kommer tilbake helt likt")
+            } else {
+                lik(k["svar"]!["data"]!, svar?["data"], hva)
+            }
+        }
+        XCTAssertEqual(filer, [], "Løpet er slettet for godt")
+        XCTAssertNotNil(send(.av(("v", .nr(1)), ("id", .nr(1)), ("hva", .tekst("lop.tilstand")), ("data", .objekt([]))))?["data"])
+        XCTAssertEqual(skjerm.gjort, ["ny side", "følg true", "følg false", "innstillinger posisjon", "lagre Prøveløypa 2025-12-25.gpx application/gpx+xml Innholdet i filen, som tekst", "ut https://omap.stromberg.no/vis?k=12#samle"])
+    }
+
+    func testHvertNeiErEtOrdIAvtalen() throws {
+        let ord = try XCTUnwrap(bro["ord"]?["feil"]).liste.compactMap(\.ord)
+        func feil(_ hva: String, _ data: Json) -> String? {
+            let s = send(.av(("v", .nr(1)), ("id", .nr(9)), ("hva", .tekst(hva)), ("data", data)))
+            XCTAssertEqual(s?["ok"], .bool(false), hva)
+            XCTAssertTrue(ord.contains(s?["feil"]?.ord ?? ""))
+            return s?["feil"]?.ord
+        }
+        XCTAssertEqual(feil("finnes.ikke", .objekt([])), "ukjent")
+        XCTAssertEqual(feil("lop.finnesikke", .objekt([])), "ukjent")
+        XCTAssertEqual(feil("lop.knapp", .av(("id", .tekst(ID)), ("i", .nr(1)))), "finnes-ikke")
+        XCTAssertEqual(feil("lenke.ut", .av(("url", .tekst("http://eksempel.no/")))), "ugyldig")
+        XCTAssertEqual(feil("lenke.ut", .av(("url", .tekst("tel:113")))), "ugyldig")
+        XCTAssertEqual(feil("lenke.ut", .objekt([])), "ugyldig")
+        XCTAssertEqual(feil("lyd.prov", .av(("hva", .tekst("borte")))), "ugyldig")
+        XCTAssertEqual(feil("innstillinger.apne", .av(("hva", .tekst("alt")))), "ugyldig")
+        XCTAssertEqual(feil("fil.lagre", .av(("navn", .tekst("../x")), ("type", .tekst("text/plain")), ("data", .tekst("")))), "ugyldig")
+        verden.stengtMed = "posisjon-nei"
+        XCTAssertEqual(feil("lop.start", try startData), "posisjon-nei")
+        XCTAssertEqual(skjerm.gjort, [])
+    }
+
+    func testDetSomIkkeErEnMeldingFaarIkkeSvar() throws {
+        for t in ["", "hei", "[]", "{}", #"{"v":1,"hva":"app.hei"}"#, #"{"v":1,"id":"1","hva":"app.hei"}"#, #"{"v":1,"id":1}"#, #"{"v":2,"id":1,"hva":"app.hei"}"#, #"{"id":1,"hva":"app.hei"}"#] {
+            broen.ta(t) { _ in XCTFail("Svarte på \(t)") }
+        }
+        XCTAssertEqual(send(try XCTUnwrap(Json(#"{"v":1,"id":3,"hva":"app.hei","data":7,"nytt":true}"#)))?["ok"], .bool(true), "Ukjente felter overses")
+    }
+
+    func testSvareneKommerIRekkefolgenOgSporsmaalHolderIkkeIgjenResten() throws {
+        skjerm.haandLyd = true
+        let send = { (id: Int, hva: String, d: Json) in self.broen.ta(Json.av(("v", .nr(1)), ("id", .nr(id)), ("hva", .tekst(hva)), ("data", d)).utskrift) { self.svarene.append(Json($0)!) } }
+        send(1, "posisjon.be", .objekt([]))
+        send(2, "lyd.prov", .av(("hva", .tekst("mål"))))
+        send(3, "lop.klar", .objekt([]))
+        send(4, "finnes.ikke", .objekt([]))
+        XCTAssertEqual(svarene.count, 0)
+        skjerm.venter.removeFirst()(true)
+        XCTAssertEqual(svarene.compactMap { $0["id"]?.somHeltall }, [2, 3, 4])
+        skjerm.svarPosisjon?("aldri")
+        XCTAssertEqual(svarene.last?.utskrift, #"{"v":1,"id":1,"ok":true,"data":"aldri"}"#)
+    }
+
+    func testAppenSierAtDenKanAltIEksemplet() throws {
+        XCTAssertEqual(try XCTUnwrap(kall("app.hei")["svar"]?["data"]?["kan"]).navn.sorted(), Bro.KAN.sorted())
+        XCTAssertEqual(try XCTUnwrap(bro["ord"]?["lyd"]).liste.compactMap(\.ord), Bro.LYDER)
+        XCTAssertEqual(send(try XCTUnwrap(kall("app.hei")["send"]))?["data"]?["app"], .tekst("iphone"))
+    }
+
+    /// Beskjedene appen sender av seg selv, har samme form som i «fra». posisjon.ny lages i Motor, og prøves i simulatoren.
+    func testVinkeneHarRiktigForm() throws {
+        try start()
+        lopene.sted(lon: -27.48, lat: 65.1175, feil: 5, tid: verden.klokke)
+        try be("lop.knapp", ("i", .nr(1)))
+        for hva in ["lop.hendelse", "lop.gps"] {
+            let eksempel = try XCTUnwrap(bro["fra"]?.liste.first { $0["hva"]?.ord == hva }?["data"]), mitt = try XCTUnwrap(verden.sendt.first { $0.hva == hva }).data
+            XCTAssertEqual(mitt.navn, eksempel.navn)
+            lik(eksempel, mitt, hva)
+        }
+    }
+}
