@@ -222,6 +222,44 @@ final class SkjermProver: XCTestCase {
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Kort løype'")).firstMatch.exists, "Løypa ligger på klokka")
     }
 
+    /// Et nei til Helse stopper ikke løpet. Slik kan det også bli på klokka til et barn uten egen iPhone.
+    func testUtenHelse() {
+        app.resetAuthorizationStatus(for: .health)
+        be("/sprett?til=1240,1700")
+        app.launchArguments = ["-nullstill", "-tjener", tjener]
+        app.launch()
+        vent("meny")
+        trykk("Hent løype")
+        vent("tall")
+        be("/send")
+        vent("faatt")
+        trykk("Hent kartet")
+        vent("sedeg", 30)
+        trykk("Jeg har lest det")
+        vent("lov")
+        trykk("Greit")
+        svarJa("40-lov", ["Tillat mens appen er i bruk"]) { app.staticTexts["Helsetilgang"].exists || XCUIApplication(bundleIdentifier: "com.apple.Carousel").staticTexts["Helsetilgang"].exists }
+        bilde("41-helse")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.13, dy: 0.12)).tap() // krysset
+        svarJa("42-varsler", ["Tillat", "Allow"]) { skjerm("klar").exists }
+        vent("klar", 20)
+        Thread.sleep(forTimeInterval: 3)
+        app.swipeUp()
+        bilde("43-klar-uten-helse")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'ikke lov til å bruke Helse'")).firstMatch.exists)
+        app.swipeDown()
+        trykk("Løp!")
+        vent("lop")
+        be("/hjem")
+        Thread.sleep(forTimeInterval: 3)
+        be("/gaa?til=1165,1690&fart=4")
+        Thread.sleep(forTimeInterval: 32)
+        bilde("44-post-1-i-bakgrunnen")
+        be("/app")
+        nede("2 · kode 32", 20)
+        bilde("45-tilbake-i-appen")
+    }
+
     /// Når noe går galt med nettet, får løperen vite hva han skal gjøre.
     func testNettetSvikter() {
         be("/styr?hva=ny-503")

@@ -179,7 +179,8 @@ struct Lov: View {
                 k.spoer()
             }
             .disabled(spoer)
-            Text("Er du usikker? Spør en voksen.").foregroundStyle(.secondary)
+            Text("Er du usikker? Spør en voksen.").bold()
+            Text("Først: rull ned, og trykk «Tillat mens appen er i bruk».\nSå: trykk «Se gjennom», slå på «Alle forespurte data», og trykk «Ferdig» nederst.").foregroundStyle(.secondary)
         }
     }
 }

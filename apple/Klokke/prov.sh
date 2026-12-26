@@ -39,15 +39,12 @@ echo "::endgroup::"
 echo "::group::Bilder av skjermene"
 xcrun simctl install "$SIM" "$APP"
 vis() { # <skjerm> <navn på bildet>
-  xcrun simctl launch --terminate-running-process "$SIM" "$ID" -nullstill -vis "$1" -okk "$OKK" > /dev/null
+  xcrun simctl launch --terminate-running-process "$SIM" "$ID" -nullstill -vis "$1" -okk "$OKK" "${@:3}" > /dev/null
   sleep 5
   xcrun simctl io "$SIM" screenshot "$UT/bilder/$2.png" 2> /dev/null
 }
 for S in sedeg klar-uten klar strekket posten hele plukk-hele tall tider snitt imaal siste lengde borte varsling sider valg laast-valg tatt feilpost bekreft kart kart-ut kart-inn her hvortil tilbake tilbake-feil tilbake-hull framme resultat lagre slett; do vis "$S" "$S"; done
-if xcrun simctl ui "$SIM" content_size accessibility-large; then
-  for S in sedeg klar valg bekreft hvortil resultat lagre; do vis "$S" "$S-stor-skrift"; done
-  xcrun simctl ui "$SIM" content_size large
-fi
+for S in sedeg klar valg bekreft hvortil resultat lagre; do vis "$S" "$S-stor-skrift" -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM; done
 xcrun simctl terminate "$SIM" "$ID" || true
 echo "::endgroup::"
 logg > "$UT/logg/skjermer.txt"; cat "$UT/logg/skjermer.txt"

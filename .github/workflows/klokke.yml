@@ -25,9 +25,6 @@ jobs:
     name: ${{ matrix.modell }}
     runs-on: ${{ matrix.maskin }}
     timeout-minutes: 60
-    concurrency: # det kan ta lang tid å få en Mac, så en prøve som er i gang, får bli ferdig
-      group: klokke-${{ github.ref }}-${{ matrix.fil }}
-      cancel-in-progress: false
     strategy:
       fail-fast: false
       matrix:
@@ -53,9 +50,6 @@ jobs:
   pakke:
     runs-on: macos-26
     timeout-minutes: 30
-    concurrency:
-      group: klokke-${{ github.ref }}-pakke
-      cancel-in-progress: false
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:

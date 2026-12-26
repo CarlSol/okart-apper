@@ -15,12 +15,14 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
 
     private var status: HKAuthorizationStatus { return helse.authorizationStatus(for: HKObjectType.workoutType()) }
     var maaSpoerre: Bool { return HKHealthStore.isHealthDataAvailable() && status == .notDetermined }
-    var nei: Bool { return !HKHealthStore.isHealthDataAvailable() || status == .sharingDenied }
+    var nei: Bool { return !HKHealthStore.isHealthDataAvailable() || status == .sharingDenied || spurt && status == .notDetermined }
+    private var spurt = false // lukker løperen spørsmålet uten å svare, er det et nei for denne gang
     var gaar: Bool { return okt?.state == .running }
 
     func spoer() async {
         guard maaSpoerre else { return }
         try? await helse.requestAuthorization(toShare: Okt.skriver, read: [])
+        spurt = true
     }
 
     /// Bare når løperen har slått på pulsen selv.
