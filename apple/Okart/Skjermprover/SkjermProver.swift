@@ -125,7 +125,9 @@ final class SkjermProver: XCTestCase {
     /// En ramme inni siden får ikke svar, og siden selv gjør det.
     func test3Laasen() throws {
         let kode = """
-        const dom = document.getElementById('dom'), f = window.okartHendelse, vent = ms => new Promise(ok => setTimeout(ok, ms)); let svar = 0;
+        const vent = ms => new Promise(ok => setTimeout(ok, ms));
+        while (!window.okartHendelse) await vent(100); // siden legger den inn litt etter at den er åpnet
+        const dom = document.getElementById('dom'), f = window.okartHendelse; let svar = 0;
         window.okartHendelse = t => { if (JSON.parse(t).id === 424242) svar++; f(t); };
         const m = JSON.stringify({ v: 1, id: 424242, hva: 'app.hei' }), r = document.createElement('iframe');
         r.srcdoc = `<script>webkit.messageHandlers.okartApp.postMessage(${JSON.stringify(m)})<\\/script>`; document.body.append(r); await vent(4000);

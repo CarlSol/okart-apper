@@ -21,6 +21,7 @@ les() { /usr/libexec/PlistBuddy -c "Print :$1" "$APP/Info.plist"; }
 [ "$(les CFBundleVersion)" = "$NR" ] || feil "Galt byggnummer"
 [ "$(les MinimumOSVersion)" = 16.0 ] || feil "Krever en annen iOS enn vi vil"
 for F in PrivacyInfo.xcprivacy Assets.car nb.json start.wav post.wav maal.wav feil.wav; do [ -f "$APP/$F" ] || feil "$F mangler"; done
+[ -f "$APP/Settings.bundle/Root.plist" ] || feil "Valget «Rolige varsler» mangler"
 strings "$APP/Okart" > "$PAKKE.txt"
 if [ "$SLAG" = Release ]; then
   { [ "$(les CFBundleShortVersionString)" = 1.0 ] && [ "$(les CFBundleDisplayName)" = "O-kart" ]; } || feil "Galt navn eller gal utgave"
