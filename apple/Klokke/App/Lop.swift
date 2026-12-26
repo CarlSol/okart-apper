@@ -12,7 +12,7 @@ extension Klokke {
         let viser = skjerm == .her || skjerm == .tilbake
         return Kartinnhold(u: u, id: p.id, harKart: kartfil != nil, naa: nesteEllerSist, hele: serHele, streker: skjerm != .tilbake, plukk: plukk,
                            tatt: Set((lop?.tilstand.tatt ?? [:]).keys), meg: viser ? fersk : nil, vei: skjerm == .tilbake ? vei?.linje ?? [] : [], pil: skjerm == .tilbake ? pil : nil,
-                           stor: kanFlytte || skjerm == .tilbake)
+                           stor: kanFlytte || skjerm == .tilbake, kryss: skjerm == .kart || viser)
     }
 }
 
@@ -36,7 +36,7 @@ struct Lop: View {
                 Tallene(k: k, dempet: dempet)
             }
         }
-        .overlay(alignment: .bottom) { if k.varsler { TrykkForStille() } }
+        .overlay(alignment: .bottom) { if k.varsler { TrykkForStille().offset(y: -14) } }
         .contentShape(Rectangle())
         .onTapGesture { k.stille() } // gjør ingenting annet
         .gesture(DragGesture(minimumDistance: 20).onEnded { d in
@@ -100,9 +100,9 @@ struct Felt: View {
                     .background(.black)
                     .accessibilityIdentifier("nede")
             }
-            if let kryss { Kryss(gjor: kryss).position(x: b * 0.055 + 18, y: felt * 0.6 + 6) }
         }
         .ignoresSafeArea()
+        .kryss(kryss)
     }
 }
 
@@ -164,12 +164,13 @@ struct Flate: View {
                     linje(Klokke.klokke(k.strekktid), b * 0.16)
                     linje(k.lop?.neste.map { p?.steder[$0].slag == .maal ? "Løp til mål" : "Neste: \(k.postnavn($0))" } ?? "\(k.tatte) av \(p?.antallPoster ?? 0)", b * 0.105)
                 }
+                TrykkForStille(svart: true).opacity(k.varsler ? 1 : 0).padding(.top, b * 0.02)
             }
             .foregroundStyle(.black)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .ignoresSafeArea(edges: .bottom)
         .background((feil ? Color.gul : .groenn).ignoresSafeArea())
-        .overlay(alignment: .bottom) { if k.varsler { TrykkForStille(svart: true) } }
         .contentShape(Rectangle())
         .onTapGesture { k.videre() }
         .accessibilityElement(children: .combine)
@@ -193,7 +194,6 @@ struct TrykkForStille: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 3)
             .background(svart ? Color.black.opacity(0.12) : Color.black, in: Capsule())
-            .offset(y: 8)
     }
 }
 
@@ -203,12 +203,6 @@ struct Valgene: View {
 
     var body: some View {
         List {
-            HStack(spacing: 8) {
-                Kryss { k.lukk() }
-                Text("Løpet går").font(.system(.headline, design: .rounded)).foregroundStyle(.secondary)
-            }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 0))
             ForEach(k.valgene, id: \.self) { v in
                 Button { k.velg(v) } label: {
                     Label { Text(k.navn(v)) } icon: { Image(systemName: ikon(v)).foregroundStyle(farge(v)) }
@@ -217,6 +211,7 @@ struct Valgene: View {
                 }
             }
         }
+        .kryss { k.lukk() }
     }
 
     private func ikon(_ v: Valg) -> String {
@@ -245,11 +240,7 @@ struct Hvilken: View {
 
     var body: some View {
         List {
-            HStack(spacing: 8) {
-                Kryss { k.lukk() }
-                Text("Hvilken post?").font(.system(.headline, design: .rounded))
-            }
-            .listRowBackground(Color.clear)
+            Text("Hvilken post?").font(.system(.headline, design: .rounded)).listRowBackground(Color.clear)
             ForEach(k.hvilke, id: \.self) { i in
                 Button { k.vedPost(i) } label: {
                     VStack(alignment: .leading) {
@@ -260,6 +251,7 @@ struct Hvilken: View {
                 }
             }
         }
+        .kryss { k.lukk() }
     }
 }
 
@@ -268,10 +260,12 @@ struct Bekreft: View {
 
     var body: some View {
         Side {
-            Stor(k.sporsmaal?.tittel ?? "")
+            Spor(k.sporsmaal?.tittel ?? "")
             Text(k.sporsmaal?.tekst ?? "")
-            Knapp(tekst: "Ja", farge: .groenn, svart: true) { k.ja() }
-            Knapp(tekst: "Nei", farge: Color(white: 0.3)) { k.nei() }
+            HStack(spacing: 6) {
+                Knapp(tekst: "Nei", farge: Color(white: 0.3)) { k.nei() }
+                Knapp(tekst: "Ja", farge: .groenn, svart: true) { k.ja() }
+            }
         }
     }
 }
@@ -352,12 +346,7 @@ struct HvorTil: View {
             }
         } else {
             List {
-                HStack(spacing: 8) {
-                    Kryss { k.lukk() }
-                    Text("Hvor vil du?").font(.system(.headline, design: .rounded))
-                }
-                .listRowBackground(Color.clear)
-                Text("Gå bare der du gikk før. Se opp for stup, vann og veier.").listRowBackground(Color.clear)
+                Text("Hvor vil du?").font(.system(.headline, design: .rounded)).listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 0))
                 ForEach(k.tilbakevalg, id: \.plass) { v in
                     Button { k.folgTilbake(v) } label: {
                         VStack(alignment: .leading, spacing: 0) {
@@ -367,7 +356,9 @@ struct HvorTil: View {
                         .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
                     }
                 }
+                Text("Gå bare der du gikk før. Se opp for stup, vann og veier.").listRowBackground(Color.clear)
             }
+            .kryss { k.lukk() }
         }
     }
 

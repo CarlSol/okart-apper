@@ -31,9 +31,9 @@ struct Lagre: View {
     let k: Klokke
 
     var body: some View {
-        Side(kryss: { k.lukk() }, tittel: "Ferdig") {
-            Stor("Vil du ta vare på turen?")
-            Knapp(tekst: "Ja, lagre i Trening", farge: .groenn, svart: true) { k.lagreTuren() }
+        Side(kryss: { k.lukk() }) {
+            Spor("Lagre turen?")
+            Knapp(tekst: "Ja, i Trening", farge: .groenn, svart: true) { k.lagreTuren() }
             Knapp(tekst: "Nei", farge: Color(white: 0.3)) { k.ikkeLagre() }
             Knapp(tekst: "Vis veien tilbake", ikon: "arrow.uturn.backward", farge: .blaa) { k.tilbake() }
         }

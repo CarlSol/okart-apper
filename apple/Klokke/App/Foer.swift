@@ -85,8 +85,8 @@ struct Tallet: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .overlay(alignment: .topLeading) { Kryss { k.lukk() }.offset(y: -38) }
         .padding(.horizontal, 6)
+        .kryss { k.lukk() }
     }
 }
 

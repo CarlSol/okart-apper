@@ -214,7 +214,7 @@ final class SkjermProver: XCTestCase {
         trykk("Videre")
         vent("lagre")
         bilde("24-lagre")
-        trykk("Ja, lagre i Trening")
+        trykk("Ja, i Trening")
         vent("lagret", 30)
         bilde("25-lagret")
         trykk("Ferdig")

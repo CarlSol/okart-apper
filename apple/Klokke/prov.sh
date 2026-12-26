@@ -27,6 +27,15 @@ echo "::endgroup::"
 APP="$UT/bygg/Build/Products/Debug-watchsimulator/OkartKlokke.app"
 logg() { cat "$(xcrun simctl get_app_container "$SIM" "$ID" data)/Library/Application Support/prove.txt"; }
 
+# De samme prøvene som på Linux, men på klokka: hele fasiten, og hele appen uten skjermen
+echo "::group::Reglene og kjernen på klokka"
+for P in Regler:OkartRegler Klokke/Kjerne:KlokkeKjerne; do
+  (cd "../${P%%:*}" && xcodebuild test -scheme "${P##*:}" -destination "id=$SIM" -derivedDataPath "$UT/bygg-kjerne" -parallel-testing-enabled NO > "$UT/logg/${P##*:}.txt" 2>&1) || feil "Prøvene i ${P%%:*} gikk galt på klokka"
+  grep -E 'error:|Executed' "$UT/logg/${P##*:}.txt" | tail -3 || true
+done
+rm -rf "$UT/bygg-kjerne"
+echo "::endgroup::"
+
 echo "::group::Bilder av skjermene"
 xcrun simctl install "$SIM" "$APP"
 vis() { # <skjerm> <navn på bildet>

@@ -16,6 +16,7 @@ struct Kartinnhold: Equatable {
     var vei: [Sporpunkt] = []
     var pil: Double?
     var stor: Bool // bildet er større enn skjermen, fordi løperen kan flytte på det
+    var kryss: Bool // krysset står øverst til venstre
 }
 
 /// Kartet med løypa. Fyller hele skjermen, også bak kantene.
@@ -228,6 +229,7 @@ struct Kart: View, Equatable {
         var m = Skjermpunkt(x: b / 2 + cos(a) * t, y: h / 2 + sin(a) * t)
         let luft: Double = r + n * 2
         if abs(m.y - h / 2) > hoy - n && abs(m.x - b / 2) < luft { m.x = m.x < b / 2 ? b / 2 - luft : b / 2 + luft } // aldri oppå ringen
+        if q.kryss && m.x < b * 0.35 && m.y < h * 0.24 { m = m.y < m.x ? Skjermpunkt(x: b * 0.35, y: m.y) : Skjermpunkt(x: m.x, y: h * 0.24) } // heller ikke bak krysset
         c.fill(Path(ellipseIn: CGRect(x: m.x - n, y: m.y - n, width: 2 * n, height: 2 * n)), with: .color(.blaa))
         c.draw(Text("N").font(.system(size: n * 1.4, weight: .bold)).foregroundColor(.white), at: m.cg)
     }

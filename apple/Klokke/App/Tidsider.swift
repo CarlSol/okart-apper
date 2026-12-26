@@ -83,11 +83,7 @@ struct Sidene: View {
 
     var body: some View {
         List {
-            HStack(spacing: 8) {
-                Kryss { k.lukk() }
-                Text("Velg sider").font(.system(.headline, design: .rounded))
-            }
-            .listRowBackground(Color.clear)
+            Text("Velg sider").font(.system(.headline, design: .rounded)).listRowBackground(Color.clear)
             Text("Vri hjulet for å bytte side når du løper. Kartet er alltid med.").foregroundStyle(.secondary).listRowBackground(Color.clear)
             ForEach(Bildevalg.allCases.filter { $0 != .strekket }, id: \.self) { v in
                 Toggle(v.navn, isOn: Binding(get: { k.erMed(v) }, set: { k.setMed(v, $0) })).frame(minHeight: 44)
@@ -97,5 +93,6 @@ struct Sidene: View {
         }
         .font(.system(.title3, design: .rounded))
         .tint(.groenn)
+        .kryss { k.lukk() }
     }
 }

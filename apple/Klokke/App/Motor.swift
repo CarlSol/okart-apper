@@ -164,8 +164,19 @@ final class Motor: ObservableObject, Verden {
         return ok
     }
 
-    var puls: Int? { return okt.puls }
-    func spoerPuls() async { await okt.spoerPuls() }
+    var puls: Int? {
+        #if DEBUG
+        if prove.stille { return 151 }
+        #endif
+        return okt.puls
+    }
+
+    func spoerPuls() async {
+        #if DEBUG
+        if prove.stille { return }
+        #endif
+        await okt.spoerPuls()
+    }
 
     func kastOkt() {
         okt.kast()

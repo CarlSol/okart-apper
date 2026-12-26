@@ -85,7 +85,24 @@ struct Kryss: View {
     }
 }
 
-/// En skjerm med tekst og knapper som kan rulles, og et kryss øverst når løperen kan gå tilbake.
+extension View {
+    /// Krysset ved siden av klokkeslettet, der det ikke tar plass fra resten.
+    @ViewBuilder
+    func kryss(_ gjor: (() -> Void)?) -> some View {
+        if let gjor {
+            overlay {
+                GeometryReader { g in
+                    Kryss(gjor: gjor).position(x: g.size.width * 0.08 + 18, y: g.size.height * 0.04 + 19)
+                }
+                .ignoresSafeArea()
+            }
+        } else {
+            self
+        }
+    }
+}
+
+/// En skjerm med tekst og knapper som kan rulles.
 struct Side<Innhold: View>: View {
     var kryss: (() -> Void)?
     var tittel = ""
@@ -94,13 +111,7 @@ struct Side<Innhold: View>: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 10) {
-                if let kryss {
-                    HStack(spacing: 8) {
-                        Kryss(gjor: kryss)
-                        Text(tittel).font(.system(.headline, design: .rounded)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.6)
-                        Spacer(minLength: 0)
-                    }
-                }
+                if !tittel.isEmpty { Text(tittel).font(.system(.headline, design: .rounded)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.6) }
                 innhold()
             }
             .multilineTextAlignment(.center)
@@ -108,6 +119,7 @@ struct Side<Innhold: View>: View {
             .padding(.bottom, 12)
         }
         .font(.system(.body, design: .rounded))
+        .kryss(kryss)
     }
 }
 
@@ -116,5 +128,14 @@ struct Stor: View {
     init(_ t: String) { tekst = t }
     var body: some View {
         Text(tekst).font(.system(.title2, design: .rounded, weight: .bold)).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Et spørsmål som får plass på én linje, så svarene synes uten å rulle.
+struct Spor: View {
+    let tekst: String
+    init(_ t: String) { tekst = t }
+    var body: some View {
+        Text(tekst).font(.system(.title3, design: .rounded, weight: .bold)).minimumScaleFactor(0.75).lineLimit(2).fixedSize(horizontal: false, vertical: true)
     }
 }
