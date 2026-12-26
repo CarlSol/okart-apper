@@ -44,6 +44,7 @@ final class Vindu: UIResponder, UIWindowSceneDelegate {
         window = UIWindow(windowScene: scene)
         window?.rootViewController = s
         window?.makeKeyAndVisible()
+        ristprove(options.shortcutItem)
     }
 
     func sceneWillEnterForeground(_ scene: UIScene) { Motor.den.synes = true }
@@ -55,9 +56,9 @@ final class Vindu: UIResponder, UIWindowSceneDelegate {
     }
 
     func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void) {
-        let url = ikon(shortcutItem)
-        if let url { Vindu.skall?.apneHvisNy(url) }
-        completionHandler(url != nil)
+        if let url = ikon(shortcutItem) { Vindu.skall?.apneHvisNy(url) }
+        ristprove(shortcutItem)
+        completionHandler(true)
     }
 
     private func lenke(_ a: NSUserActivity?) -> String? {
@@ -66,7 +67,13 @@ final class Vindu: UIResponder, UIWindowSceneDelegate {
     }
 
     private func ikon(_ i: UIApplicationShortcutItem?) -> String? {
-        guard Skall.PROVE, let sti = i?.type else { return nil }
+        guard Skall.PROVE, let sti = i?.type, sti.hasPrefix("/") else { return nil }
         return VAAR + sti
+    }
+
+    private func ristprove(_ i: UIApplicationShortcutItem?) {
+        #if PROVE
+        if i?.type == Ristprove.IKON { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { Vindu.skall.map(Ristprove.start) } }
+        #endif
     }
 }

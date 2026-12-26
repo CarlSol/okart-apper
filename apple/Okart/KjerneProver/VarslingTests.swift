@@ -1,0 +1,71 @@
+import XCTest
+@testable import Kjerne
+
+final class VarslingTests: XCTestCase {
+    private let alle = ["start", "post", "mål", "feil", "borte"]
+    private func v(_ navn: String, _ s: Styrke = .kraftig) throws -> Varsling { try XCTUnwrap(Varsling.av(navn, s), navn) }
+
+    /// Den gjennomsnittlige styrken i lyden, i desibel under det høyeste filen kan gi.
+    private func db(_ lyd: [Double]) -> Double {
+        let hores = lyd.filter { $0 != 0 }
+        return 10 * log10(hores.reduce(0) { $0 + $1 * $1 } / Double(hores.count))
+    }
+
+    func testKraftigVarerIOmtrentTiSekunder() throws {
+        for navn in ["post", "feil", "mål"] {
+            let q = try v(navn)
+            XCTAssertTrue((9000...10_500).contains(q.ms), "\(navn): \(q.ms) ms")
+            XCTAssertGreaterThanOrEqual(q.runder, 3, "Den som ikke merket det første, merker det neste")
+            let ristet = q.rist.reduce(0) { $0 + $1.ms } * q.runder
+            XCTAssertGreaterThan(ristet, 5000, "\(navn) rister bare \(ristet) ms")
+        }
+        XCTAssertEqual(try v("start").runder, 1)
+        XCTAssertNil(try v("borte").wav, "Bare risting")
+    }
+
+    func testLydenErSaaHoySomFilenKanGi() throws {
+        let delt = try Data(contentsOf: ROT.appendingPathComponent("felles/lyd/post.wav")).dropFirst(44)
+        let foer = stride(from: delt.startIndex, to: delt.endIndex - 1, by: 2).map { Double(Int16(bitPattern: UInt16(delt[$0]) | UInt16(delt[$0 + 1]) << 8)) / 32768 }
+        for navn in ["post", "feil", "mål", "start"] {
+            let lyd = try v(navn).bolge
+            XCTAssertGreaterThan(lyd.map(abs).max() ?? 0, 0.97, navn)
+            XCTAssertLessThanOrEqual(lyd.map(abs).max() ?? 9, 1, navn)
+            XCTAssertGreaterThan(db(lyd), db(foer) + 4, "\(navn) skal være minst fire desibel høyere enn den vanlige lyden")
+        }
+    }
+
+    func testDeTreErLetteAaSkille() throws {
+        let post = try v("post"), feil = try v("feil"), maal = try v("mål")
+        let toner = { (q: Varsling) in q.toner.filter { $0.hz > 0 } }
+        XCTAssertGreaterThan(toner(post).map(\.hz).min()!, toner(feil).map(\.hz).max()! * 1.5, "Post er lys, og feil er mørk")
+        XCTAssertGreaterThan(toner(feil).map(\.ms).min()!, toner(post).map(\.ms).min()! * 5, "Post er rask, og feil er lang")
+        XCTAssertEqual(toner(maal).map(\.hz), toner(maal).map(\.hz).sorted(), "Mål går oppover")
+        XCTAssertEqual([post, feil, maal].map(\.rist.count), [2, 1, 4], "Ristingen alene er nok")
+        for q in [post, feil, maal] {
+            XCTAssertTrue(toner(q).allSatisfy { (900...3000).contains($0.hz) }, "Der telefonen er sterkest og øret hører best")
+            for (a, b) in zip(q.rist, q.rist.dropFirst()) { XCTAssertGreaterThanOrEqual(b.fra, a.fra + a.ms) }
+            XCTAssertLessThanOrEqual(q.rist.last!.fra + q.rist.last!.ms, q.runde)
+            XCTAssertLessThanOrEqual(q.toner.reduce(0) { $0 + $1.ms }, q.runde)
+        }
+    }
+
+    func testRoligErLydeneIBroenEnGang() throws {
+        let lyder = try XCTUnwrap(felles("bro/bro.json")["lyder"])
+        XCTAssertEqual(lyder.navn.sorted(), Bro.LYDER.sorted())
+        for navn in lyder.navn {
+            let q = try v(navn, .rolig)
+            XCTAssertEqual(q.runder, 1)
+            XCTAssertEqual(q.toner.filter { $0.hz > 0 }.map { [$0.hz, Double($0.ms) / 1000] }, lyder[navn]!["toner"]!.liste.map { $0.liste.compactMap(\.somDesimal) }, navn)
+        }
+    }
+
+    func testFilen() throws {
+        for navn in alle.dropLast() {
+            let q = try v(navn), fil = try XCTUnwrap(q.wav)
+            XCTAssertEqual(String(decoding: fil.prefix(4), as: UTF8.self), "RIFF")
+            XCTAssertEqual(fil.count, 44 + q.bolge.count * 2)
+            XCTAssertEqual(Double(q.bolge.count) / Varsling.TAKT, Double(q.runde) / 1000, accuracy: 0.002, navn)
+        }
+        XCTAssertEqual(try v("mål").enRunde.ms, try v("mål").runde)
+    }
+}

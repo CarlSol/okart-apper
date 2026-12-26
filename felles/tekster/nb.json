@@ -27,6 +27,8 @@
   "lov_posisjon_iphone": "O-kart ser når du er ved en post, også når skjermen er av. Posisjonen blir på telefonen.",
   "lov_noyaktig_iphone": "Med omtrentlig posisjon vet ikke O-kart når du er ved posten. Posisjonen blir på telefonen.",
 
+  "lav_lyd": "Lyden er lav: {volum} %. Skru opp med knappen på siden av telefonen.",
+
   "uten_nett_tittel": "Du er uten nett",
   "uten_nett_tekst": "Åpne O-kart én gang med nett, så virker det i skogen.",
   "prov_igjen": "Prøv igjen",

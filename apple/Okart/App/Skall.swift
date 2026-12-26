@@ -4,7 +4,7 @@ import WebKit
 /// Den eneste skjermen: nettsiden, med en bro til telefonen. Løpet går i Motor, og merker ikke om nettsiden krasjer.
 ///
 /// Låsen på broen er tre ting: iPhone lar bare adressen i WKAppBoundDomains (Info.plist) åpnes her, vi ser etter en gang til for hver side som åpnes, og hver melding må komme fra vår egen adresse og fra siden selv, ikke en ramme i den.
-final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, Skjermen {
+final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestureRecognizerDelegate, Skjermen {
     #if PROVE
     static let PROVE = true
     #else
@@ -16,6 +16,9 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, Skjerme
     private let forst: String?
     private var nett: WKWebView!
     private var beskjed: Beskjed?
+    private var stripe: Stripe?
+    private var lavLydSlutt: DispatchWorkItem?
+    private static let LAV = 70 // prosent
     private var feilet = false
     private var simulert: String? // prøvesiden som er på vei inn, se Proveside
     private lazy var bro = Bro(motor.lopene, self, utgave: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0")
@@ -34,9 +37,17 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, Skjerme
         lagNettvisning()
         motor.tilSiden = { [weak self] in self?.tilSiden($0) }
         NotificationCenter.default.addObserver(self, selector: #selector(nySkrift), name: UIContentSizeCategory.didChangeNotification, object: nil)
+        // Løperen har tatt fram telefonen. Da skal den ikke fortsette å pipe
+        let trykk = UITapGestureRecognizer(target: self, action: #selector(trykket))
+        trykk.cancelsTouchesInView = false
+        trykk.delegate = self
+        view.addGestureRecognizer(trykk)
         // Går det et løp, åpnes det. Ellers forsiden, som er kartene til den som er logget inn
         apne(forst ?? Krok.verdi("side").map { VAAR + $0 } ?? VAAR + (motor.lopene.sti() ?? "/"))
     }
+
+    @objc private func trykket() { motor.signal.stopp("trykk") }
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith annen: UIGestureRecognizer) -> Bool { true }
 
     // ---------- nettvisningen ----------
     private func lagNettvisning() {
@@ -245,6 +256,14 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, Skjerme
         vis(a)
     }
 
+    #if PROVE
+    func sporsmaal(_ tittel: String, _ tekst: String, _ greit: @escaping () -> Void) {
+        let a = UIAlertController(title: tittel, message: tekst, preferredStyle: .alert)
+        a.addAction(UIAlertAction(title: motor.ord.gi("greit"), style: .default) { _ in greit() })
+        vis(a)
+    }
+    #endif
+
     /// Viser noe over det som alt er oppe.
     private func vis(_ v: UIViewController) {
         var oppe: UIViewController = self
@@ -278,11 +297,37 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, Skjerme
     func bePosisjon(_ svar: @escaping (String) -> Void) { motor.steder.be(svar) }
     func folgPosisjon(_ paa: Bool) { motor.steder.folgSiden(paa) }
     func beVarsler(_ svar: @escaping (String) -> Void) { motor.varsler.be(svar) }
-    func provLyd(_ navn: String, _ svar: @escaping (Bool) -> Void) { motor.signal.spill(navn, svar) }
+    func provLyd(_ navn: String, _ svar: @escaping (Bool) -> Void) { motor.signal.spill(navn, enRunde: true, synes: true, svar) }
 
     /// En iPhone stopper ikke en app som følger posisjonen fordi strømsparing er på, så sparing er alltid usann.
     func klar(_ svar: @escaping (Klar) -> Void) {
-        motor.varsler.lov { [motor] varsler in motor.signal.volum { svar(Klar(posisjon: motor.steder.lov, varsler: varsler, volum: $0, sparing: false)) } }
+        motor.varsler.lov { [weak self, motor] varsler in
+            motor.signal.volum {
+                self?.lavLyd($0)
+                svar(Klar(posisjon: motor.steder.lov, varsler: varsler, volum: $0, sparing: false))
+            }
+        }
+    }
+
+    /// Siden spør hele tiden mens løperen gjør seg klar. Er lyden lav, sier appen fra øverst til den er skrudd opp. Er den helt av, sier siden det selv. Ingen app får skru opp lyden for løperen.
+    private func lavLyd(_ volum: Int) {
+        lavLydSlutt?.cancel()
+        guard (1..<Skall.LAV).contains(volum), motor.lopene.aktiv == nil else {
+            stripe?.removeFromSuperview()
+            stripe = nil
+            return
+        }
+        let s = stripe ?? Stripe()
+        s.si(motor.ord.gi("lav_lyd", ["volum": volum]))
+        if stripe == nil {
+            s.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(s)
+            NSLayoutConstraint.activate([s.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor), s.leadingAnchor.constraint(equalTo: view.leadingAnchor), s.trailingAnchor.constraint(equalTo: view.trailingAnchor)])
+            stripe = s
+        }
+        let slutt = DispatchWorkItem { [weak self] in self?.lavLyd(0) } // siden spør ikke lenger
+        lavLydSlutt = slutt
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: slutt)
     }
 
     /// Ingen app får åpne innstillingen for posisjon på hele telefonen, så da åpnes siden til O-kart.
@@ -317,6 +362,33 @@ enum Farge {
             let c = t.userInterfaceStyle == .dark ? mork : lys
             return UIColor(red: CGFloat(c >> 16 & 255) / 255, green: CGFloat(c >> 8 & 255) / 255, blue: CGFloat(c & 255) / 255, alpha: 1)
         }
+    }
+}
+
+/// En gul stripe øverst. Trykk går rett gjennom til siden.
+final class Stripe: UIView {
+    private let linje = UILabel()
+
+    init() {
+        super.init(frame: .zero)
+        isUserInteractionEnabled = false
+        backgroundColor = UIColor(red: 1, green: 0.85, blue: 0.3, alpha: 1)
+        linje.font = .preferredFont(forTextStyle: .headline)
+        linje.adjustsFontForContentSizeCategory = true
+        linje.numberOfLines = 0
+        linje.textColor = .black
+        linje.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(linje)
+        let k = safeAreaLayoutGuide
+        NSLayoutConstraint.activate([linje.topAnchor.constraint(equalTo: topAnchor, constant: 10), linje.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -10), linje.leadingAnchor.constraint(equalTo: k.leadingAnchor, constant: 16), linje.trailingAnchor.constraint(equalTo: k.trailingAnchor, constant: -16)])
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func si(_ tekst: String) {
+        if linje.text == tekst { return }
+        if linje.text == nil { UIAccessibility.post(notification: .announcement, argument: tekst) }
+        linje.text = tekst
     }
 }
 

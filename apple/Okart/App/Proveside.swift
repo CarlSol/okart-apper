@@ -7,6 +7,7 @@ enum Proveside {
     /// Hold på ikonet til appen, så kommer disse.
     static let ikoner = [
         UIApplicationShortcutItem(type: "/vis?prove=1", localizedTitle: "Prøveløype", localizedSubtitle: "Tre poster rundt deg", icon: UIApplicationShortcutIcon(systemImageName: "figure.walk")),
+        UIApplicationShortcutItem(type: Ristprove.IKON, localizedTitle: "Prøv ristingen", localizedSubtitle: "Med telefonen låst. Tar ett minutt", icon: UIApplicationShortcutIcon(systemImageName: "iphone.radiowaves.left.and.right")),
         UIApplicationShortcutItem(type: "/bro/prove/?auto=1", localizedTitle: "Prøv broen", localizedSubtitle: nil, icon: UIApplicationShortcutIcon(systemImageName: "checkmark.circle")),
     ]
 
@@ -28,5 +29,35 @@ enum Proveside {
     }
 
     private static func les(_ fil: String) -> String? { try? String(contentsOf: Bundle.main.bundleURL.appendingPathComponent("bro/" + fil), encoding: .utf8) }
+}
+
+/// Apple sier ikke hva som får en låst iPhone til å riste. Her prøves de to måtene hver for seg, og så sammen, og løperen merker seg hva som virker.
+enum Ristprove {
+    static let IKON = "ristprove"
+
+    static func start(_ skall: Skall) {
+        let m = Motor.den
+        guard m.steder.lov == "ja" else {
+            return skall.sporsmaal("Prøv ristingen", "Åpne prøveløypa først, og si ja til posisjon og varsler.") {}
+        }
+        skall.sporsmaal("Prøv ristingen", "Trykk Greit, lås telefonen med en gang, og hold den i hånda. Etter ti sekunder kommer tre prøver: først ett pip, så to, så tre. Merk deg hvilke av dem som rister.") {
+            m.steder.folgLopet(true) // så appen får gå videre med telefonen låst
+            for (nr, (system, varsel)) in [(true, false), (false, true), (true, true)].enumerated() {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10 + Double(nr) * 14) {
+                    m.signal.pip(nr + 1)
+                    for i in 0..<4 {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 2 + Double(i) * 2) {
+                            if varsel { m.varsler.vis("Prøve \(nr + 1)", "Rister telefonen nå?") }
+                            if system { m.signal.systemstot(3) }
+                        }
+                    }
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 54) {
+                m.steder.folgLopet(false)
+                m.varsler.vis("Prøven er ferdig", "Hvilke av de tre ristet?")
+            }
+        }
+    }
 }
 #endif

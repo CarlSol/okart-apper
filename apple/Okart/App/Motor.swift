@@ -15,11 +15,15 @@ final class Motor: NSObject, Verden {
     private var puls: Timer?
     private var slag = 0
     private var sparing: Sparing?
+    private var varsletVed: CLLocation? // der løperen var da varselet begynte
     private var forskjell: Int64 = 0 // fra tiden siden telefonen ble slått på, til klokka
 
     /// De som får hver måling i et løp, i bakgrunnen også: stedet, og tiden i ms på klokka til løpet. Skal posisjonen en gang sendes til en trener eller en forelder, er det her den kobles på.
     /// En som sender, må ha sin egen kø og aldri holde igjen de andre. Uten nett skal løpet gå akkurat som før.
     private var mottakere: [(CLLocation, Int64) -> Void] = []
+
+    /// Meter løperen må ha flyttet seg før varselet om posten slutter av seg selv.
+    private static let VIDERE = 20.0
 
     /// Tar imot vinkene til siden. De sendes bare når siden synes.
     var tilSiden: ((String) -> Void)?
@@ -28,7 +32,10 @@ final class Motor: NSObject, Verden {
     var synes = false {
         didSet {
             steder.synes = synes
-            if synes { varsler.rydd() }
+            if synes {
+                signal.stopp("åpnet")
+                varsler.rydd()
+            }
             Krok.logg("skjerm \(synes ? 1 : 0)")
         }
     }
@@ -102,6 +109,7 @@ final class Motor: NSObject, Verden {
         puls = t
         varsler.rydd()
         varsler.siStoppet(om: Varsler.STILLE)
+        signal.gjorKlar()
         Krok.logg("følger 1")
         return true
     }
@@ -116,8 +124,18 @@ final class Motor: NSObject, Verden {
     }
 
     func signal(_ navn: String, _ lop: Lop, _ i: Int?) {
-        signal.spill(navn)
-        if !synes, let v = ord.varsel(navn, lop, i) { varsler.vis(v.tittel, v.tekst) }
+        signal.spill(navn, synes: synes)
+        varsletVed = navn == "post" || navn == "feil" ? steder.siste : nil
+        if !synes, let v = ord.varsel(navn, lop, i) { vis(v.tittel, v.tekst, signal.nummer, 1) }
+    }
+
+    /// Med telefonen låst er det varselet som får den til å riste. Så lenge pipet gjentas, kommer varselet igjen hvert tredje sekund. Det tar plassen til det forrige.
+    private func vis(_ tittel: String, _ tekst: String, _ nr: Int, _ gang: Int) {
+        varsler.vis(tittel, tekst)
+        guard Signal.styrke == .kraftig, gang < 4 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            if let self, self.signal.nummer == nr, !self.synes { self.vis(tittel, tekst, nr, gang + 1) }
+        }
     }
 
     func send(_ hva: String, _ data: Json) {
@@ -141,6 +159,10 @@ final class Motor: NSObject, Verden {
     private func sted(_ l: CLLocation) {
         Krok.antall.steder += 1
         let tid = naa() - Int64(max(0, -l.timestamp.timeIntervalSinceNow) * 1000)
+        if let v = varsletVed, l.distance(from: v) > Motor.VIDERE {
+            varsletVed = nil
+            signal.stopp("videre")
+        }
         for ta in mottakere { ta(l, tid) }
     }
 

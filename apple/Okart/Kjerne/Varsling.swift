@@ -1,0 +1,90 @@
+import Foundation
+
+/// Hvor kraftig appen sier fra. Løperen har telefonen i lomma, så kraftig er det vanlige.
+enum Styrke { case kraftig, rolig }
+
+/// Lyden og ristingen til én hendelse: én runde, og hvor mange ganger den gjentas.
+/// De tre viktigste skal være lette å skille, også for den som bare kjenner ristingen:
+///   post   raske, lyse pip, og to og to støt
+///   feil   lange, mørke toner nedover, og ett langt støt
+///   mål    toner oppover til en lang, og tre korte støt og ett langt
+struct Varsling: Equatable {
+    struct Tone: Equatable { let hz: Double, ms: Int } // 0 hertz er stille
+    struct Stot: Equatable { let fra: Int, ms: Int }
+
+    let toner: [Tone]
+    let rist: [Stot]
+    let runde: Int // ms. Runden er stille til slutt når tonene er kortere
+    let runder: Int
+    let styrke: Double // av det høyeste filen kan gi
+
+    var ms: Int { runde * runder }
+
+    static func av(_ navn: String, _ styrke: Styrke) -> Varsling? { (styrke == .kraftig ? KRAFTIG : ROLIG)[navn] }
+
+    /// Bare én runde, til den som prøver lyden før start.
+    var enRunde: Varsling { Varsling(toner: toner, rist: rist, runde: runde, runder: 1, styrke: styrke) }
+
+    private init(toner: [Tone], rist: [Stot], runde: Int, runder: Int, styrke: Double) {
+        self.toner = toner
+        self.rist = rist
+        self.runde = runde
+        self.runder = runder
+        self.styrke = styrke
+    }
+
+    private init(_ toner: [(Double, Int)], _ rist: [(Int, Int)], runde: Int, runder: Int, styrke: Double) {
+        self.init(toner: toner.map { Tone(hz: $0.0, ms: $0.1) }, rist: rist.map { Stot(fra: $0.0, ms: $0.1) }, runde: runde, runder: runder, styrke: styrke)
+    }
+
+    // Tonene ligger mellom 1 og 3 kilohertz. Der er høyttaleren i telefonen sterkest og øret mest følsomt, og stoff i en lomme demper mindre enn for lysere toner
+    private static let KRAFTIG: [String: Varsling] = [
+        "start": Varsling([(1500, 900)], [(0, 900)], runde: 1000, runder: 1, styrke: 1),
+        "post": Varsling([(2100, 110), (0, 40), (2800, 110), (0, 40), (2100, 110), (0, 40), (2800, 110), (0, 40), (2100, 110), (0, 40), (2800, 450)], [(0, 500), (700, 500)], runde: 1600, runder: 6, styrke: 1),
+        "feil": Varsling([(1200, 750), (0, 60), (900, 850)], [(0, 1660)], runde: 2000, runder: 5, styrke: 1),
+        "mål": Varsling([(1500, 170), (0, 40), (1900, 170), (0, 40), (2300, 170), (0, 40), (3000, 1500)], [(0, 400), (500, 400), (1000, 400), (1500, 1300)], runde: 3200, runder: 3, styrke: 1),
+        "borte": Varsling([], [(0, 900), (1200, 900), (2400, 900)], runde: 3300, runder: 1, styrke: 1),
+    ]
+
+    /// De samme tonene som i felles/bro/bro.json, én gang.
+    private static let ROLIG: [String: Varsling] = [
+        "start": Varsling([(1400, 500)], [(0, 300)], runde: 600, runder: 1, styrke: 0.6),
+        "post": Varsling([(1900, 160), (0, 60), (2500, 300)], [(0, 250), (450, 250)], runde: 800, runder: 1, styrke: 0.6),
+        "feil": Varsling([(420, 450)], [(0, 600)], runde: 700, runder: 1, styrke: 0.6),
+        "mål": Varsling([(1500, 150), (0, 60), (1900, 150), (0, 60), (2300, 150), (0, 60), (3000, 700)], [(0, 200), (450, 200), (900, 800)], runde: 1900, runder: 1, styrke: 0.6),
+        "borte": Varsling([], [(0, 800)], runde: 900, runder: 1, styrke: 0.6),
+    ]
+
+    // ---------- lyden ----------
+    static let TAKT = 44_100.0 // målinger i sekundet
+
+    /// Én runde som tall fra -1 til 1. En firkantbølge bærer mest lyd av alle når toppen er den samme. Delene over det filen kan gjengi, er tatt bort, så den ikke skurrer.
+    var bolge: [Double] {
+        var ut: [Double] = []
+        ut.reserveCapacity(Int(Double(runde) * Varsling.TAKT / 1000))
+        for t in toner {
+            let antall = Int(Double(t.ms) * Varsling.TAKT / 1000)
+            let deler = t.hz == 0 ? [] : stride(from: 1.0, to: Varsling.TAKT / 2 / t.hz, by: 2).map { $0 }
+            for k in 0..<antall {
+                let kant = min(1, Double(min(k, antall - k)) / (Varsling.TAKT * 0.005)) // myk kant, så det ikke knepper
+                let v = deler.reduce(0.0) { $0 + sin(2 * .pi * $1 * t.hz * Double(k) / Varsling.TAKT) / $1 } * 4 / .pi
+                ut.append(max(-1, min(1, v)) * kant * styrke * 0.98)
+            }
+        }
+        let resten = Int(Double(runde) * Varsling.TAKT / 1000) - ut.count
+        return ut + [Double](repeating: 0, count: max(0, resten))
+    }
+
+    /// En lydfil med én runde. nil når det bare skal riste.
+    var wav: Data? {
+        if toner.isEmpty { return nil }
+        let lyd = bolge, byte = UInt32(lyd.count * 2), takt = UInt32(Varsling.TAKT)
+        var d = Data(capacity: 44 + lyd.count * 2)
+        func tall<T: FixedWidthInteger>(_ v: T) { withUnsafeBytes(of: v.littleEndian) { d.append(contentsOf: $0) } }
+        d.append(contentsOf: Array("RIFF".utf8)); tall(36 + byte); d.append(contentsOf: Array("WAVEfmt ".utf8))
+        tall(UInt32(16)); tall(UInt16(1)); tall(UInt16(1)); tall(takt); tall(takt * 2); tall(UInt16(2)); tall(UInt16(16))
+        d.append(contentsOf: Array("data".utf8)); tall(byte)
+        for v in lyd { tall(Int16(v * Double(Int16.max))) }
+        return d
+    }
+}

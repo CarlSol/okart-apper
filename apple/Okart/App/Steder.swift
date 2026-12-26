@@ -9,7 +9,7 @@ final class Steder: NSObject, CLLocationManagerDelegate {
     private var folger = false
     private var sidenVil = false
     private var venter: [(String) -> Void] = [] // de som har spurt om lov og venter på svaret
-    private var siste: CLLocation?
+    private(set) var siste: CLLocation?
     private var sendt = false
     private var klokke: Timer?
 

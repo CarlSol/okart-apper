@@ -70,6 +70,12 @@ final class FileneTests: XCTestCase {
         XCTAssertTrue(samlet.allSatisfy { $0["NSPrivacyCollectedDataTypeTracking"] as? Bool == false })
     }
 
+    func testKraftigErStandardOgRoligErEtValg() throws {
+        let valg = try XCTUnwrap(try plist("App/Settings.bundle/Root.plist")["PreferenceSpecifiers"] as? [[String: Any]]), rolig = try XCTUnwrap(valg.first { $0["Key"] != nil })
+        XCTAssertEqual(rolig["DefaultValue"] as? Bool, false)
+        XCTAssertTrue(try lesTekst("apple/Okart/App/Signal.swift").contains("\"\(rolig["Key"] as? String ?? "?")\""))
+    }
+
     func testRettigheteneErBareDisseTo() throws {
         let r = try plist("Okart.entitlements")
         XCTAssertEqual(r["com.apple.developer.associated-domains"] as? [String], ["applinks:omap.stromberg.no"])

@@ -31,6 +31,7 @@ struct Sparing {
     /// x og y er meter fra et fast sted. feil er under 0 når telefonen ikke vet hvor den er.
     mutating func maaling(x: Double, y: Double, feil: Double, tid: Int64) {
         guard feil >= 0, feil <= grov else { return }
+        if tid - sistGod >= Lop.BORTE_ETTER { anker = nil } // ingen vet om løperen sto stille mens GPS-en var borte
         sistGod = max(sistGod, tid)
         sisteFeil = feil
         if let a = anker, ((x - a.x) * (x - a.x) + (y - a.y) * (y - a.y)).squareRoot() <= Sparing.FLYTTET { return }

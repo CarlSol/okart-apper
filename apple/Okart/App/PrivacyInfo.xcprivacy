@@ -100,6 +100,15 @@
 				<string>35F9.1</string>
 			</array>
 		</dict>
+		<!-- Valget «Rolige varsler», som ligger i innstillingene til appen -->
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
 	</array>
 </dict>
 </plist>
