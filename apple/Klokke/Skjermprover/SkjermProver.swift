@@ -46,14 +46,15 @@ final class SkjermProver: XCTestCase {
     /// Svarer på det klokka selv spør om. Ordene avhenger av språket og utgaven, så loggen sier hva som sto der.
     private func svarJa(_ navn: String, _ ord: [String], _ til: () -> Bool) {
         let steder = [app, XCUIApplication(bundleIdentifier: "com.apple.Carousel")]
-        for runde in 0..<12 {
+        var brukt: Set<String> = [] // en bryter som er slått på, skal ikke slås av igjen
+        for runde in 0..<14 {
             if til() { return }
             for q in steder {
-                for o in ord {
+                for o in ord where !brukt.contains(o) {
                     let k = q.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@ AND (elementType == %d OR elementType == %d OR elementType == %d)", o, XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.switch.rawValue, XCUIElement.ElementType.cell.rawValue)).firstMatch
                     guard k.exists else { continue }
                     for _ in 0..<6 where !k.isHittable { q.swipeUp(velocity: .slow) }
-                    if k.isHittable { print("SPØRSMÅL \(navn): trykker «\(o)»"); bilde("\(navn)-\(runde)"); k.tap(); Thread.sleep(forTimeInterval: 1.5); break }
+                    if k.isHittable { print("SPØRSMÅL \(navn): trykker «\(o)»"); bilde("\(navn)-\(runde)"); k.tap(); brukt.insert(o); Thread.sleep(forTimeInterval: 1.5); break }
                 }
             }
             Thread.sleep(forTimeInterval: 1)
@@ -83,7 +84,7 @@ final class SkjermProver: XCTestCase {
             bilde("05-lov")
             trykk("Greit")
             Thread.sleep(forTimeInterval: 2)
-            svarJa("06-lov", ["Tillat mens appen er i bruk", "Tillat når appen er i bruk", "Når appen er i bruk", "Allow While Using App", "Slå på alle", "Turn On All", "Tillat alle", "Allow All", "Se gjennom", "Review", "Neste", "Next", "Tillat", "Allow", "Ferdig", "Done"]) { skjerm("klar").exists }
+            svarJa("06-lov", ["Tillat mens appen er i bruk", "Tillat når appen er i bruk", "Når appen er i bruk", "Allow While Using App", "Alle forespurte data nedenfor", "All Requested Data Below", "Se gjennom", "Review", "Neste", "Next", "Tillat", "Allow", "Ferdig", "Done"]) { skjerm("klar").exists }
         }
         vent("klar", 20)
     }

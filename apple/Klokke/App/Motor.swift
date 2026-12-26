@@ -116,7 +116,12 @@ final class Motor: ObservableObject, Verden {
         posisjon.paa(paa)
     }
 
-    var maaSpoerre: Bool { return posisjon.maaSpoerre || okt.maaSpoerre }
+    var maaSpoerre: Bool {
+        #if DEBUG
+        if prove.stille { return false }
+        #endif
+        return posisjon.maaSpoerre || okt.maaSpoerre
+    }
 
     func spoer() async {
         await posisjon.spoer()
@@ -125,6 +130,9 @@ final class Motor: ObservableObject, Verden {
     }
 
     var hinder: Hinder? {
+        #if DEBUG
+        if prove.stille { return nil }
+        #endif
         if posisjon.nei { return .posisjonNei }
         if posisjon.upresis { return .upresis }
         return okt.nei ? .helseNei : nil

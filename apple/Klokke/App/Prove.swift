@@ -59,7 +59,7 @@ final class Prove {
         func ja() { framover += 1000; k.ja() }
         if navn == "sedeg" { return true }
         k.lest()
-        if navn == "klar-uten" || navn == "lov" { return true }
+        if navn == "klar-uten" { return true }
         staa(3)
         if navn == "klar" { return true }
         if navn == "varsling" { k.varsling(); return true }
