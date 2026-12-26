@@ -2,7 +2,7 @@
 
 Appen viser nettsiden `https://omap.stromberg.no`. Når et løp starter, følger appen løperen med skjermen av: den tar imot GPS-en, avgjør når en post er tatt, piper, rister og lagrer. Avtalen med siden står i `felles/bro/bro.md`.
 
-**Posisjonen, sporet og tidene blir på telefonen.** Appen sender dem ingen steder.
+**I et løp blir posisjonen, sporet og tidene på telefonen.** Appen sender dem ingen steder. Bare **Trygg trening** sender hvor telefonen er, og den er av til tjeneren slår den på (se under).
 
 ## Prøv appen på din egen telefon
 1. Få tak i `okart-prove.apk`. Den ligger under kjøringen «okart» på GitHub (du må være logget inn, og filen er pakket i en zip).
@@ -30,6 +30,9 @@ Begge har foreløpig en ny nøkkel for hvert bygg. Den ekte nøkkelen lages før
 | `LopDor.kt` | Veien fra skjermen til løpet, som går i en egen prosess |
 | `Lopene.kt`, `Lop.kt`, `Lager.kt` | Løpet og lagringen. Ren Kotlin uten Android, så alt kan prøves uten telefon |
 | `LopTjeneste.kt` | Forgrunnstjenesten, GPS-en og varslene |
+| `Trygg.kt`, `TryggLager.kt`, `Klokke.kt` | Trygg trening: hva som sendes og når, køen, og klokka. Ren Kotlin uten Android |
+| `TryggTjeneste.kt`, `TryggDor.kt`, `Nett.kt` | Tjenesten, varslene og GPS-en til Trygg trening, veien dit fra skjermen, og det eneste stedet i appen som sender noe |
+| `Tryggskjerm.kt` | Hjelpeknappen når nettsiden ikke kan hentes |
 | `Signal.kt`, `Ord.kt`, `Telefon.kt` | Pip og rist, ordene fra `felles/tekster/`, og det appen må vite om telefonen |
 
 **Hvem får bruke broen:** bare `https://omap.stromberg.no`, og bare siden selv, ikke en ramme i den. Det er låst tre steder: Android legger broen bare inn på den adressen, `Skall` ser etter en gang til for hver melding, og andre adresser åpnes i nettleseren.
@@ -38,7 +41,19 @@ Begge har foreløpig en ny nøkkel for hvert bygg. Den ekte nøkkelen lages før
 
 **Når telefonen stopper appen:** tilstanden er lagret etter hver hendelse, og sporet hvert femte sekund. Android starter ofte tjenesten igjen. Får den bruke posisjonen, går løpet videre av seg selv. Ellers rister telefonen to ganger, og varselet sier «Telefonen stoppet O-kart». Åpner løperen appen, følger den løpet igjen. Et løp som har gått i tolv timer, er glemt og avsluttes.
 
+## Trygg trening
+Telefonen til et barn sender hvor den er mens en trening går. Avtalen med tjeneren og siden står i `felles/trygg/les-meg.md`.
+
+- **Den går i sin egen prosess**, `:trygg`, og deler ingenting med løpet. Et løp og Trygg trening kan gå samtidig, og går det galt med den ene, går den andre videre.
+- **Ingenting starter før tjeneren har godtatt en kode.** Er delen av, svarer tjeneren nei, og da er det ingen tjeneste, ingen varselkanal og ingen fil.
+- **Når Android dreper appen**, starter den ofte tjenesten igjen. Får den bruke posisjonen, går alt videre. Ellers sier den fra til barnet med et varsel, og til treneren med `g: "av"`.
+- **Når telefonen slås av og på:** på Android 8 til 10 går den videre av seg selv. Fra Android 11 får ingen app posisjonen før noen åpner den, så barnet får et varsel, og treneren får vite at telefonen ikke måler. Har telefonen skjermlås, skjer dette først når den er låst opp én gang.
+- **Tvinger noen appen til å stoppe** i innstillingene, starter ingenting før den åpnes. Da kan ikke appen slette noe heller. Det som er for gammelt, slettes når den åpnes.
+- **Prøveutgaven** sender til den ekte tjeneren, unntatt når prøvene i emulator har lagt en annen adresse i appens egne filer.
+
 ## Prøvene
 `.github/workflows/okart.yml` bygger alt og kjører `prov/lop.mjs` i emulator på Android 11, 14, 16 og 17: alle kallene i broen, fremmede steder, et løp med skjermen av i dyp hvile, et uten nett der appen stoppes to ganger, og et der nettsiden krasjer og appen sveipes bort. Svaret og skjermbildene ligger under kjøringen.
+
+`prov/trygg.mjs` prøver Trygg trening på de samme fire utgavene mot liksom-tjeneren i `prov/trygg-tjener.mjs`: låst telefon i dyp hvile, dekningen borte, prosessen drept, telefonen slått av og på, klokka stilt, et løp samtidig, hjelp uten dekning, inne, og nei midt i.
 
 **Emulatoren kan ikke vise** hvordan GPS-en er i skogen, om noen hører pipet, hvor mye strøm det tar, eller hva Samsung og andre gjør med apper i bakgrunnen.

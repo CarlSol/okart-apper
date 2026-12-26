@@ -47,21 +47,21 @@
   {
    "navn": "hjelp",
    "kall": "POST /t/send",
-   "inn": {"n": 9, "naa": 1766660402500, "p": [[1766660405000, 65.1174, -27.4784, 7]], "b": 71, "g": "god", "h": 1766660409000, "ko": 0},
+   "inn": {"n": 9, "naa": 1766660411500, "p": [[1766660405000, 65.1174, -27.4784, 7]], "b": 71, "g": "god", "h": 1766660409000, "ko": 0},
    "status": 200,
    "svar": {"naa": 1766660400000, "fikk": 9, "hva": "send", "stille": 10, "om": 10, "barn": "Ulv", "navn": "Gul 3", "ser": ["Far", "Mor"], "folger": 1, "kart": true, "telefon": "+47 000 00", "hjelp": {"id": 1766660409000, "navn": null, "sett": null}}
   },
   {
    "navn": "en trener kommer",
    "kall": "POST /t/send",
-   "inn": {"n": 10, "naa": 1766660402500, "p": [], "b": 71, "g": "borte", "h": 1766660409000, "ko": 0},
+   "inn": {"n": 10, "naa": 1766660441500, "p": [], "b": 71, "g": "borte", "h": 1766660409000, "ko": 0},
    "status": 200,
    "svar": {"naa": 1766660400000, "fikk": 10, "hva": "send", "stille": 10, "om": 10, "barn": "Ulv", "navn": "Gul 3", "ser": ["Far", "Mor"], "folger": 1, "kart": true, "telefon": "+47 000 00", "hjelp": {"id": 1766660409000, "navn": "Berit", "sett": 1766660439000}}
   },
   {
    "navn": "ferdig med hjelpen",
    "kall": "POST /t/send",
-   "inn": {"n": 11, "naa": 1766660402500, "p": [], "b": 71, "g": "god", "h": 1766660409000, "ko": 0},
+   "inn": {"n": 11, "naa": 1766660451500, "p": [], "b": 71, "g": "god", "h": 1766660409000, "ko": 0},
    "status": 200,
    "svar": {"naa": 1766660400000, "fikk": 11, "hva": "send", "stille": 45, "om": 20, "barn": "Ulv", "navn": "Gul 3", "ser": ["Far", "Mor"], "folger": 1, "kart": true, "telefon": "+47 000 00", "hjelp": null}
   },
