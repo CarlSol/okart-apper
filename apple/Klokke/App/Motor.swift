@@ -193,12 +193,12 @@ final class Motor: ObservableObject, Verden {
             prove.si("skrevet én gang til: \(igjen == .lagret) \(okt.siste)")
         }
         let id = tur.id
-        Task { // teller når alt har fått tid til å komme fram
+        if svar == .lagret { Task { // teller når alt har fått tid til å komme fram
             await vent(3000)
             let n = await okt.antall(id)
             let alle = await okt.alle()
             prove.si("like turer i Trening: \(n.map { "\($0)" } ?? "vet ikke, \(okt.siste)"), alle: \(alle ?? -1)")
-        }
+        } }
         #endif
         return svar
     }
