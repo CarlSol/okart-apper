@@ -3,10 +3,13 @@ package no.stromberg.okart.app
 import android.content.Context
 import android.webkit.WebResourceResponse
 
-/** Prøvesidene finnes bare i prøveutgaven. */
+/** Prøvesidene og prøvetjeneren finnes bare i prøveutgaven. */
 object Proveside {
     @Suppress("UNUSED_PARAMETER")
     fun start(ikon: String?): String? = null
+
+    @Suppress("UNUSED_PARAMETER")
+    fun tjener(ctx: Context): String = VAAR
 
     @Suppress("UNUSED_PARAMETER")
     fun svar(ctx: Context, url: String): WebResourceResponse? = null

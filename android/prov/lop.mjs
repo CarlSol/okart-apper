@@ -142,7 +142,7 @@ await del('Første gang', async () => {
   sh(`am start -W -n ${ID}/${KODE}.Proveloype`);
   await til('prøveløypa er åpen', () => jsEller('document.documentElement.dataset.klar'), 60);
   bilde('01-proveloype');
-  skal('siden får vite hva appen kan', await js('document.documentElement.dataset.klar') === '8');
+  skal('siden får vite hva appen kan', await js('document.documentElement.dataset.klar') === '9');
   await js(`document.querySelector('#lov').click()`);
   await vent(2500);
   bilde('02-spor-om-posisjon');

@@ -1,0 +1,36 @@
+{
+ "om": "Kallene i broen som gjelder Trygg trening, i samme form som bro.json. Forklart i les-meg.md. Alt er oppdiktet.",
+ "kall": [
+  {
+   "hva": "trygg.bli",
+   "nei": ["ugyldig", "kode", "mange", "stengt", "nett", "i-gang", "fullt", "posisjon-nei", "posisjon-av"],
+   "send": {"v": 1, "id": 4720001, "hva": "trygg.bli", "data": {"kode": "135790"}},
+   "svar": {"v": 1, "id": 4720001, "ok": true, "data": {"hva": "vent", "grunn": null, "navn": "Gul 3", "barn": null, "folger": 1, "ser": [], "hjelp": null, "telefon": null, "kart": false, "kontakt": true, "svarFor": 0, "nytt": false, "gps": "god", "venter": 0, "billett": "b7-0000prove0000prove0000pro0-00000000000000000000000000000abc"}}
+  },
+  {
+   "hva": "trygg.tilstand",
+   "send": {"v": 1, "id": 4720002, "hva": "trygg.tilstand", "data": {}},
+   "svar": {"v": 1, "id": 4720002, "ok": true, "data": {"hva": "send", "grunn": null, "navn": "Gul 3", "barn": "Ulv", "folger": 1, "ser": ["Far"], "hjelp": null, "telefon": "+47 000 00", "kart": true, "kontakt": true, "svarFor": 4200, "nytt": true, "gps": "god", "venter": 0, "billett": "b7-0000prove0000prove0000pro0-00000000000000000000000000000abc"}}
+  },
+  {
+   "hva": "trygg.tilstand",
+   "send": {"v": 1, "id": 4720003, "hva": "trygg.tilstand", "data": {}},
+   "svar": {"v": 1, "id": 4720003, "ok": true, "data": {"hva": "slutt", "grunn": "ferdig", "navn": null, "barn": null, "folger": 0, "ser": [], "hjelp": null, "telefon": "+47 000 00", "kart": false, "kontakt": false, "svarFor": null, "nytt": false, "gps": null, "venter": 0, "billett": null}}
+  },
+  {
+   "hva": "trygg.hjelp",
+   "nei": ["finnes-ikke", "ugyldig"],
+   "send": {"v": 1, "id": 4720004, "hva": "trygg.hjelp", "data": {}},
+   "svar": {"v": 1, "id": 4720004, "ok": true, "data": {"hva": "send", "grunn": null, "navn": "Gul 3", "barn": "Ulv", "folger": 1, "ser": ["Far"], "hjelp": "sender", "telefon": "+47 000 00", "kart": true, "kontakt": true, "svarFor": 4200, "nytt": true, "gps": "god", "venter": 0, "billett": "b7-0000prove0000prove0000pro0-00000000000000000000000000000abc"}}
+  },
+  {
+   "hva": "trygg.lukk",
+   "send": {"v": 1, "id": 4720005, "hva": "trygg.lukk", "data": {}},
+   "svar": {"v": 1, "id": 4720005, "ok": true, "data": {"hva": "kode", "grunn": null, "navn": null, "barn": null, "folger": 0, "ser": [], "hjelp": null, "telefon": null, "kart": false, "kontakt": false, "svarFor": null, "nytt": false, "gps": null, "venter": 0, "billett": null}}
+  }
+ ],
+ "fra": [
+  { "v": 1, "hva": "trygg.endret", "data": {} }
+ ],
+ "ord": {"hva": ["kode", "vent", "send", "hvil", "slutt"], "grunn": ["ferdig", "nei", "fjernet", "gammel"], "hjelp": ["sender", "ikke", "sendt", "kommer"], "gps": ["god", "grov", "borte", "av"]}
+}

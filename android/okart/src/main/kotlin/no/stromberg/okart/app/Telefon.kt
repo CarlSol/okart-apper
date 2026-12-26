@@ -73,14 +73,14 @@ class Telefon(private val ctx: Context) {
         return svar == AppOpsManager.MODE_ALLOWED
     }
 
-    /** Ber om ett sted i sekundet, rett fra GPS-en. Usann når appen ikke har lov. */
-    fun lytt(mottar: LocationListener, haand: Handler): Boolean = try {
+    /** Ber om ett sted i sekundet, eller så ofte som hver sier i ms, rett fra GPS-en. Usann når appen ikke har lov. */
+    fun lytt(mottar: LocationListener, haand: Handler, hver: Long = 1000): Boolean = try {
         if (Build.VERSION.SDK_INT >= 31) {
             // Høy nøyaktighet er viktig: ellers slår Android av GPS-en når telefonen ligger i ro i dyp hvile, og sender det gamle stedet om igjen
-            val onske = LocationRequest.Builder(1000).setMinUpdateIntervalMillis(1000).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
+            val onske = LocationRequest.Builder(hver).setMinUpdateIntervalMillis(hver).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
             steder.requestLocationUpdates(LocationManager.GPS_PROVIDER, onske, { haand.post(it) }, mottar)
         } else {
-            steder.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, mottar, haand.looper)
+            steder.requestLocationUpdates(LocationManager.GPS_PROVIDER, hver, 0f, mottar, haand.looper)
         }
         true
     } catch (e: SecurityException) {

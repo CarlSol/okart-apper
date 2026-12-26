@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Slås telefonen på igjen midt i Trygg trening, må barnet og treneren få vite det -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <uses-feature
         android:name="android.hardware.location.gps"
@@ -55,6 +57,7 @@
                 <data android:path="/" />
                 <data android:path="/vis" />
                 <data android:path="/inn" />
+                <data android:path="/trygg/barn" />
             </intent-filter>
         </activity>
 
@@ -69,5 +72,25 @@
             android:authorities="${applicationId}.lop"
             android:exported="false"
             android:process=":lop" />
+
+        <!-- Trygg trening går for seg selv, så løpet og den aldri kan stoppe hverandre. Ingenting her starter før tjeneren har godtatt en kode -->
+        <service
+            android:name=".TryggTjeneste"
+            android:exported="false"
+            android:foregroundServiceType="location"
+            android:process=":trygg" />
+        <provider
+            android:name=".TryggDor"
+            android:authorities="${applicationId}.trygg"
+            android:exported="false"
+            android:process=":trygg" />
+        <receiver
+            android:name=".TryggOppstart"
+            android:exported="false"
+            android:process=":trygg">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

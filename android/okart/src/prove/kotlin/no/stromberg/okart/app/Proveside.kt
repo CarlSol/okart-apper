@@ -3,6 +3,7 @@ package no.stromberg.okart.app
 import android.content.Context
 import android.net.ConnectivityManager
 import android.webkit.WebResourceResponse
+import java.io.File
 import java.io.IOException
 
 /**
@@ -15,6 +16,9 @@ object Proveside {
 
     /** Siden som hører til ikonet løperen trykket på. */
     fun start(ikon: String?): String? = if (ikon?.endsWith(".Proveloype") == true) "$VAAR$PROVELOYPA=1" else null
+
+    /** Tjeneren Trygg trening sender til. Prøvene i emulator legger adressen til en liksom-tjener i en fil bare appen selv og emulatoren kan skrive i. */
+    fun tjener(ctx: Context): String = File(ctx.filesDir, "prove-tjener").let { if (it.exists()) it.readText().trim() else VAAR }
 
     fun svar(ctx: Context, url: String): WebResourceResponse? {
         if (!erVaar(url)) return null

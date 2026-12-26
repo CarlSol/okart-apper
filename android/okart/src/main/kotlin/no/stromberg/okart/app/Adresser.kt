@@ -8,10 +8,15 @@ enum class Vei {
     HER, // vises i appen
     INNLOGGING, // Google, Microsoft og Cloudflare. De slipper ikke innlogging inn i apper, så vi viser til koden på e-post
     UT, // åpnes i nettleseren
+    RING, // et nummer. Telefonen viser det, og den som holder den, må selv trykke på ring
     STOPP, // åpnes ikke
 }
 
-private val HER = Regex("/(vis|inn|konto|vilkar|personvern|manual|forside|flyttet)?(\\.html)?")
+/** Skjermen på telefonen til et barn på Trygg trening. Er delen av på tjeneren, finnes ikke siden. */
+const val TRYGG = "/trygg/barn"
+
+private val HER = Regex("/(vis|inn|konto|vilkar|personvern|manual|forside|flyttet|trygg/barn)?(\\.html)?")
+private val NUMMER = Regex("tel:\\+?[0-9 ]{3,20}")
 private val HER_UNDER = Regex("/(manual|forside)/.*")
 private val INNLOGGING = Regex("/(logginn|inn/(google|microsoft)(/.*)?)")
 private val UUID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
@@ -34,6 +39,7 @@ fun vei(url: String, prove: Boolean = false): Vei {
             else -> Vei.UT // tegning, utskrift og resten er laget for en større skjerm
         }
     }
+    if (NUMMER.matches(url)) return Vei.RING
     return if (listOf("https://", "http://", "mailto:").any { url.startsWith(it, ignoreCase = true) }) Vei.UT else Vei.STOPP
 }
 

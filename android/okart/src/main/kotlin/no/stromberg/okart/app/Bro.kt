@@ -11,6 +11,9 @@ import java.util.concurrent.Executors
 interface Skjermen {
     val telefon: Telefon
 
+    /** Er appen på skjermen nå? */
+    val synes: Boolean
+
     /** En ny side har sagt hei. Det den forrige ba om, gjelder ikke lenger. */
     fun nySide()
     fun posisjon(): String
@@ -30,6 +33,7 @@ interface Skjermen {
 class Bro(private val skall: Skall, private val skjerm: Skjermen, private val fraLopet: Messenger) {
     private val hoved = Handler(Looper.getMainLooper())
     private val ko = Executors.newSingleThreadExecutor() // én om gangen, så svarene kommer i riktig rekkefølge
+    private val egen = Executors.newSingleThreadExecutor() // til det som venter på nettet, så det ikke holder igjen resten
     private val signal = Signal(skall)
 
     /** Tar en melding fra siden. svar kjøres på tråden til skjermen. */
@@ -44,7 +48,7 @@ class Bro(private val skall: Skall, private val skjerm: Skjermen, private val fr
         // Løperen må svare telefonen først. Det skal ikke holde igjen resten
         if (hva == "posisjon.be") return skjerm.bePosisjon { ja(it) }
         if (hva == "varsler.be") return skjerm.beVarsler { ja(it) }
-        ko.execute {
+        (if (hva == "trygg.bli") egen else ko).execute {
             try {
                 ja(gjor(hva, data))
             } catch (e: Nei) {
@@ -55,8 +59,17 @@ class Bro(private val skall: Skall, private val skjerm: Skjermen, private val fr
         }
     }
 
-    /** Siden som skal åpnes først. Svaret kommer på tråden til skjermen. */
-    fun sti(svar: (String?) -> Unit) = ko.execute {
+    /** Hvordan det står med Trygg trening, eller null når telefonen ikke er med. Svaret kommer på tråden til skjermen. */
+    fun trygg(hva: String = "trygg.tilstand", svar: (JSONObject?) -> Unit) = ko.execute {
+        val t = if (TryggLager.noe(skall.filesDir)) try { TryggDor.spor(skall, hva, JSONObject(), fraLopet, skjerm.synes) as? JSONObject } catch (e: Nei) { null } else null
+        hoved.post { svar(t?.takeIf { it.optString("hva") != "kode" }) }
+    }
+
+    /** Siden som skal åpnes først. Er telefonen med på Trygg trening, er det skjermen med hjelpeknappen. Svaret kommer på tråden til skjermen. */
+    fun sti(svar: (String?) -> Unit) = trygg { t -> if (t != null) svar(TRYGG) else lopet(svar) }
+
+    /** Løpet som går, eller resultatet av det siste. */
+    fun lopet(svar: (String?) -> Unit) = ko.execute {
         val s = try { LopDor.spor(skall, LopDor.STI, JSONObject(), fraLopet) as? String } catch (e: Nei) { null }
         hoved.post { svar(s) }
     }
@@ -96,14 +109,18 @@ class Bro(private val skall: Skall, private val skjerm: Skjermen, private val fr
             hoved.post { skjerm.apneUt(url) }
             null
         }
+        "trygg.bli", "trygg.tilstand", "trygg.hjelp", "trygg.lukk" -> TryggDor.spor(skall, hva, d, fraLopet, skjerm.synes)
         else -> if (hva.startsWith("lop.")) LopDor.spor(skall, hva, d, fraLopet) else throw Nei("ukjent")
     }
 
-    fun lukk() = ko.shutdown()
+    fun lukk() {
+        ko.shutdown()
+        egen.shutdown()
+    }
 
     companion object {
         /** Det første i kallene appen kan. «regler» er utgaven av reglene for når en post er tatt. */
-        val KAN = listOf("lop", "regler", "posisjon", "varsler", "lyd", "innstillinger", "fil", "lenke")
+        val KAN = listOf("lop", "regler", "posisjon", "varsler", "lyd", "innstillinger", "fil", "lenke", "trygg")
         private val TYPE = Regex("[a-z]+/[a-z0-9.+-]{1,60}")
     }
 }

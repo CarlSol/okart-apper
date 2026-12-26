@@ -9,7 +9,7 @@ import org.junit.Test
 class AdresserTest {
     @Test
     fun `bare vår egen adresse vises i appen`() {
-        for (sti in listOf("", "/", "/vis?k=12&l=3#samle", "/inn", "/inn#kode", "/inn.html", "/konto", "/vilkar?til=%2F", "/personvern", "/manual", "/manual/bilder/1.webp", "/forside")) assertEquals(sti, Vei.HER, vei(VAAR + sti))
+        for (sti in listOf("", "/", "/vis?k=12&l=3#samle", "/inn", "/inn#kode", "/inn.html", "/konto", "/vilkar?til=%2F", "/personvern", "/manual", "/manual/bilder/1.webp", "/forside", "/trygg/barn", "/trygg/barn#135790")) assertEquals(sti, Vei.HER, vei(VAAR + sti))
         val fremmede = listOf(
             "https://omap.stromberg.no.eksempel.no/", VAAR + "@" + "eksempel.no/", "https://omap.stromberg.no:8443/", "https://eksempel.no/https://omap.stromberg.no/", "https://o-kart.stromberg.no/",
             "https://OMAP.stromberg.no.eksempel.no/vis", "http://omap.stromberg.no/", "https://accounts.google.com/o/oauth2/v2/auth", "https://noe.cloudflareaccess.com/", VAAR + "\\@" + "eksempel.no/", "https://omap.stromberg.nok/",
@@ -27,8 +27,14 @@ class AdresserTest {
     }
 
     @Test
+    fun `bare et nummer kan ringes`() {
+        for (url in listOf("tel:+4700000", "tel:112", "tel:+47 000 00")) assertEquals(url, Vei.RING, vei(url))
+        for (url in listOf("tel:", "tel:*21*112#", "tel:%2A21%2A", "tel:12;ext=3", "sms:112")) assertEquals(url, Vei.STOPP, vei(url))
+    }
+
+    @Test
     fun `sidene for større skjermer og for innlogging hos andre`() {
-        for (sti in listOf("/rediger?k=1", "/loyper?k=1&skriv=1", "/skriv-ut", "/nytt", "/styring", "/api/kart", "/bro/prove/", "/visning")) assertEquals(sti, Vei.UT, vei(VAAR + sti))
+        for (sti in listOf("/rediger?k=1", "/loyper?k=1&skriv=1", "/skriv-ut", "/nytt", "/styring", "/api/kart", "/bro/prove/", "/visning", "/trygg/trener", "/trygg/", "/ja")) assertEquals(sti, Vei.UT, vei(VAAR + sti))
         for (sti in listOf("/inn/google?til=%2F", "/inn/microsoft", "/inn/google/svar?code=x", "/logginn?til=%2F")) assertEquals(sti, Vei.INNLOGGING, vei(VAAR + sti))
         assertEquals(Vei.HER, vei("$VAAR/bro/prove/", prove = true))
     }
