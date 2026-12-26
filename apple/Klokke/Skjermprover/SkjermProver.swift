@@ -156,21 +156,23 @@ final class SkjermProver: XCTestCase {
         // hjulet bytter side
         func side() -> String {
             let s = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'side-'")).firstMatch
-            return s.exists ? s.identifier : (app.staticTexts["nede"].firstMatch.value as? String ?? "")
+            if s.exists { return s.identifier }
+            let n = app.staticTexts["nede"].firstMatch
+            return n.exists ? (n.value as? String ?? "") : "?"
         }
         var sett = [side()]
         for i in 0..<12 {
-            hjul(-0.34)
+            hjul(0.34)
             Thread.sleep(forTimeInterval: 0.5)
             let s = side()
             if !sett.contains(s) { sett.append(s); bilde("11-\(i)-\(s)") }
         }
-        print("HJULET ned: \(sett)")
-        bilde("12-hjul-ned")
-        hjul(4)
+        print("HJULET fram: \(sett)")
+        bilde("12-hjul-fram")
+        hjul(-4)
         Thread.sleep(forTimeInterval: 1)
-        print("HJULET opp: \(side())")
-        bilde("13-hjul-opp")
+        print("HJULET tilbake: \(side())")
+        bilde("13-hjul-tilbake")
         continueAfterFailure = true // resten av turen prøves også
         XCTAssertGreaterThanOrEqual(sett.count, 6, "Hjulet bytter ikke side: \(sett)")
         XCTAssertEqual(side(), sett[0], "Hjulet kommer ikke tilbake til kartet")
@@ -189,7 +191,7 @@ final class SkjermProver: XCTestCase {
         hjul(0.4)
         Thread.sleep(forTimeInterval: 1)
         let zoomet = verdi()
-        XCTAssertNotEqual(zoomet[2], foer[2], "Hjulet zoomet ikke")
+        XCTAssertGreaterThan(zoomet[2], foer[2], "Hjulet opp skal gi et nærmere kart")
         dra(CGVector(dx: 0.7, dy: 0.6), CGVector(dx: 0.3, dy: 0.4))
         Thread.sleep(forTimeInterval: 1.5)
         XCTAssertNotEqual(verdi()[0], zoomet[0], "Fingeren flyttet ikke kartet")

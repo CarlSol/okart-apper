@@ -13,10 +13,13 @@ import json, sys
 alle = json.load(sys.stdin)["devices"]
 print(next(d["udid"] for r in sorted(alle, reverse=True) if "watchOS" in r for d in alle[r] if d["name"] == sys.argv[1]))' "$MODELL")
 echo "Simulator: $MODELL, $SIM"
-xcrun simctl boot "$SIM"; xcrun simctl bootstatus "$SIM" > /dev/null
-xcrun simctl spawn "$SIM" defaults write -g AppleLanguages -array nb-NO
-xcrun simctl spawn "$SIM" defaults write -g AppleLocale nb_NO
-xcrun simctl shutdown "$SIM"; xcrun simctl boot "$SIM"; xcrun simctl bootstatus "$SIM" > /dev/null
+norsk() { # starter klokka på norsk
+  xcrun simctl boot "$SIM"; xcrun simctl bootstatus "$SIM" > /dev/null
+  xcrun simctl spawn "$SIM" defaults write -g AppleLanguages -array nb-NO
+  xcrun simctl spawn "$SIM" defaults write -g AppleLocale nb_NO
+  xcrun simctl shutdown "$SIM"; xcrun simctl boot "$SIM"; xcrun simctl bootstatus "$SIM" > /dev/null
+}
+norsk
 trap 'xcrun simctl shutdown "$SIM" || true; rm -rf "$UT/bygg" "$UT/prove.xcresult"' EXIT
 FEIL=0
 feil() { echo "::error::$1"; FEIL=1; } # resten prøves likevel, for en Mac hos GitHub kan ta lang tid å få
@@ -53,8 +56,8 @@ echo "::group::En hel tur med trykk"
 xcrun simctl uninstall "$SIM" "$ID"
 node prov/tjener.mjs "$SIM" > "$UT/logg/tjener.txt" 2>&1 & TJENER=$!
 for P in testEnHelTur testUtenHelse testNettetSvikter; do
-  xcrun simctl uninstall "$SIM" "$ID" || true; rm -rf "$UT/prove.xcresult"
-  xcrun simctl shutdown "$SIM"; xcrun simctl boot "$SIM"; xcrun simctl bootstatus "$SIM" > /dev/null # ellers kan klokka starte appen på nytt selv, for å redde økten fra forrige prøve
+  rm -rf "$UT/prove.xcresult"
+  xcrun simctl shutdown "$SIM"; xcrun simctl erase "$SIM"; norsk # en tom klokke, for svarene om Helse blir husket selv om appen slettes
   xcodebuild test-without-building -project Klokke.xcodeproj -scheme OkartKlokke -destination "id=$SIM" -derivedDataPath "$UT/bygg" -resultBundlePath "$UT/prove.xcresult" -parallel-testing-enabled NO -only-testing "Skjermprover/SkjermProver/$P" > "$UT/logg/$P.txt" 2>&1 || feil "$P gikk galt"
   echo "== $P"; grep -E 'error:|Test Case|SPØRSMÅL|TJENEREN|HJULET' "$UT/logg/$P.txt" | cut -c1-400 || true
   xcrun xcresulttool export attachments --path "$UT/prove.xcresult" --output-path "$UT/$P" > /dev/null || true
