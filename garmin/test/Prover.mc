@@ -327,3 +327,39 @@ function tilbake(logg as Test.Logger) as Boolean {
     Prover.rydd(k);
     return ok;
 }
+
+//! Klokka tar høyst åtte deler i en risting. Ingen to varsler er like, og gjentakelsene varer høyst rundt ti sekunder
+(:test)
+function varslene(logg as Test.Logger) as Boolean {
+    var ok = true;
+    var alle = [Varsel.RIST, Varsel.RIST_ROLIG] as Array<Array<Array<Number>>>;
+    for (var k = 0; k < 2; k++) {
+        for (var i = 0; i < alle[k].size(); i++) {
+            ok = ok && alle[k][i].size() <= 8 && alle[k][i].size() % 2 == 1;
+            for (var j = 0; j < i; j++) {
+                ok = ok && !alle[k][i].toString().equals(alle[k][j].toString());
+            }
+        }
+    }
+    for (var i = 0; i < Varsel.RIST.size(); i++) {
+        var ms = 0;
+        for (var j = 0; j < Varsel.RIST[i].size(); j++) {
+            ms += Varsel.RIST[i][j];
+        }
+        var lyd = 0;
+        for (var j = 1; j < Varsel.PIP[i].size(); j += 2) {
+            lyd += Varsel.PIP[i][j];
+        }
+        var q = Varsel.IGJEN[i];
+        logg.debug(i + ": rister " + ms + " ms, piper " + lyd + " ms, igjen " + q);
+        ok = ok && (q[1] == 0 || ms < q[0] && lyd < q[0] && q[0] * q[1] + ms <= 11500);
+    }
+    var tone = Storage.getValue("tone");
+    Varsel.settTone(5);
+    ok = ok && Varsel.tone() == 5 && !Varsel.rolig();
+    Varsel.settRolig(true);
+    ok = ok && Varsel.rolig();
+    Varsel.settRolig(false);
+    Varsel.settTone(tone instanceof Number ? tone : Varsel.VANLIG);
+    return ok;
+}

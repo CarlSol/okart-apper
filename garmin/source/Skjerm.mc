@@ -37,7 +37,7 @@ class Skjerm extends WatchUi.View {
         var s = a.skjerm;
         var d = a.d;
         if (a.valg != null) {
-            liste(s == S_MENY ? "O-kart" : (s == S_VALG ? "Løpet går" : (s == S_HVILKEN ? "Hvilken post?" : (s == S_HVOR ? "Hvor vil du?" : "Ferdig"))), a.valg as Array<Valg>, a.nr);
+            liste(s == S_MENY ? "O-kart" : (s == S_VALG ? "Løpet går" : (s == S_HVILKEN ? "Hvilken post?" : (s == S_HVOR ? "Hvor vil du?" : (s == S_INNST ? "Innstillinger" : (s == S_PROV ? "Prøv varslene" : "Ferdig"))))), a.valg as Array<Valg>, a.nr);
         } else if (s == S_VENTER) {
             tekst("", "", "Henter et tall …", "");
         } else if (s == S_STOPP) {
@@ -78,6 +78,8 @@ class Skjerm extends WatchUi.View {
             tekst("", "Lagret", "Turen ligger i Garmin Connect, med én runde per post.", "Start: Ferdig");
         } else if (s == S_HER && a.her == null) {
             tekst("", "", "Klokka vet ikke hvor du er nå. Gå ut i det fri, og vent litt.", "Start: Tilbake");
+        } else if (s == S_SPILLER) {
+            flate(HVIT, "Lyd", (a.spiller + 1).toString(), Varsel.TONER[a.spiller] + " hertz", "Hvilken er høyest?");
         } else if (s == S_FRAMME) {
             var f = a.fot as Fotspor;
             flate(GRONN, "Framme", f.mot == MOT_START ? "Start" : (f.mot == MOT_LOYPA ? "Løypa" : (a.pakke as Pakke).rekke ? f.mot.toString() : (a.pakke as Pakke).kode[f.mot].toString()), f.mot == MOT_LOYPA ? "Du er på streken" : "Se på kartet", f.mot == MOT_LOYPA && f.loypa.size() > 0 ? a.vedStrekk(f.loypa[0]) : "");
@@ -302,21 +304,19 @@ class Skjerm extends WatchUi.View {
         ett(d["navn"] as String, b * 0.13, b * 0.075, SVAK, false);
         ett(status, b * 0.27, b * 0.12, s == null ? ROD : (god ? GRONN : GUL), true);
         var hva = s == null ? "Stå stille ute, uten tak over deg." : (Regning.avstand(s[0], s[1], p.x[0], p.y[0]) > 40.0 + 1.6 * s[2] ? "Gå til start." : "Du er ved start.");
-        if (!System.getDeviceSettings().vibrateOn) {
-            hva = "Vibrasjon er av på klokka. Slå den på.";
-        }
-        avsnitt(hva, b * 0.455, b * 0.074);
+        var stille = Varsel.stille(); // ingen app kan slå på det som er slått av i klokka
+        avsnitt(stille.length() > 0 ? stille : hva, b * 0.455, b * (stille.length() > 0 ? 0.068 : 0.074), stille.length() > 0 ? GUL : HVIT);
         ett(a.mangler() > 0 ? (a.kartStopp.length() > 0 ? "Kartet mangler noe" : "Kartet: " + a.antallHentet + " av " + a.antallRuter) : (d["synfart"] == 1 ? "" : "Ikke synfart"), b * 0.63, b * 0.066, GUL, true);
         ett(kreditering(d), b * 0.735, b * 0.052, SVAK, false);
         start(s == null ? "" : "Start: Løp", 0.86);
     }
 
     //! Tekst på én eller to linjer rundt høyden y
-    private function avsnitt(t as String, y as Float, s as Float) as Void {
+    private function avsnitt(t as String, y as Float, s as Float, farge as Number) as Void {
         var f = Skrift.font(s, false);
         var l = Skrift.linjer(dc(), t, f, _b * 0.86);
         for (var i = 0; i < l.size(); i++) {
-            skriv(l[i], _b / 2, y + (i - (l.size() - 1) / 2.0) * s * 1.2, f, HVIT, Graphics.TEXT_JUSTIFY_CENTER);
+            skriv(l[i], _b / 2, y + (i - (l.size() - 1) / 2.0) * s * 1.2, f, farge, Graphics.TEXT_JUSTIFY_CENTER);
         }
     }
 
@@ -358,7 +358,7 @@ class Skjerm extends WatchUi.View {
         ett(Regning.klokke(a.naa()), b * 0.26, b * 0.23, HVIT, true);
         ett(neste(), b * 0.46, b * 0.115, LYS, true);
         if (n != INGEN_POST) {
-            avsnitt(a.beskrivelse(n), b * 0.62, b * 0.07);
+            avsnitt(a.beskrivelse(n), b * 0.62, b * 0.07, HVIT);
         }
         if (a.gpsBorte) {
             ett("Dårlig GPS", b * 0.81, b * 0.075, GUL, true);
@@ -594,9 +594,9 @@ class Skjerm extends WatchUi.View {
         var farge = f.feilVei && !borte ? SVART : HVIT;
         ett(borte ? "Venter på GPS" : (f.feilVei ? "Feil vei. Snu!" : (f.gjetter ? "Se deg for" : (f.runde > 0 ? "Start: Kortere vei" : "Gå dit pila peker"))), b * 0.12, b * 0.08, borte ? GUL : (f.gjetter && !f.feilVei ? GUL : farge), true);
         if (borte) {
-            avsnitt("Stå stille ute, uten tak over deg.", b * 0.42, b * 0.075);
+            avsnitt("Stå stille ute, uten tak over deg.", b * 0.42, b * 0.075, HVIT);
         } else if (v == null) {
-            avsnitt("Gå noen skritt, så finner pila retningen.", b * 0.42, b * 0.075);
+            avsnitt("Gå noen skritt, så finner pila retningen.", b * 0.42, b * 0.075, HVIT);
         } else {
             var form = [[0.0, -0.24], [0.17, -0.02], [0.07, -0.02], [0.07, 0.2], [-0.07, 0.2], [-0.07, -0.02], [-0.17, -0.02]] as Array<Array<Float>>;
             var co = Math.cos(v);

@@ -8,9 +8,14 @@ Den er laget for Forerunner 965 og 265. Den bygges også for 165, 255, 265S, 570
 1. Klokka viser fire sifre. Løperen skriver dem på løypesiden på telefonen, og løypa og kartet kommer over.
 2. «Se deg for» sier hva som er farlig, om kartet er synfart, og hvem som har laget det. Etterpå trengs verken telefon eller dekning.
 3. Start begynner løpet når GPS-en er klar. Opp og ned bytter mellom strekket, posten, hele løypa og bare tall.
-4. Klokka rister og piper ved riktig post, ved feil post, i mål og når GPS-en er borte, også når skjermen er av.
+4. Klokka rister og piper ved riktig post, ved feil post, i mål og når GPS-en er borte, også når skjermen er av. Riktig og feil post gjentas til løperen trykker på en knapp eller er på vei videre, men høyst i ti sekunder.
 5. Start under løpet gir «Jeg er ved posten», «Se på kartet», «Her er jeg», «Vis veien tilbake», «Hopp over posten» og «Avslutt». Trykk på skjermen gjør ingenting under løpet, unntatt i «Se på kartet». Back avslutter aldri.
 6. Etterpå kommer tid per strekk, og turen kan lagres som en løpeøkt med én runde per post.
+
+### Varslene
+Mønstrene står i `felles/lyd/varsler.md`. De er kraftige som standard. Under «Innstillinger» kan løperen velge rolige varsler, og «Prøv varslene» spiller seks toner etter hverandre, så hun kan velge den hun hører best.
+
+**Ingen app kan lage lyd eller riste når det er slått av i klokka.** Appen sier fra før start når lyd eller vibrasjon er av, og når «Ikke forstyrr» er på.
 
 ### Se på kartet
 Hold inne Opp, eller velg «Se på kartet». Tegnene i kanten viser hva knappene gjør.
@@ -122,5 +127,6 @@ Tallene tar med den oppdiktede løperen i prøveutgaven, som bruker opptil 20 kB
 ## Det vi ikke vet før den er prøvd på en klokke
 - Hvor lang tid det tar å hente kartet, og om Garmins tjener lar de 14 fargene være i fred.
 - Hvor god GPS-en er på armen i skogen. 8 meter for «god» og 18 for «brukbar» er gjetninger.
-- Om ristingen kjennes i fart, og om kartet er leselig i sol.
+- Hvilken av de seks tonene som er høyest, og om de nye varslene er kraftige nok i fart og med vanter.
+- Om kartet er leselig i sol.
 - Hvor mye batteri den bruker.

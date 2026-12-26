@@ -34,7 +34,10 @@ enum {
     S_SE = 20, // «Se på kartet»
     S_HVOR = 21, // «Vis veien tilbake»: hvor?
     S_VEI = 22,
-    S_FRAMME = 23
+    S_FRAMME = 23,
+    S_INNST = 24, // innstillinger
+    S_PROV = 25, // «Prøv varslene»
+    S_SPILLER = 26 // de seks tonene etter hverandre
 }
 
 //! Det løperen kan se på under løpet
@@ -139,6 +142,12 @@ class Klokke {
     private var _nord as Float = 0.0; // nord på kartet er dit kompassnåla peker. Dette er hvor mye det er til siden for det GPS-en kaller nord
     private var _veikart as Utsnitt? = null;
     private var _varslet as Number = 0;
+    private var _igjenHva as Number = -1; // varselet som gjentas til løperen har merket det
+    private var _igjenNaar as Number = 0;
+    private var _igjenTall as Number = 0;
+    private var _igjenX as Float = 0.0;
+    private var _igjenY as Float = 0.0;
+    var spiller as Number = 0; // tonen som spilles nå
     private var _sporTil as Number = 0; // sporet går litt til etter mål, for den som går seg bort på vei hjem
     private var _ja as Symbol = :ingenting;
     private var _jaNr as Number = 0;
@@ -479,6 +488,7 @@ class Klokke {
     // ---------- knappene ----------
     function knapp(k as Number) as Void {
         Prove.si("knapp " + k);
+        _igjenHva = -1; // løperen har merket varselet
         var s = skjerm;
         if (k == K_OPP || k == K_NED) {
             var ned = k == K_NED ? 1 : -1;
@@ -607,6 +617,15 @@ class Klokke {
             System.exit();
         }
         switch (skjerm) {
+            case S_INNST:
+                meny();
+                break;
+            case S_PROV:
+                gaa(S_INNST);
+                break;
+            case S_SPILLER:
+                gaa(S_PROV);
+                break;
             case S_VENTER:
             case S_TALL:
             case S_STOPP:
@@ -663,6 +682,24 @@ class Klokke {
             }
             if (d != null) {
                 ut.add(new Valg("Om kartet", "", :om, 0));
+            }
+            ut.add(new Valg("Innstillinger", "", :innst, 0));
+            return ut;
+        }
+        if (s == S_INNST) {
+            ut.add(new Valg("Varsler", Varsel.rolig() ? "rolige" : "kraftige", :rolig, 0));
+            ut.add(new Valg("Prøv varslene", "finn den lyden du hører best", :prov, 0));
+            return ut;
+        }
+        if (s == S_PROV) {
+            ut.add(new Valg("Spill de seks lydene", "Hvilken er høyest?", :spill, 0));
+            for (var i = 0; i < Varsel.TONER.size(); i++) {
+                ut.add(new Valg("Lyd " + (i + 1), Varsel.TONER[i] + " hertz" + (i == Varsel.tone() ? ", brukes nå" : ""), :tone, i));
+            }
+            var navn = ["Riktig post", "Feil post", "I mål", "GPS-en er borte", "Feil vei"] as Array<String>;
+            var hva = [Varsel.POST, Varsel.FEIL, Varsel.MAAL, Varsel.GPS, Varsel.FEIL_VEI] as Array<Number>;
+            for (var i = 0; i < navn.size(); i++) {
+                ut.add(new Valg(navn[i], "slik er varselet", :hor_varsel, hva[i]));
             }
             return ut;
         }
@@ -730,6 +767,24 @@ class Klokke {
         } else if (hva == :om) {
             _oppstart = false;
             gaa(S_SEDEG);
+        } else if (hva == :innst) {
+            gaa(S_INNST);
+        } else if (hva == :rolig) {
+            Varsel.settRolig(!Varsel.rolig());
+            Varsel.gi(Varsel.POST);
+            valg = linjer(S_INNST);
+        } else if (hva == :prov) {
+            gaa(S_PROV);
+        } else if (hva == :spill) {
+            spiller = 0;
+            gaa(S_SPILLER);
+            Varsel.prov(0);
+        } else if (hva == :tone) {
+            Varsel.settTone(n);
+            Varsel.prov(n);
+            valg = linjer(S_PROV);
+        } else if (hva == :hor_varsel) {
+            Varsel.gi(n);
         } else if (hva == :ved) {
             vedPost();
         } else if (hva == :spor_ved) {
@@ -1075,6 +1130,9 @@ class Klokke {
         if (feil <= p.regler.grov) {
             gaar(xy[0], xy[1], feil, t);
         }
+        if (_igjenHva >= 0 && Regning.avstand(xy[0], xy[1], _igjenX, _igjenY) > 15.0 + feil) { // hun er på vei videre
+            _igjenHva = -1;
+        }
         var l = lop;
         if (l != null && iGang()) {
             if (feil <= p.regler.grov) {
@@ -1101,9 +1159,41 @@ class Klokke {
         return brukbar() ? sted : null;
     }
 
+    //! Et varsel som kommer igjen til løperen trykker på en knapp eller er på vei videre, men høyst i ti sekunder
+    private function varsle(hva as Number) as Void {
+        Varsel.gi(hva);
+        var s = sted;
+        _igjenHva = -1;
+        if (Varsel.rolig() || Varsel.IGJEN[hva][1] == 0) {
+            return;
+        }
+        _igjenHva = hva;
+        _igjenTall = Varsel.IGJEN[hva][1];
+        _igjenNaar = Tid.ms() + Varsel.IGJEN[hva][0];
+        _igjenX = s == null ? 0.0 : s[0];
+        _igjenY = s == null ? 0.0 : s[1];
+    }
+
     //! Kalles hvert sekund
     function tikk() as Void {
         var t = Tid.ms();
+        if (_igjenHva >= 0 && t - _igjenNaar >= 0) {
+            Varsel.gi(_igjenHva);
+            _igjenNaar = t + Varsel.IGJEN[_igjenHva][0];
+            _igjenTall--;
+            if (_igjenTall <= 0 || !iGang()) {
+                _igjenHva = -1;
+            }
+        }
+        if (skjerm == S_SPILLER && t - fra >= 2000) {
+            spiller++;
+            if (spiller >= Varsel.TONER.size()) {
+                gaa(S_PROV);
+            } else {
+                fra = t;
+                Varsel.prov(spiller);
+            }
+        }
         if (skjerm == S_TALL) {
             if (t - tallUt >= 0) {
                 stopp("Tallet gjelder ikke lenger.", true);
@@ -1139,7 +1229,7 @@ class Klokke {
         if (iGang()) {
             var uten = !brukbar();
             if (uten && !gpsBorte && t - _gpsFra > 15000) { // rett etter start og omstart må GPS-en få litt tid
-                Varsel.gi(Varsel.FEIL);
+                Varsel.gi(Varsel.GPS);
             }
             gpsBorte = uten && t - _gpsFra > 15000;
             if (t - _lagret > 30000) {
@@ -1219,7 +1309,7 @@ class Klokke {
         post = i;
         Prove.si("hendt " + hva + " " + i + " " + naa());
         if (hva == HENDT_ANNEN) {
-            Varsel.gi(Varsel.FEIL);
+            varsle(Varsel.FEIL);
             gaa(S_FEILPOST);
             til = fra + 8000;
             return;
@@ -1243,7 +1333,7 @@ class Klokke {
             return;
         }
         lagre();
-        Varsel.gi(Varsel.POST);
+        varsle(Varsel.POST);
         visning = foersteVisning();
         gaa(S_TATT);
         til = fra + 3000;
@@ -1254,6 +1344,7 @@ class Klokke {
         okt.stopp();
         lagre();
         _sporTil = Tid.ms() + ETTER;
+        _igjenHva = -1;
         Varsel.gi(Varsel.MAAL);
         gaa(S_RESULTAT);
     }
