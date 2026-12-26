@@ -52,6 +52,16 @@ jobs:
           swift test --package-path apple/Okart
           bash apple/Okart/klokke-prove.sh "$RUNNER_TEMP/Klokke.xcarchive"
           git checkout -- apple/Okart/Okart.xcodeproj
+      # Den ekte klokkeappen lages på en annen gren. En feil der skal ikke stoppe denne
+      - name: Bygger pakken med klokkeappen fra grenen apple-klokke
+        if: matrix.pakke && github.ref != 'refs/heads/main'
+        continue-on-error: true
+        run: |
+          git fetch --depth 1 origin apple-klokke
+          git worktree add "$RUNNER_TEMP/samlet" HEAD
+          cd "$RUNNER_TEMP/samlet"
+          git checkout FETCH_HEAD -- apple/Klokke
+          bash apple/Okart/klokke-prove.sh "$RUNNER_TEMP/Samlet.xcarchive"
       - if: always()
         name: Løper i simulator
         run: bash apple/Okart/prov.sh "${{ matrix.modell }}" "$GITHUB_WORKSPACE/ut"

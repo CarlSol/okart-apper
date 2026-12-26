@@ -80,10 +80,6 @@
 		0B0000000000000000000310 /* OkartRegler */ = {isa = PBXBuildFile; productRef = 0B0000000000000000000061; };
 		0B0000000000000000000311 /* OkartRegler til klokka */ = {isa = PBXBuildFile; productRef = 0B0000000000000000000062; };
 		0B0000000000000000000313 /* KlokkeKjerne */ = {isa = PBXBuildFile; productRef = 0B0000000000000000000064; };
-		0B0000000000000000000320 /* start.wav til klokka */ = {isa = PBXBuildFile; fileRef = 0B0000000000000000000200; };
-		0B0000000000000000000321 /* post.wav til klokka */ = {isa = PBXBuildFile; fileRef = 0B0000000000000000000201; };
-		0B0000000000000000000322 /* maal.wav til klokka */ = {isa = PBXBuildFile; fileRef = 0B0000000000000000000202; };
-		0B0000000000000000000323 /* feil.wav til klokka */ = {isa = PBXBuildFile; fileRef = 0B0000000000000000000203; };
 		0B0000000000000000000312 /* OkartKlokke.app */ = {isa = PBXBuildFile; fileRef = 0B0000000000000000000009; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 
 		0B0000000000000000000020 /* Okart */ = {
@@ -202,7 +198,7 @@
 		0B0000000000000000000048 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (0B0000000000000000000320, 0B0000000000000000000321, 0B0000000000000000000322, 0B0000000000000000000323);
+			files = ();
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		0B0000000000000000000049 /* Embed Watch Content */ = {

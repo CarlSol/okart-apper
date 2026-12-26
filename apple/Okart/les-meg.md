@@ -81,9 +81,9 @@ GPS-en jobber fullt når løperen er i bevegelse. En post skal aldri gå tapt fo
 ## Klokka i samme pakke
 **`apple/Okart/` og prosjektfilen eies av den som lager iPhone-appen. `apple/Klokke/` eies av den som lager klokkeappen.** Trenger klokka noe nytt i prosjektfilen, sier du fra.
 
-Prosjektfilen har alt et mål for klokka, `OkartKlokke`, slått av til koden er flettet inn. Det tar disse fra `apple/Klokke/`: `App/` (alle filene), `Kjerne/` (pakken `KlokkeKjerne`), `Info.plist` og `Klokke.entitlements`. Reglene og lydene er også med. Id-en er `no.stromberg.okart.watchkitapp`, og utgaven og navnet følger iPhone-appen.
+Prosjektfilen har alt et mål for klokka, `OkartKlokke`, slått av til koden er flettet inn. Det tar disse fra `apple/Klokke/`: `App/` (alle filene), `Kjerne/` (pakken `KlokkeKjerne`), `Info.plist` og `Klokke.entitlements`. Reglene er også med. Id-en er `no.stromberg.okart.watchkitapp`, og utgaven og navnet følger iPhone-appen.
 
-Når begge er i samme gren: kjør `bash apple/Okart/klokke.sh`, og lagre endringen i prosjektfilen. Fra da av bygges og pakkes klokka sammen med appen. `klokke-prove.sh` prøver dette ved hver endring, med en tom klokkeapp så lenge den ekte ikke er her.
+Når begge er i samme gren: kjør `bash apple/Okart/klokke.sh`, og lagre endringen i prosjektfilen. Fra da av bygges og pakkes klokka sammen med appen. `klokke-prove.sh` prøver dette ved hver endring, først med en tom klokkeapp og så med den ekte fra grenen `apple-klokke`.
 
 ## Prøvene
 `.github/workflows/okart-iphone.yml` gjør alt dette ved hver endring:
