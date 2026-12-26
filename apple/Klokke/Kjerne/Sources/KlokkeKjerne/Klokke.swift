@@ -463,7 +463,6 @@ public final class Klokke {
             case .strekket: return !plukk
             case .posten: return !plukk && !(pakke?.bilder.isEmpty ?? true) && !av.contains(v)
             case .hele: return plukk || !av.contains(v)
-            case .imaal: return !plukk && !av.contains(v)
             default: return !av.contains(v)
             }
         }

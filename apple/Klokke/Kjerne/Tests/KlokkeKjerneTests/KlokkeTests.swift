@@ -297,7 +297,7 @@ final class KlokkeTests: XCTestCase {
         let l = try await Proveloper(try endret(q) { $0["rekke"] = 0; $0["km"] = nil }), k = l.klokke
         _ = await ventTil { !k.henterKart }
         l.start()
-        XCTAssertEqual(k.visninger, [.hele, .tall, .tider, .snitt, .siste, .lengde])
+        XCTAssertEqual(k.visninger, [.hele, .tall, .tider, .snitt, .imaal, .siste, .lengde])
         XCTAssertNil(k.tider?.meterIgjen)
         XCTAssertEqual(k.nesteTekst, "0 av 9")
         l.gaa((l.p.steder[1].x, l.p.steder[1].y))
@@ -371,12 +371,12 @@ final class KlokkeTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(t.meterIgjen), (1..<p.steder.count).reduce(0) { $0 + luft($1 - 1, $1) }, accuracy: 0.1)
         l.gaa((l.x - 200, l.y)) // 3 meter i sekundet er 5:33 per kilometer
         t = try XCTUnwrap(k.tider)
-        XCTAssertEqual(t.lengde, 200, accuracy: 7)
-        XCTAssertEqual(Double(try XCTUnwrap(t.perKm)), 333_000, accuracy: 14_000)
-        XCTAssertEqual(Double(try XCTUnwrap(t.naaPerKm)), 333_000, accuracy: 25_000)
+        XCTAssertEqual(t.lengde, 200, accuracy: 12)
+        XCTAssertEqual(Double(try XCTUnwrap(t.perKm)), 333_000, accuracy: 25_000)
+        XCTAssertEqual(Double(try XCTUnwrap(t.naaPerKm)), 333_000, accuracy: 40_000)
         l.staa(60) // å stå stille gir ingen meter
         t = try XCTUnwrap(k.tider)
-        XCTAssertEqual(t.lengde, 200, accuracy: 7)
+        XCTAssertEqual(t.lengde, 200, accuracy: 12)
         XCTAssertNil(t.naaPerKm)
         l.gaa(til: 1)
         XCTAssertNil(k.tider?.maal) // én post er for lite
@@ -396,6 +396,24 @@ final class KlokkeTests: XCTestCase {
         l.omstart(etter: 5000)
         XCTAssertEqual(try XCTUnwrap(l.klokke.tider).lengde, k.tider!.lengde, accuracy: 0.001) // også etter at appen har stoppet
         XCTAssertEqual(try XCTUnwrap(l.klokke.tider).strekketPerKm == nil, k.tider!.strekketPerKm == nil)
+    }
+
+    /// De samme eksemplene som på Garmin.
+    func testTideneErLikePaAlleKlokkene() throws {
+        struct Eks: Decodable {
+            let navn: String, rekke: Int, p: [Sted], tatt: [[Int64]], hoppet: [[Int64]]?, naa: Int64, svar: [String: Double]
+        }
+        let alle = try JSONDecoder().decode([Eks].self, from: felles("tider/tider.json"))
+        XCTAssertGreaterThanOrEqual(alle.count, 8)
+        for e in alle {
+            var s = Tilstand()
+            s.start = 0
+            for t in e.tatt { s.tatt[Int(t[0])] = Tatt(tid: t[1], hvordan: .gps, m: nil, feil: nil) }
+            for t in e.hoppet ?? [] { s.tatt[Int(t[0])] = Tatt(tid: t[1], hvordan: .hoppet, m: nil, feil: nil) }
+            let t = Tider(e.p, e.rekke == 1, s, Lengde(), [], e.naa)
+            let svar: [String: Double] = ["strekktid": Double(t.strekket), "perPost": Double(t.perPost ?? -1), "igjen": Double(t.posterIgjen), "luftIgjen": t.meterIgjen ?? -1, "antatt": Double(t.maal ?? -1), "forsinket": Double(t.forsinket)]
+            for (navn, v) in e.svar { XCTAssertEqual(try XCTUnwrap(svar[navn]), v, accuracy: 1, "\(e.navn): \(navn)") }
+        }
     }
 
     func testLoperenVelgerHvilkeSiderSomErMed() async throws {

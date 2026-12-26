@@ -23,6 +23,7 @@ Alt er i et utsnitt der magnetisk nord er rett opp. x går mot høyre og y nedov
 | `s` | Bredden og høyden på utsnittet |
 | `g` | Tolv tall som gjør GPS om til plass, se `felles/plass/les-meg.md` |
 | `p` | Én linje per sted: `[slag, kode, x, y, tekst, symboler]`. Slag er 0 for start, 1 for post og 2 for mål |
+| `se`, `her` | Hjelp løypeleggeren har slått av. `se: 0` tar bort «Se på kartet» (zoome og flytte), og `her: 0` tar bort «Her er jeg». Bare tallet 0 slår av: mangler feltet, er hjelpen lov. **«Vis veien tilbake» er nødhjelp og kan ikke slås av** |
 | `r` | Tallene i reglene, se `felles/fasit/les-meg.md`. Appen har ingen egne |
 | `synfart` | 1 når noen har gått over kartet ute, ellers 0 |
 | `pass` | Farene løperen må få vite om før start |

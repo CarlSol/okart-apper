@@ -1,13 +1,9 @@
 import Foundation
 import OkartRegler
 
-/// Hvor langt løperen har løpt. Et nytt sted teller først når det er fem meter fra det forrige, ellers ville GPS-en «løpt» mens løperen står stille.
+/// Hvor langt løperen har løpt: summen av rette stykker på minst åtte meter. Ellers ville GPS-en «løpt» mens løperen står stille.
 struct Lengde: Equatable {
-    static let steg = 5.0
-    static let naa: Int64 = 30_000 // farten «nå» er snittet av så mange ms
-    private var talt = 0.0
-    private var rest = 0.0 // fra det siste stedet som teller, til der løperen er nå
-    var meter: Double { return talt + rest }
+    private(set) var meter = 0.0
     private(set) var vedPost = 0.0 // lengden da den siste posten ble tatt
     private var sist: Sporpunkt?
     private var nylig: [Sted] = []
@@ -15,37 +11,26 @@ struct Lengde: Equatable {
     private struct Sted: Equatable { let tid: Int64; let meter: Double }
 
     mutating func legg(_ p: Sporpunkt) {
-        if let s = sist {
-            let d = KlokkeKjerne.meter(s, p)
-            if d >= Lengde.steg {
-                talt += d
-                rest = 0
-                sist = p
-            } else {
-                rest = d
-            }
-        } else {
+        guard let s = sist else { sist = p; nylig = [Sted(tid: p.tid, meter: 0)]; return }
+        let d = KlokkeKjerne.meter(s, p)
+        if d >= 8 {
+            meter += d
             sist = p
         }
         nylig.append(Sted(tid: p.tid, meter: meter))
-        while nylig.count > 2 && p.tid - nylig[1].tid >= Lengde.naa { nylig.removeFirst() }
+        while nylig.count > 2 && p.tid - nylig[1].tid >= 30_000 { nylig.removeFirst() }
     }
 
     mutating func post() { vedPost = meter }
 
-    /// Millisekunder per kilometer akkurat nå. nil når løperen nesten står stille, eller GPS-en er borte.
+    /// Millisekunder per kilometer i det siste halve minuttet. nil når løperen nesten står stille, eller GPS-en er borte.
     func farten(_ naa: Int64) -> Int64? {
-        guard let a = nylig.first, let z = nylig.last, naa - z.tid < 15_000, z.tid - a.tid >= 10_000 else { return nil }
-        return Tider.perKm(z.tid - a.tid, z.meter - a.meter, minst: 15)
+        guard let a = nylig.first, let z = nylig.last, naa - z.tid < 15_000 else { return nil }
+        return Tider.perKm(z.tid - a.tid, z.meter - a.meter, minst: 25)
     }
 }
 
-/// Tidene løperen kan se på egne sider. Regnes likt på alle klokkene:
-///   per kilometer     tid delt på lengden løperen har løpt. Vises først etter 100 meter, og på strekket etter 50
-///   per post          tiden da den siste posten ble tatt, delt på hvor mange som er tatt
-///   omtrent i mål     tiden per meter luftlinje fram til den siste posten, ganget med luftlinjen som er igjen. Først etter to poster, og ikke i postplukk
-///   meter igjen       luftlinjen i løypa fra den siste posten løperen tok. Den sier altså ikke hvor langt det er til posten akkurat nå
-/// Poster løperen har hoppet over, er ikke med i luftlinjen.
+/// Tidene løperen kan se på egne sider. Reglene står i felles/tider/les-meg.md, og alle klokkene prøves mot de samme eksemplene.
 public struct Tider: Equatable, Sendable {
     public let total: Int64
     public let strekket: Int64
@@ -53,49 +38,72 @@ public struct Tider: Equatable, Sendable {
     public let strekketPerKm: Int64?
     public let naaPerKm: Int64?
     public let perPost: Int64?
-    public let maal: Int64? // omtrent så lang tid bruker løperen på hele løypa
+    public let maal: Int64? // antatt tid på hele løypa
     public let posterIgjen: Int
-    public let meterIgjen: Double?
+    public let meterIgjen: Double? // luftlinje fra forrige post. Står stille på strekket, for ellers røper den hvor løperen er
+    public let forsinket: Int64 // så mye mer enn vanlig tok det siste strekket. 0 når det var omtrent som vanlig
     public let siste: [Rad] // de siste strekkene, det nyeste først
     public let lengde: Double
 
-    static func perKm(_ ms: Int64, _ meter: Double, minst: Double) -> Int64? {
-        guard meter >= minst else { return nil }
-        let v = Double(ms) / meter * 1000
-        return v < 3_600_000 ? Int64(v) : nil // over en time per kilometer er ikke løping
+    static func perKm(_ ms: Int64, _ meter: Double, minst: Double = 100) -> Int64? {
+        return meter < minst ? nil : Int64(Double(ms) / meter * 1000)
     }
 
     init(_ p: Pakke, _ l: Postlop, _ lengde: Lengde, _ rader: [Rad], _ naa: Int64) {
-        let start = l.tilstand.start ?? naa
-        let tatt = l.tilstand.tatt.filter { $0.value.hvordan != .hoppet && p.steder[$0.key].slag == .post }
-        let sist = tatt.max { $0.value.tid < $1.value.tid }
-        total = naa - start
-        strekket = naa - (sist?.value.tid ?? start)
-        self.lengde = lengde.meter
-        perKm = Tider.perKm(total, lengde.meter, minst: 100)
-        strekketPerKm = Tider.perKm(strekket, lengde.meter - lengde.vedPost, minst: 50)
-        naaPerKm = lengde.farten(naa)
-        perPost = sist.map { ($0.value.tid - start) / Int64(tatt.count) }
-        posterIgjen = l.igjen.count
-        siste = Array(rader.filter { r in r.tatt && tatt[r.i] != nil }.sorted { (tatt[$0.i]?.tid ?? 0) > (tatt[$1.i]?.tid ?? 0) }.prefix(4))
-        guard p.rekke else { meterIgjen = nil; maal = nil; return }
-        let gjort: [Int] = [0] + tatt.keys.sorted()
-        let ved: Int = gjort[gjort.count - 1], igjenNaa = Set(l.igjen)
-        let rest: [Int] = [ved] + p.steder.indices.filter { $0 > ved && (igjenNaa.contains($0) || p.steder[$0].slag == .maal) }
-        func langt(_ v: [Int]) -> Double {
+        self.init(p.steder, p.rekke, l.tilstand, lengde, rader, naa)
+    }
+
+    init(_ steder: [Sted], _ rekke: Bool, _ tilstand: Tilstand, _ lengde: Lengde, _ rader: [Rad], _ naa: Int64) {
+        let start = tilstand.start ?? naa, slutt = steder.count - 1
+        var tatt: [(i: Int, tid: Int64)] = [] // i den rekkefølgen løperen tok dem, og fra start
+        for (i, t) in tilstand.tatt where t.hvordan != .hoppet { tatt.append((i, t.tid - start)) }
+        tatt.sort { ($0.tid, $0.i) < ($1.tid, $1.i) }
+        let poster = tatt.filter { steder[$0.i].slag == .post }.count
+        let igjen = steder.indices.filter { steder[$0].slag == .post && tilstand.tatt[$0] == nil }
+        func luft(_ a: Int, _ z: Int) -> Double {
             var m = 0.0
-            for (a, z) in zip(v, v.dropFirst()) { m += meter(p.steder[a], p.steder[z]) }
+            for i in stride(from: a + 1, through: z, by: 1) { m += meter(steder[i - 1], steder[i]) }
             return m
         }
-        let igjen = langt(rest), foer = langt(gjort)
-        meterIgjen = igjen
-        guard tatt.count >= 2, let s = sist, foer >= 50 else { maal = nil; return }
-        let perMeter = Double(s.value.tid - start) / foer
-        let etterNeste = rest.count > 2 ? langt(Array(rest.dropFirst())) : 0
-        // Bruker løperen lenger tid på strekket enn ventet, flyttes målet etter hvert som tiden går
-        let ventet: Double = Double(s.value.tid - start) + perMeter * igjen
-        let tidligst: Double = Double(naa - start) + perMeter * etterNeste
-        maal = Int64(max(ventet, tidligst))
+        let sist = tatt.last?.i ?? 0, sistTid = tatt.last?.tid ?? 0
+        total = naa - start
+        strekket = total - sistTid
+        self.lengde = lengde.meter
+        perKm = Tider.perKm(total, lengde.meter)
+        strekketPerKm = Tider.perKm(strekket, lengde.meter - lengde.vedPost)
+        naaPerKm = lengde.farten(naa)
+        perPost = poster == 0 ? nil : sistTid / Int64(poster)
+        posterIgjen = igjen.count
+        meterIgjen = rekke ? luft(sist, slutt) : nil
+        siste = tatt.reversed().prefix(4).compactMap { t in rader.first { $0.i == t.i } }
+
+        var fort = 0.0, sent = 0.0 // resten i samme fart fra forrige post, og fra nå når løperen har brukt lengre tid på strekket enn ventet
+        if rekke {
+            let foer = luft(0, sist), fart: Double = foer < 1 ? 0 : Double(sistTid) / foer
+            fort = Double(sistTid) + fart * luft(sist, slutt)
+            sent = Double(total) + fart * luft(igjen.first ?? slutt, slutt)
+            maal = poster < 2 || foer < 1 ? nil : Int64(max(fort, sent))
+        } else {
+            let fart: Double = poster == 0 ? 0 : Double(sistTid) / Double(poster)
+            let rest = igjen.count + (steder[slutt].slag == .maal ? 1 : 0)
+            fort = Double(sistTid) + fart * Double(rest)
+            sent = Double(total) + fart * Double(max(0, rest - 1))
+            maal = poster < 2 ? nil : Int64(max(fort, sent))
+        }
+
+        var strekk: [(ms: Double, m: Double)] = [], forrige = (i: 0, tid: Int64(0))
+        for t in tatt {
+            strekk.append((Double(t.tid - forrige.tid), rekke ? luft(forrige.i, t.i) : meter(steder[forrige.i], steder[t.i])))
+            forrige = t
+        }
+        let fart = strekk.dropLast().filter { $0.m >= 1 }.map { $0.ms / $0.m }.sorted()
+        if strekk.count >= 3, fart.count >= 2, let s = strekk.last, s.m >= 1 {
+            let k = fart.count / 2, midt: Double = fart.count % 2 == 1 ? fart[k] : (fart[k - 1] + fart[k]) / 2
+            let vanlig = midt * s.m, mer = s.ms - vanlig
+            forsinket = mer > 30_000 && mer > vanlig / 4 ? Int64(mer) : 0
+        } else {
+            forsinket = 0
+        }
     }
 }
 

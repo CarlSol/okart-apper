@@ -16,20 +16,23 @@ struct Tidside: View {
                     case .tider:
                         rad("Hele løpet", Klokke.klokke(t.total), b)
                         rad("Strekket", Klokke.klokke(t.strekket), b)
-                        rad("Klokka er", Date(ms: k.naa).formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(Locale(identifier: "nb_NO"))), b)
+                        rad("Klokka er", klokkeslett(k.naa), b)
                     case .snitt:
                         rad("Hele løpet", Tider.tekst(t.perKm), b, "/km")
                         rad("Strekket", Tider.tekst(t.strekketPerKm), b, "/km")
                         rad("Nå", Tider.tekst(t.naaPerKm), b, "/km")
                         rad("Per post", Tider.tekst(t.perPost), b)
                     case .imaal:
-                        rad("Omtrent", t.maal.map { Tider.omtrent($0) } ?? "–", b)
-                        if t.maal == nil { Text("Kommer etter to poster.").font(.system(size: b * 0.08, design: .rounded)).foregroundStyle(.secondary) }
+                        if let m = t.maal {
+                            rad("Omtrent", klokkeslett(k.naa - t.total + m + 30_000), b)
+                            rad("Etter", Tider.omtrent(m), b)
+                        } else { Text("Kommer etter to poster.").font(.system(size: b * 0.08, design: .rounded)).foregroundStyle(.secondary) }
                         rad("Igjen", Klokke.poster(t.posterIgjen), b)
                         if let m = t.meterIgjen { rad("Luftlinje", Tider.langt(m), b) }
                     case .siste:
                         if t.siste.isEmpty { Text("Kommer når du har tatt en post.").font(.system(size: b * 0.09, design: .rounded)).foregroundStyle(.secondary) }
-                        ForEach(t.siste, id: \.i) { r in rad("Post \(r.navn)", r.tid, b) }
+                        if t.forsinket > 0 { Text("Omtrent \(Klokke.klokke(t.forsinket)) mer enn vanlig").font(.system(size: b * 0.08, weight: .bold, design: .rounded)).foregroundStyle(Color.gul) }
+                        ForEach(t.siste.prefix(t.forsinket > 0 ? 3 : 4), id: \.i) { r in rad("Post \(r.navn)", r.tid, b) }
                     default:
                         rad("Løpt", Tider.langt(t.lengde), b)
                         if k.puls { rad("Puls", k.pulsNaa.map { "\($0)" } ?? "–", b) }
@@ -48,6 +51,10 @@ struct Tidside: View {
         .padding(.horizontal, 8)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("side-\(side)")
+    }
+
+    private func klokkeslett(_ ms: Int64) -> String {
+        return Date(ms: ms).formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(Locale(identifier: "nb_NO")))
     }
 
     private func rad(_ navn: String, _ tall: String, _ b: Double, _ enhet: String = "") -> some View {
