@@ -85,7 +85,7 @@ Apple må kunne logge inn, og kontrolløren får ikke kode på vår e-post. Lag 
 >
 > How to test: Open the app, tap "Logg inn", and enter the code from the password field under "Koden i lenken". Open the map and the course, tap "Løp" and "Uten postskjermer". Allow precise location and notifications, and tap "Start". Background location is used only between "Start" and the finish, and the blue indicator is shown the whole time.
 >
-> The controls are in a forest in Norway, so a video of a real run is attached. The app has no purchases, ads or tracking. The position stays on the phone.
+> The controls are in a forest in Norway, so a video of a real run is attached. The Apple Watch app is included. It runs a workout session so it can follow the run with the wrist down, and saves the workout to Apple Health only if the runner says yes afterwards. It reads nothing from Health. The app has no purchases, ads or tracking. The position stays on the phone.
 
 Legg ved en kort video fra et ekte løp: start, låst telefon, varselet ved en post, og resultatet.
 
@@ -130,7 +130,9 @@ Et utkast. Apple teller tegn, og alle er innenfor.
 >
 > Appen er for klubber, skoler, familier og alle som vil trene orientering. Du trenger en konto, eller en lenke fra klubben din.
 >
-> Posisjonen blir på telefonen. Appen er gratis, og har ingen reklame, ingen kjøp og ingen sporing.
+> Med Apple Watch kan du løpe uten telefon. Klokka viser kartet, rister ved posten og lagrer turen i Apple Helse hvis du sier ja.
+>
+> Posisjonen blir på telefonen eller klokka. Appen er gratis, og har ingen reklame, ingen kjøp og ingen sporing.
 >
 > Å følge løpet i bakgrunnen bruker batteri. Lad telefonen før du løper, og se deg for: kartet kan ta feil.
 >
