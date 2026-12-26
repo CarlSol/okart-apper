@@ -50,8 +50,8 @@ struct Kart: View, Equatable {
         guard q.harKart, let k else { return }
         let u = q.u
         if let f = klar, f.u.dekker(u) {
-            if !q.stor && f.u == u { return }
-            try? await Task.sleep(for: .milliseconds(250)) // bildet vi har, holder mens fingeren er i gang
+            if f.u == u || q.stor && abs(log2(f.u.skala / u.skala)) < 0.15 { return } // bildet kan flyttes og dreies uten å bli uskarpt
+            try? await Task.sleep(for: .milliseconds(250)) // det holder også mens hjulet er i gang
             if Task.isCancelled { return }
         }
         let langt = (u.b * u.b + u.h * u.h).squareRoot() * 1.15

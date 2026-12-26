@@ -6,6 +6,7 @@ import Foundation
 final class Posisjon: NSObject, CLLocationManagerDelegate {
     var nytt: (CLLocation) -> Void = { _ in }
     var retning: (Double?) -> Void = { _ in }
+    var feilet: (Error) -> Void = { _ in }
     private let m = CLLocationManager()
     private var vil = false
     private var svar: CheckedContinuation<Void, Never>?
@@ -71,5 +72,7 @@ final class Posisjon: NSObject, CLLocationManagerDelegate {
         }
     }
 
-    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) { // GPS-en prøver videre selv
+        MainActor.assumeIsolated { feilet(error) }
+    }
 }

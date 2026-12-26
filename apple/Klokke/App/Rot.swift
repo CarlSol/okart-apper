@@ -75,10 +75,12 @@ struct Kryss: View {
     var body: some View {
         Button(action: gjor) {
             Image(systemName: "xmark")
-                .font(.system(size: 17, weight: .heavy))
+                .font(.system(size: 15, weight: .heavy))
                 .foregroundStyle(.white)
-                .frame(width: 36, height: 36)
+                .frame(width: 31, height: 31)
                 .background(Color(white: 0.25), in: Circle())
+                .frame(width: 46, height: 46) // lettere å treffe enn den ser ut
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Lukk")
@@ -92,7 +94,7 @@ extension View {
         if let gjor {
             overlay {
                 GeometryReader { g in
-                    Kryss(gjor: gjor).position(x: g.size.width * 0.08 + 18, y: g.size.height * 0.04 + 19)
+                    Kryss(gjor: gjor).position(x: g.size.width * 0.08 + 16, y: g.size.height * 0.04 + 16)
                 }
                 .ignoresSafeArea()
             }
@@ -116,6 +118,7 @@ struct Side<Innhold: View>: View {
             }
             .multilineTextAlignment(.center)
             .padding(.horizontal, 6)
+            .padding(.top, kryss == nil ? 0 : 4)
             .padding(.bottom, 12)
         }
         .font(.system(.body, design: .rounded))

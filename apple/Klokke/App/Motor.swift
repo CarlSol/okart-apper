@@ -44,8 +44,14 @@ final class Motor: ObservableObject, Verden {
             self.objectWillChange.send()
         }
         posisjon.nytt = { [weak self] p in
+            #if DEBUG
+            self?.prove.si("gps feil \(Int(p.horizontalAccuracy)) alder \(Int(-p.timestamp.timeIntervalSinceNow * 1000))") // aldri stedet
+            #endif
             self?.klokke.maaling(lon: p.coordinate.longitude, lat: p.coordinate.latitude, feil: p.horizontalAccuracy, tid: Int64(p.timestamp.timeIntervalSince1970 * 1000))
         }
+        #if DEBUG
+        posisjon.feilet = { [weak self] e in self?.prove.si("gps feilet \(e)") }
+        #endif
         posisjon.retning = { [weak self] r in
             self?.klokke.kompass = r
             self?.objectWillChange.send()

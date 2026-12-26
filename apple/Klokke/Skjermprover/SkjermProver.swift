@@ -1,3 +1,4 @@
+import CoreLocation
 import XCTest
 
 /// Gjør det løperen gjør, med trykk, drag og hjulet, i simulatoren. GPS-en og løypa kommer fra prov/tjener.mjs på den samme maskinen.
@@ -94,11 +95,28 @@ final class SkjermProver: XCTestCase {
     private func klarTilLop() {
         be("/sprett?til=1240,1700")
         let god = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'GPS: '")).firstMatch
-        XCTAssertTrue(god.waitForExistence(timeout: 60), "Klokka fant ikke GPS-en")
+        if !god.waitForExistence(timeout: 25) { gpsHerfra() }
+        if !god.waitForExistence(timeout: 40) { bilde("feil-gps"); XCTFail("Klokka fant ikke GPS-en") }
         bilde("07-klar")
         trykk("Løp!")
         vent("lop")
     }
+
+    private var gps: Timer?
+
+    /// Når simulatoren ikke tar imot stedene fra tjeneren, setter prøven dem selv.
+    private func gpsHerfra() {
+        print("GPS: prøven setter stedene selv")
+        be("/selv")
+        gps = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [tjener] _ in
+            URLSession.shared.dataTask(with: URL(string: tjener + "/sted")!) { d, _, _ in
+                guard let d, let s = (try? JSONSerialization.jsonObject(with: d)) as? [String: Double], let lat = s["lat"], let lon = s["lon"] else { return }
+                DispatchQueue.main.async { XCUIDevice.shared.location = XCUILocation(location: CLLocation(coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon), altitude: 100, horizontalAccuracy: 5, verticalAccuracy: 5, timestamp: Date())) }
+            }.resume()
+        }
+    }
+
+    override func tearDown() { gps?.invalidate(); gps = nil }
 
     /// Venter til teksten nederst på kartet passer.
     private func nede(_ tekst: String, _ sek: Double = 60, _ linje: UInt = #line) {

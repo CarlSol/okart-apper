@@ -86,6 +86,7 @@ struct Tallet: View {
             .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, 6)
+        .padding(.top, 4)
         .kryss { k.lukk() }
     }
 }
