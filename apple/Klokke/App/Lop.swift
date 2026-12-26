@@ -44,9 +44,9 @@ struct Lop: View {
         })
         .focusable()
         .focused($fokus)
-        .digitalCrownRotation($hjul, from: -Double(k.visninger.count - 1), through: 0, by: 1, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
+        .digitalCrownRotation($hjul, from: 0, through: Double(max(1, k.visninger.count - 1)), by: 1, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
         .onChange(of: hjul) { _, ny in
-            let i = -Int(ny.rounded()) // ned er neste side, som når en liste rulles
+            let i = Int(ny.rounded()) // ned er neste side, som når en liste rulles
             if k.visninger.indices.contains(i) { k.bla(til: k.visninger[i]) }
         }
         .onChange(of: k.visning) { still() }
@@ -56,7 +56,7 @@ struct Lop: View {
 
     /// Hjulet følger med når appen selv bytter bilde, for eksempel etter en post.
     private func still() {
-        let i = -Double(k.visninger.firstIndex(of: k.visning) ?? 0)
+        let i = Double(k.visninger.firstIndex(of: k.visning) ?? 0)
         if hjul.rounded() != i { hjul = i }
     }
 }
@@ -317,14 +317,14 @@ struct SeKart: View {
                     }.onEnded { _ in sist = .zero })
                     .focusable()
                     .focused($fokus)
-                    .digitalCrownRotation($hjul, from: log2(g.lowerBound), through: log2(g.upperBound), sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: false)
+                    .digitalCrownRotation($hjul, from: -log2(g.upperBound), through: -log2(g.lowerBound), sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: false)
                     .onChange(of: hjul) { _, ny in
-                        guard let u = k.utsnitt, abs(log2(u.skala) - ny) > 0.005 else { return }
-                        k.zoom(til: exp2(ny))
+                        guard let u = k.utsnitt, abs(log2(u.skala) + ny) > 0.005 else { return }
+                        k.zoom(til: exp2(-ny)) // opp er nærmere, som i Kart
                         hjelp = false
                     }
                     .onAppear {
-                        hjul = log2(q.u.skala)
+                        hjul = -log2(q.u.skala)
                         fokus = true
                     }
                     .accessibilityElement()

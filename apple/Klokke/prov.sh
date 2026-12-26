@@ -52,11 +52,14 @@ logg > "$UT/logg/skjermer.txt"; cat "$UT/logg/skjermer.txt"
 echo "::group::En hel tur med trykk"
 xcrun simctl uninstall "$SIM" "$ID"
 node prov/tjener.mjs "$SIM" > "$UT/logg/tjener.txt" 2>&1 & TJENER=$!
-xcodebuild test-without-building -project Klokke.xcodeproj -scheme OkartKlokke -destination "id=$SIM" -derivedDataPath "$UT/bygg" -resultBundlePath "$UT/prove.xcresult" -parallel-testing-enabled NO > "$UT/logg/skjermprove.txt" 2>&1 || feil "En prøve med trykk gikk galt"
+for P in testEnHelTur testUtenHelse testNettetSvikter; do
+  xcrun simctl uninstall "$SIM" "$ID"; rm -rf "$UT/prove.xcresult"
+  xcodebuild test-without-building -project Klokke.xcodeproj -scheme OkartKlokke -destination "id=$SIM" -derivedDataPath "$UT/bygg" -resultBundlePath "$UT/prove.xcresult" -parallel-testing-enabled NO -only-testing "Skjermprover/SkjermProver/$P" > "$UT/logg/$P.txt" 2>&1 || feil "$P gikk galt"
+  echo "== $P"; grep -E 'error:|Test Case|SPØRSMÅL|TJENEREN' "$UT/logg/$P.txt" | cut -c1-400 || true
+  xcrun xcresulttool export attachments --path "$UT/prove.xcresult" --output-path "$UT/$P" > /dev/null || true
+  logg > "$UT/logg/$P-app.txt" && grep -v 'gps feil ' "$UT/logg/$P-app.txt" || true
+done
 kill $TJENER || true
-grep -E 'error:|Test Case|SPØRSMÅL|TJENEREN' "$UT/logg/skjermprove.txt" || true
-xcrun xcresulttool export attachments --path "$UT/prove.xcresult" --output-path "$UT/skjermprove" || true
-logg > "$UT/logg/tur.txt" && cat "$UT/logg/tur.txt" || true
 cat "$UT/logg/tjener.txt"
 echo "::endgroup::"
 exit $FEIL

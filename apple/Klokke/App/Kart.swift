@@ -19,14 +19,38 @@ struct Kartinnhold: Equatable {
     var kryss: Bool // krysset står øverst til venstre
 }
 
+/// Det ferdige bildet av kartet. Motor ber om det hver gang noe endres, og minst hvert sekund. Går en tegning galt, prøver klokka derfor igjen av seg selv, så løperen aldri står uten kart.
+@MainActor
+final class Kartbilder: ObservableObject {
+    static let delt = Kartbilder()
+    struct Ferdig { let id: String; let u: Utsnitt; let bilde: Image }
+    @Published private(set) var klar: Ferdig?
+    private var neste: (p: Pakke, k: Kartfil, q: Kartinnhold)?
+    private var tegner = false
+
+    func vis(_ p: Pakke, _ k: Kartfil, _ q: Kartinnhold) {
+        if let f = klar, f.id == p.id, f.u == q.u || q.stor && f.u.dekker(q.u) && abs(log2(f.u.skala / q.u.skala)) < 0.15 { return } // et stort bilde kan flyttes og dreies uten å bli uskarpt
+        neste = (p, k, q)
+        if tegner { return }
+        tegner = true
+        Task {
+            while let n = neste {
+                neste = nil
+                let u = n.q.u, langt = ((u.b * u.b + u.h * u.h).squareRoot() * 1.15).rounded()
+                let vil = n.q.stor ? u.utvidet(langt, langt) : u
+                if let b = await Kartmaler.delt.tegn(n.p, n.k, vil) { klar = Ferdig(id: n.p.id, u: vil, bilde: Image(decorative: b, scale: 1)) }
+            }
+            tegner = false
+        }
+    }
+}
+
 /// Kartet med løypa. Fyller hele skjermen, også bak kantene.
 struct Kart: View, Equatable {
     let p: Pakke
     let k: Kartfil?
     let q: Kartinnhold
-    @State private var klar: Ferdig?
-
-    private struct Ferdig { let u: Utsnitt; let bilde: Image }
+    @ObservedObject private var bilder = Kartbilder.delt
 
     static func == (a: Kart, b: Kart) -> Bool { return a.q == b.q }
 
@@ -38,29 +62,13 @@ struct Kart: View, Equatable {
         }
         .background(q.harKart ? Color(rgb: p.svart) : .white)
         .ignoresSafeArea()
-        .task(id: Oppgave(u: q.u, harKart: q.harKart, stor: q.stor)) { await mal() }
         .accessibilityElement()
         .accessibilityLabel("Kart")
-        .accessibilityIdentifier(klar == nil && q.harKart ? "kart-tegnes" : "kart")
-    }
-
-    private struct Oppgave: Equatable { let u: Utsnitt; let harKart: Bool; let stor: Bool }
-
-    private func mal() async {
-        guard q.harKart, let k else { return }
-        let u = q.u
-        if let f = klar, f.u.dekker(u) {
-            if f.u == u || q.stor && abs(log2(f.u.skala / u.skala)) < 0.15 { return } // bildet kan flyttes og dreies uten å bli uskarpt
-            try? await Task.sleep(for: .milliseconds(250)) // det holder også mens hjulet er i gang
-            if Task.isCancelled { return }
-        }
-        let langt = (u.b * u.b + u.h * u.h).squareRoot() * 1.15
-        let vil = q.stor ? u.utvidet(langt.rounded(), langt.rounded()) : u
-        if let b = await Kartmaler.delt.tegn(p, k, vil) { klar = Ferdig(u: vil, bilde: Image(decorative: b, scale: 1)) }
+        .accessibilityIdentifier(bilder.klar == nil && q.harKart ? "kart-tegnes" : "kart")
     }
 
     private func grunn(_ c: inout GraphicsContext) {
-        guard q.harKart, let f = klar else { return }
+        guard q.harKart, let f = bilder.klar, f.id == p.id else { return }
         var d = c
         d.concatenate(f.u.transform.inverted().concatenating(q.u.transform))
         d.draw(f.bilde, in: CGRect(x: 0, y: 0, width: f.u.b, height: f.u.h))

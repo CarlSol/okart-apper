@@ -39,7 +39,9 @@ final class SkjermProver: XCTestCase {
     /// Trykker på en knapp, og ruller ned til den hvis den ikke synes.
     private func trykk(_ navn: String, _ linje: UInt = #line) {
         let k = app.buttons[navn].firstMatch
-        XCTAssertTrue(k.waitForExistence(timeout: 10), "Fant ikke «\(navn)»", line: linje)
+        _ = k.waitForExistence(timeout: 4)
+        for _ in 0..<8 where !k.exists { app.swipeUp(velocity: .slow) } // i en lang liste finnes ikke linjene før de er rullet fram
+        XCTAssertTrue(k.exists, "Fant ikke «\(navn)»", line: linje)
         for _ in 0..<8 where !k.isHittable { app.swipeUp(velocity: .slow) }
         k.tap()
     }
@@ -241,8 +243,8 @@ final class SkjermProver: XCTestCase {
     }
 
     /// Et nei til Helse stopper ikke løpet. Slik kan det også bli på klokka til et barn uten egen iPhone.
-    /// Går først (navnene avgjør rekkefølgen), mens klokka ennå ikke har spurt om noe.
-    func testAUtenHelse() {
+    /// Trenger en klokke der appen ikke har spurt om noe ennå, så prov.sh legger inn appen på nytt først.
+    func testUtenHelse() {
         be("/sprett?til=1240,1700")
         app.launchArguments = ["-nullstill", "-tjener", tjener]
         app.launch()

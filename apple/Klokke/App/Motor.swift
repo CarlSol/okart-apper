@@ -49,6 +49,7 @@ final class Motor: ObservableObject, Verden {
             self.posisjon.kompass(self.klokke.skjerm == .tilbake && self.framme)
             self.objectWillChange.send()
             Klokke.endring.send()
+            if self.framme, let p = self.klokke.pakke, let k = self.klokke.kartfil, let q = self.klokke.kartinnhold { Kartbilder.delt.vis(p, k, q) }
         }
         posisjon.nytt = { [weak self] p in
             #if DEBUG
