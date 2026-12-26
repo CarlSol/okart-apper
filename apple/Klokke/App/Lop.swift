@@ -44,7 +44,7 @@ struct Lop: View {
         })
         .focusable()
         .focused($fokus)
-        .digitalCrownRotation($hjul, from: 0, through: Double(max(1, k.visninger.count - 1)), by: 1, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
+        .digitalCrownRotation($hjul, from: 0, through: Double(max(1, k.visninger.count - 1)), by: 1, sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
         .onChange(of: hjul) { _, ny in
             let i = Int(ny.rounded()) // ned er neste side, som når en liste rulles
             if k.visninger.indices.contains(i) { k.bla(til: k.visninger[i]) }
@@ -99,6 +99,7 @@ struct Felt: View {
                     .frame(height: felt * (tykt ? 1.25 : 1))
                     .background(.black)
                     .accessibilityIdentifier("nede")
+                    .accessibilityValue(k.visning.navn)
             }
         }
         .background(alignment: .topTrailing) { // på de største klokkene står klokkeslettet lavere enn feltet
@@ -129,6 +130,7 @@ struct Tallene: View {
                     .font(.system(size: b * 0.15, weight: .bold, design: .rounded))
                     .foregroundStyle(Color.lys)
                     .accessibilityIdentifier("nede")
+                    .accessibilityValue(k.visning.navn)
                 if !dempet {
                     if let n, let p = k.pakke, !p.tekst[n].isEmpty {
                         Text(p.tekst[n]).font(.system(size: b * 0.085, design: .rounded)).lineLimit(2).multilineTextAlignment(.center)

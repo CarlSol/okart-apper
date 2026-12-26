@@ -154,15 +154,27 @@ final class SkjermProver: XCTestCase {
         nede("2 · kode 32", 20)
 
         // hjulet bytter side
-        var sett: Set<String> = []
-        for i in 0..<12 {
-            hjul(-0.12)
-            Thread.sleep(forTimeInterval: 0.8)
+        func side() -> String {
             let s = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'side-'")).firstMatch
-            if s.exists && sett.insert(s.identifier).inserted { bilde("11-\(s.identifier)-\(i)") }
+            return s.exists ? s.identifier : (app.staticTexts["nede"].firstMatch.value as? String ?? "")
         }
-        XCTAssertGreaterThanOrEqual(sett.count, 3, "Hjulet bytter ikke side: \(sett)")
-        hjul(3)
+        var sett = [side()]
+        for i in 0..<12 {
+            hjul(-0.34)
+            Thread.sleep(forTimeInterval: 0.5)
+            let s = side()
+            if !sett.contains(s) { sett.append(s); bilde("11-\(i)-\(s)") }
+        }
+        print("HJULET ned: \(sett)")
+        bilde("12-hjul-ned")
+        hjul(4)
+        Thread.sleep(forTimeInterval: 1)
+        print("HJULET opp: \(side())")
+        bilde("13-hjul-opp")
+        continueAfterFailure = true // resten av turen prøves også
+        XCTAssertGreaterThanOrEqual(sett.count, 6, "Hjulet bytter ikke side: \(sett)")
+        XCTAssertEqual(side(), sett[0], "Hjulet kommer ikke tilbake til kartet")
+        continueAfterFailure = false
 
         // se på kartet: hjulet zoomer og fingeren flytter
         dra(CGVector(dx: 0.85, dy: 0.5), CGVector(dx: 0.2, dy: 0.5))

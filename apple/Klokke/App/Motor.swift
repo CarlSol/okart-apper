@@ -100,7 +100,7 @@ final class Motor: ObservableObject, Verden {
 
     func hent(_ sti: String, _ innhold: Data?) async -> Nettsvar? {
         #if DEBUG
-        let adresse = prove.tjener ?? Motor.tjener
+        guard let adresse = prove.tjener else { return nil } // prøveutgaven spør aldri den ekte O-kart
         #else
         let adresse = Motor.tjener
         #endif
