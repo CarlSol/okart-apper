@@ -168,6 +168,7 @@ class Klokke {
     private var _sist as Number = 0; // den siste gode målingen, i ms fra start
     private var _lagret as Number = 0;
     private var _gps as Boolean = false;
+    private var _gpsSagt as Number = 0; // da vi sist sa fra om at GPS-en var borte
     private var _gpsFra as Number = 0; // da løpet begynte, eller gikk videre
 
     const SPOR = 4000; // ms mellom hver gang klokka spør om løypa er kommet
@@ -1263,7 +1264,10 @@ class Klokke {
         if (iGang()) {
             var uten = !brukbar();
             if (uten && !gpsBorte && t - _gpsFra > 15000) { // rett etter start og omstart må GPS-en få litt tid
-                Varsel.gi(Varsel.GPS);
+                if (_gpsSagt == 0 || t - _gpsSagt > 60000) { // under trær kommer og går den. Da er én gang i minuttet nok
+                    _gpsSagt = t;
+                    Varsel.gi(Varsel.GPS);
+                }
             }
             gpsBorte = uten && t - _gpsFra > 15000;
             if (t - _lagret > 30000) {
@@ -1294,6 +1298,7 @@ class Klokke {
         var l = new Postlop(pakke as Pakke);
         l.begynn(0);
         lop = l;
+        _gpsSagt = 0;
         Lager.slettSpor();
         var f = new Fotspor(pakke as Pakke);
         f.gaatt((sted as Array<Float>)[0], (sted as Array<Float>)[1], _t0);

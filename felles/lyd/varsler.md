@@ -25,7 +25,7 @@ Risting er millisekunder på og av, annenhver gang. Lyd er prosent av tonen løp
 | Riktig post | hvert tredje sekund, tre ganger til |
 | Feil post | hvert fjerde sekund, to ganger til |
 
-Det slutter når løperen trykker på en knapp, eller er kommet 15 meter videre, pluss det GPS-en kan bomme. Det varer aldri mer enn rundt ti sekunder. De andre varslene kommer én gang.
+Det slutter når løperen trykker på en knapp, eller er kommet 15 meter videre, pluss det GPS-en kan bomme. Det varer aldri mer enn rundt ti sekunder. De andre varslene kommer én gang. «GPS-en er borte» kommer høyst én gang i minuttet, for under trær kommer og går den.
 
 ## Rolige varsler
 Et valg løperen kan ta. Kortere støt og pip, og ingenting gjentas. Tallene står i `RIST_ROLIG` og `PIP_ROLIG`.
