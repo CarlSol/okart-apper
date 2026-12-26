@@ -20,6 +20,7 @@
     {"fil": "felles/pakke/prove.okk", "sha256": "02130cc1cc3f265a26eb5653c8cd2824b788998bfb39eb929da825acadff889d", "hva": "Prøveskogen: løype og kartruter av åpne kartdata, med oppdiktet skog. Teksten og bildene er sett på"},
     {"fil": "felles/pakke/prove-apple.okk", "sha256": "a62db6da46e658532b09ea9f0bf7c78bb031f963b1e398e644dd8f8c76d4b64d", "hva": "Den samme prøveskogen med kartrutene til Apple Watch. Teksten og bildene er sett på"},
     {"fil": "garmin/resources/drawables/ikon.png", "sha256": "b969b6bc385d2444a2f55f45a08f31f68343d4df1d5c8ab61d16d243c80584fa", "hva": "Merket til klokkeappen: en oransje og hvit skjerm i en ring"},
+    {"fil": "apple/Okart/App/Assets.xcassets/AppIcon.appiconset/ikon.png", "sha256": "4cf98f00645a0ef82046eab59d3b0bec77ea4abbf488fb6dfc75a32246a260d7", "hva": "Det samme ikonet som i måleappen"},
     {"fil": "apple/Klokke/App/Assets.xcassets/AppIcon.appiconset/ikon.png", "sha256": "4cf98f00645a0ef82046eab59d3b0bec77ea4abbf488fb6dfc75a32246a260d7", "hva": "Ikonet til klokkeappen: det samme bildet som i apple/Maaling"},
     {"fil": "apple/Maaling/App/Assets.xcassets/AppIcon.appiconset/ikon.png", "sha256": "4cf98f00645a0ef82046eab59d3b0bec77ea4abbf488fb6dfc75a32246a260d7", "hva": "Ikonet: en postskjerm på grønt, laget av apple/Maaling/lag-ikon.mjs"}
   ]
