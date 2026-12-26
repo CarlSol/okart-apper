@@ -49,6 +49,7 @@ final class SkjermProver: XCTestCase {
         var brukt: Set<String> = [] // en bryter som er slått på, skal ikke slås av igjen
         for runde in 0..<14 {
             if til() { return }
+            let foer = brukt.count
             for q in steder {
                 for o in ord where !brukt.contains(o) {
                     let k = q.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@ AND (elementType == %d OR elementType == %d OR elementType == %d)", o, XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.switch.rawValue, XCUIElement.ElementType.cell.rawValue)).firstMatch
@@ -57,6 +58,7 @@ final class SkjermProver: XCTestCase {
                     if k.isHittable { print("SPØRSMÅL \(navn): trykker «\(o)»"); bilde("\(navn)-\(runde)"); k.tap(); brukt.insert(o); Thread.sleep(forTimeInterval: 1.5); break }
                 }
             }
+            if brukt.count == foer && runde > 1 { app.swipeUp(velocity: .slow) } // knappen kan ligge lenger ned
             Thread.sleep(forTimeInterval: 1)
         }
         if !til() { bilde("feil-\(navn)"); for q in steder { print("SPØRSMÅL \(navn), ingen svar: \(q.debugDescription.prefix(6000))") } }
