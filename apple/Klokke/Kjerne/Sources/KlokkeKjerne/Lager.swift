@@ -15,6 +15,7 @@ struct LagretLop: Codable, Equatable {
     var sist: Int64 // den siste gode målingen
     var tilstand: Tilstand
     var visning: Int
+    var vei: Bool // «Vis veien tilbake» er brukt
 }
 
 /// Det som ligger på klokka når appen er lukket, som filer i én mappe:
@@ -73,6 +74,12 @@ public final class Lager {
         slettFil("L" + trygt(id) + ".okk")
         let alle = loyper, uten = alle.filter { $0.id != id }
         if uten.count != alle.count { _ = settLoyper(uten) }
+    }
+
+    // ---------- valg ----------
+    var rolig: Bool {
+        get { return filer.fileExists(atPath: fil("rolig").path) }
+        set { if newValue { _ = skriv("rolig", Data()) } else { slettFil("rolig") } }
     }
 
     // ---------- løpet ----------

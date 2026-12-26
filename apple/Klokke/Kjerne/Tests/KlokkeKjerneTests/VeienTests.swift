@@ -83,7 +83,7 @@ final class VeienTests: XCTestCase {
         var v = try XCTUnwrap(Veien(spor, til: 0))
         XCTAssertFalse(v.hullForan)
         XCTAssertEqual(v.mot(300).x, 200, accuracy: 0.1) // pila peker aldri forbi hullet
-        gaa(&v, [(205, 0)])
+        gaa(&v, [(199, 0)])
         XCTAssertTrue(v.hullForan)
         gaa(&v, [(150, 30)]) { XCTAssertTrue($0.hullForan); XCTAssertFalse($0.feilVei) }
         gaa(&v, [(98, 5)])

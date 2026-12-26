@@ -3,7 +3,7 @@ import OkartRegler
 
 /// Skjermene. Rekkefølgen og ordene er de samme som på Garmin.
 public enum Skjerm: String, Sendable {
-    case meny, omAppen
+    case meny, omAppen, varsling
     case venter, tall, stopp, faatt, henter, sedeg, lov, klar
     case lop, valg, hvilken, bekreft, tatt, feilpost, her, kart
     case hvorTil, tilbake, framme
@@ -110,6 +110,7 @@ public final class Klokke {
     public private(set) var veiTil: Maal = .start
     public private(set) var tilbakevalg: [Tilbakevalg] = []
     private var saFeilVei = false
+    private var fikkVei = false // står i resultatet
     public var kompass: Double? // dit løperen ser, i radianer fra magnetisk nord med klokka. nil når klokka ikke vet det
 
     static let spoerHvert: Int64 = 4000 // ms mellom hver gang klokka spør om løypa er kommet
@@ -134,7 +135,7 @@ public final class Klokke {
     }
 
     private func stillGps() {
-        let paa = [.faatt, .henter, .sedeg, .klar].contains(skjerm) && oppstart || iGang || vei != nil
+        let paa = [.faatt, .henter, .sedeg, .klar].contains(skjerm) && oppstart || skjerm == .varsling && fraKlar || iGang || vei != nil
         if paa == gpsPaa { return }
         gpsPaa = paa
         if !paa { sted = nil }
@@ -150,6 +151,7 @@ public final class Klokke {
     public var loyper: [Lagret] { return lager.loyper }
 
     public func meny() {
+        stille()
         runde += 1
         venterSvar = false
         lop = nil
@@ -158,6 +160,42 @@ public final class Klokke {
     }
 
     public func omAppen() { gaa(.omAppen) }
+
+    // ---------- lyd og risting ----------
+    /// Kraftig er det vanlige. Rolig er for den som ikke liker det.
+    public var rolig: Bool {
+        get { return lager.rolig }
+        set { lager.rolig = newValue; stille(); endret() }
+    }
+    private var fraKlar = false
+
+    public func varsling() {
+        fraKlar = skjerm == .klar
+        gaa(.varsling)
+    }
+
+    public func proevVarsel() { if varsler { stille(); endret() } else { varsle(.post) } }
+
+    private var varselTil: Int64 = 0
+    private var varselSted: Maaling?
+
+    private func varsle(_ v: Varsel) {
+        varselTil = verden.naa + Varselplan.av(v, kraftig: !rolig).varer
+        varselSted = fersk
+        verden.varsle(v, kraftig: !rolig)
+        endret()
+    }
+
+    /// Rister og piper klokka nå?
+    public var varsler: Bool { return verden.naa < varselTil }
+
+    /// Løperen har merket varselet. Et trykk hvor som helst på skjermen holder.
+    public func stille() {
+        guard varselTil != 0 else { return }
+        varselTil = 0
+        varselSted = nil
+        verden.stille()
+    }
 
     // ---------- hente løypa ----------
     public func hentTall() {
@@ -327,6 +365,7 @@ public final class Klokke {
         if let s = sted, tid - s.tid < 500 { return } // reglene tar høyst én måling i sekundet
         let m = p.plass.maaling(lon: lon, lat: lat, feil: feil, tid: tid)
         sted = m
+        if let s = varselSted, feil >= 0, meter(s, m) > 25 { stille() } // løperen er på vei videre
         if iGang, let start = lop?.tilstand.start, tid >= start {
             if feil >= 0 && feil <= p.loype.regler.grov { sist = tid }
             raa.append((tid, lat, lon))
@@ -352,11 +391,11 @@ public final class Klokke {
         guard let v = vei else { return }
         if v.erFramme {
             vei = nil
-            verden.varsle(.post)
+            varsle(.framme)
             gaa(.framme, 10_000)
         } else if v.feilVei != saFeilVei {
             saFeilVei = v.feilVei
-            if saFeilVei { verden.varsle(.feil) }
+            if saFeilVei { varsle(.feilVei) }
         }
     }
 
@@ -377,7 +416,8 @@ public final class Klokke {
         if iGang {
             if [.valg, .bekreft, .hvilken, .hvorTil].contains(skjerm) && t - fra > Klokke.liste { videre() }
             let uten = fersk == nil && t - gpsFra > 15_000 // rett etter start og omstart må GPS-en få litt tid
-            if uten && !gpsBorte { verden.varsle(.feil) }
+            if uten && !gpsBorte { varsle(.borte) }
+            if !uten && gpsBorte { stille() }
             gpsBorte = uten
             if t - lagretTid > 10_000 { lagreLopet() }
         } else if [.resultat, .lagre].contains(skjerm) && t - fra > 15 * 60_000 {
@@ -400,13 +440,14 @@ public final class Klokke {
         spor = []
         ulagret = 0
         vei = nil
+        fikkVei = false
         gpsBorte = false
         gpsFra = verden.naa
         sist = verden.naa
         lager.lop = nil // sletter også det gamle sporet
         verden.startOkt(verden.naa, videre: false)
         lagreLopet()
-        verden.varsle(.start)
+        varsle(.start)
         visning = visninger[0]
         gaa(.lop)
     }
@@ -422,10 +463,15 @@ public final class Klokke {
         endret()
     }
 
-    public func aapneValg() { if skjerm == .lop { gaa(.valg) } }
+    public func aapneValg() {
+        guard skjerm == .lop else { return }
+        stille()
+        gaa(.valg)
+    }
 
     /// Tilbake til kartet, eller til veien tilbake når løperen følger den.
     public func videre() {
+        if til == 0 || verden.naa < til { stille() } // løperen trykket. Går skjermen bort av seg selv, fortsetter varselet
         if vei != nil { return gaa(.tilbake) }
         gaa(lop == nil ? .meny : (iGang ? .lop : .resultat))
     }
@@ -434,7 +480,7 @@ public final class Klokke {
         guard h.hva != .hull, let l = lop else { return }
         post = h.i
         if h.hva == .annen {
-            verden.varsle(.feil)
+            varsle(.feil)
             return gaa(.feilpost, 8000)
         }
         let foer = l.tilstand.tatt.filter { $0.key != h.i && $0.value.hvordan != .hoppet }.map { $0.value.tid }.max() ?? 0
@@ -442,16 +488,16 @@ public final class Klokke {
         if h.hva == .maal { return ferdig() }
         if veiTil != .start { vei = nil } // løperen har funnet fram igjen
         lagreLopet()
-        verden.varsle(.post)
+        varsle(.post)
         visning = visninger[0]
-        gaa(.tatt, 3000)
+        gaa(.tatt, 5000)
     }
 
     /// I mål, eller avsluttet. Økten går til løperen har valgt om turen skal lagres, så klokka kan vise veien tilbake også nå.
     private func ferdig() {
         vei = nil
         lagreLopet()
-        verden.varsle(.maal)
+        varsle(.maal)
         gaa(.resultat)
     }
 
@@ -459,9 +505,16 @@ public final class Klokke {
     public var valgene: [Valg] {
         var ut: [Valg] = []
         if pakke?.kanSeKart ?? false { ut.append(.seKart) }
-        ut += [.tilbake, .ved, .her]
+        ut += [.tilbake, .ved]
+        if pakke?.kanSeSeg ?? false { ut.append(.her) }
         if let n = lop?.neste, pakke?.steder[n].slag == .post { ut.append(.hopp) }
         return ut + [.avslutt]
+    }
+
+    /// Det løperen må få vite når den som laget løypa, har slått av hjelpen.
+    public var slaattAv: String? {
+        guard let p = pakke, !p.kanSeKart || !p.kanSeSeg else { return nil }
+        return (p.kanSeKart ? "«Her er jeg»" : (p.kanSeSeg ? "«Se på kartet»" : "«Se på kartet» og «Her er jeg»")) + " er slått av i denne løypa. «Vis veien tilbake» virker alltid."
     }
 
     public func navn(_ v: Valg) -> String {
@@ -481,7 +534,7 @@ public final class Klokke {
         case .seKart: seKart()
         case .tilbake: tilbake()
         case .ved: vedPost(l, p)
-        case .her: spoerOm("Vise hvor du er?", "Resultatet viser at du så det.", .her)
+        case .her: if p.kanSeSeg { spoerOm("Vise hvor du er?", "Resultatet viser at du så det.", .her) }
         case .hopp: if let n = l.neste { spoerOm("Hoppe over \(postnavn(n))?", "Resultatet viser at du mangler posten.", .hopp(n)) }
         case .avslutt: spoerOm("Avslutte løpet?", "Du har tatt \(tatte) av \(Klokke.poster(p.antallPoster)).", .slutt, Klokke.sperre)
         }
@@ -607,7 +660,7 @@ public final class Klokke {
     /// Kan aldri sperres. Trenger ikke nett.
     public func tilbake() {
         tilbakevalg = finnTilbakevalg()
-        if tilbakevalg.count == 1 { folgTilbake(tilbakevalg[0]) } else { gaa(.hvorTil) }
+        gaa(.hvorTil)
     }
 
     public func folgTilbake(_ v: Tilbakevalg) {
@@ -615,15 +668,18 @@ public final class Klokke {
         vei = q
         veiTil = v.maal
         saFeilVei = false
-        lop?.hjelp(verden.naa)
+        if iGang { fikkVei = true }
         lagreLopet()
         gaa(.tilbake)
     }
 
     /// «Ferdig» på veien tilbake, og krysset på de andre skjermene.
     public func lukk() {
+        stille()
         if skjerm == .tilbake { vei = nil }
         switch skjerm {
+        case .varsling where fraKlar: gaa(.klar)
+        case .varsling: meny()
         case .omAppen, .venter, .tall, .stopp, .faatt, .henter, .sedeg, .lov, .klar: meny()
         case .hvorTil where !iGang, .lagre: gaa(.resultat)
         case .bekreft: nei()
@@ -733,11 +789,14 @@ public final class Klokke {
     /// Det resultatet må si om hjelp løperen fikk.
     public var merknader: [String] {
         guard let l = lop else { return [] }
-        return (l.tilstand.tatt.values.contains { $0.hvordan == .knapp } ? ["* med knappen"] : []) + (l.tilstand.hjelp.isEmpty ? [] : ["Du så hvor du var"])
+        return (l.tilstand.tatt.values.contains { $0.hvordan == .knapp } ? ["* med knappen"] : []) + (l.tilstand.hjelp.isEmpty ? [] : ["Du så hvor du var"]) + (fikkVei ? ["Du fikk vist veien"] : [])
     }
 
     // ---------- etterpå ----------
-    public func ferdigLest() { gaa(.lagre) }
+    public func ferdigLest() {
+        stille()
+        gaa(.lagre)
+    }
 
     public func lagreTuren() {
         guard let l = lop, let start = l.tilstand.start, let slutt = l.tilstand.slutt else { return }
@@ -772,7 +831,7 @@ public final class Klokke {
     public func provLeggInn(_ json: Data, _ alt: Data, plukk: Bool, laast: Bool) -> Bool {
         guard var d = try? JSONSerialization.jsonObject(with: json) as? [String: Any] else { return false }
         if plukk { d["rekke"] = 0; d["km"] = nil }
-        if laast { d["zoom"] = 0 }
+        if laast { d["se"] = 0 }
         guard let ny = try? JSONSerialization.data(withJSONObject: d), let p = try? Pakke(json: ny), lager.legg(ny, p, ""), lager.leggKart(p.id, alt) else { return false }
         apne(p.id)
         return true
@@ -786,7 +845,7 @@ public final class Klokke {
         lagretTid = verden.naa
         lager.leggSpor(Array(spor[ulagret...]))
         ulagret = spor.count
-        lager.lop = LagretLop(id: p.id, sist: sist, tilstand: l.tilstand, visning: visning.rawValue)
+        lager.lop = LagretLop(id: p.id, sist: sist, tilstand: l.tilstand, visning: visning.rawValue, vei: fikkVei)
     }
 
     private func fortsett() -> Bool {
@@ -800,6 +859,7 @@ public final class Klokke {
         spor = lager.spor
         ulagret = spor.count
         sist = g.sist
+        fikkVei = g.vei
         let naa = verden.naa
         if l.iGang && (naa < g.sist - 60_000 || naa - start > 6 * 3_600_000) { l.avslutt(g.sist) } // klokka er stilt, eller løpet er glemt
         lop = l
@@ -812,7 +872,7 @@ public final class Klokke {
         gpsFra = naa
         verden.startOkt(start, videre: true)
         hentKart()
-        verden.varsle(.start)
+        varsle(.start)
         gaa(.videre, 5000)
         return true
     }

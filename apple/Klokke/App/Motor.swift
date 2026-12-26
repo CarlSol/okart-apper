@@ -101,14 +101,16 @@ final class Motor: ObservableObject, Verden {
         return Nettsvar(status: status, data: d)
     }
 
-    func varsle(_ v: Varsel) {
+    func varsle(_ v: Varsel, kraftig: Bool) {
         #if DEBUG
         prove.si("varsel \(v.rawValue)")
         if prove.stille { return }
         #endif
-        signal.gi(v)
+        signal.gi(Varselplan.av(v, kraftig: kraftig))
         if !okt.gaar && !framme { signal.melding(v) } // uten treningsøkt får ikke appen riste når armen er nede
     }
+
+    func stille() { signal.stille() }
 
     func gps(_ paa: Bool) {
         posisjon.paa(paa)

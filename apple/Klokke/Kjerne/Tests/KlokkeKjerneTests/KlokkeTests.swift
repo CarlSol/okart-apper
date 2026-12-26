@@ -183,7 +183,7 @@ final class KlokkeTests: XCTestCase {
         let l = try await Proveloper(), k = l.klokke
         l.start()
         l.gaa(til: 1)
-        l.staa(4)
+        l.staa(6)
         k.aapneValg()
         k.velg(.avslutt)
         k.ja() // et dobbelt trykk avgjør ingenting
@@ -211,7 +211,7 @@ final class KlokkeTests: XCTestCase {
         let l = try await Proveloper(), k = l.klokke
         l.start()
         l.gaa(til: 1)
-        l.staa(4)
+        l.staa(6)
         k.aapneValg()
         k.velg(.avslutt)
         l.verden.naa += 800
@@ -250,13 +250,14 @@ final class KlokkeTests: XCTestCase {
         l.staa(20)
         l.staa(40, gps: false)
         XCTAssertTrue(k.gpsBorte)
-        XCTAssertEqual(l.verden.varsler, [.start, .feil])
+        XCTAssertEqual(l.verden.varsler, [.start, .borte])
         l.staa(2)
         XCTAssertFalse(k.gpsBorte)
+        XCTAssertFalse(l.verden.braak) // stille når den er tilbake
         l.feil = 60 // en måling som er for dårlig, hjelper ikke
         l.staa(30)
         XCTAssertTrue(k.gpsBorte)
-        XCTAssertEqual(l.verden.varsler, [.start, .feil, .feil])
+        XCTAssertEqual(l.verden.varsler, [.start, .borte, .borte])
         l.feil = -1 // slik klokka sier at den ikke vet
         l.staa(3)
         XCTAssertNil(k.fersk)
@@ -278,7 +279,7 @@ final class KlokkeTests: XCTestCase {
         k.ja()
         XCTAssertEqual(k.skjerm, .tatt)
         XCTAssertEqual(k.rader[0].tid.suffix(2), " *")
-        l.staa(4)
+        l.staa(6)
         k.aapneValg()
         k.velg(.hopp)
         k.ja()
@@ -311,6 +312,49 @@ final class KlokkeTests: XCTestCase {
         XCTAssertEqual(k.rader.prefix(2).map { $0.navn }, ["31", "39"]) // i den rekkefølgen de ble tatt
     }
 
+    // ---------- lyd og risting ----------
+    func testVarseletGarTilLoperenHarMerketDetEllerErPaVeiVidere() async throws {
+        let l = try await Proveloper(), k = l.klokke
+        l.start()
+        let post = l.p.steder[1]
+        while k.skjerm != .tatt { l.gaa((l.x + (post.x - l.x) * 0.1, l.y + (post.y - l.y) * 0.1)) }
+        XCTAssertTrue(k.varsler && l.verden.braak && l.verden.kraftig)
+        l.staa(6)
+        XCTAssertEqual(k.skjerm, .lop)
+        XCTAssertTrue(k.varsler) // står løperen fortsatt der, fortsetter det
+        k.stille() // et trykk
+        XCTAssertFalse(k.varsler || l.verden.braak)
+        l.staa(1)
+        l.gaa(til: 2)
+        l.gaa((l.x + 40, l.y)) // videre til neste
+        XCTAssertFalse(l.verden.braak)
+        k.rolig = true
+        l.gaa(til: 3)
+        XCTAssertFalse(l.verden.kraftig)
+        XCTAssertEqual(l.verden.varsler, [.start, .post, .post, .post])
+        l.omstart(etter: 1000)
+        XCTAssertTrue(l.klokke.rolig) // valget blir husket
+    }
+
+    func testVarsleneErKraftigeOgForskjellige() {
+        var hort: [String] = []
+        for v in Varsel.allCases {
+            let q = Varselplan.av(v, kraftig: true), rolig = Varselplan.av(v, kraftig: false)
+            XCTAssertLessThanOrEqual(q.varer, 10_000, v.rawValue)
+            if [.post, .feil, .maal, .borte].contains(v) { XCTAssertGreaterThanOrEqual(q.varer, 9000, v.rawValue) }
+            XCTAssertEqual(rolig.runder, 1)
+            XCTAssertLessThanOrEqual(q.toner.reduce(0) { $0 + $1.ms }, q.ms, v.rawValue)
+            XCTAssertTrue(zip(q.rist, q.rist.dropFirst()).allSatisfy { $1.ms - $0.ms >= 400 }) // tettere kommer de oppå hverandre, og da blir de borte
+            let w = q.wav()
+            XCTAssertEqual(w.count, 44 + 2 * (q.toner.map { $0.ms } + [q.ms - q.toner.reduce(0) { $0 + $1.ms }]).reduce(0) { $0 + Int(Double($1) * 44.1) }, v.rawValue)
+            var topp = 0
+            for i in stride(from: 44, to: w.count, by: 2) { topp = max(topp, abs(Int(Int16(bitPattern: UInt16(w[i]) | UInt16(w[i + 1]) << 8)))) }
+            XCTAssertGreaterThan(topp, 32_000)
+            hort.append("\(q.toner)")
+        }
+        XCTAssertEqual(Set(hort).count, Varsel.allCases.count)
+    }
+
     // ---------- når løperen lurer på hvor hun er ----------
     func testSeKartetKanZoomesOgFlyttes() async throws {
         let l = try await Proveloper(), k = l.klokke
@@ -337,11 +381,11 @@ final class KlokkeTests: XCTestCase {
 
     func testDenSomLagerLoypaKanSperreKartetMenAldriVeienTilbake() async throws {
         let q = try okk()
-        let l = try await Proveloper(try endret(q.json) { $0["zoom"] = 0 }), k = l.klokke
+        let l = try await Proveloper(try endret(q.json) { $0["se"] = 0 }), k = l.klokke
         _ = await ventTil { !k.henterKart }
         l.start()
-        XCTAssertFalse(k.valgene.contains(.seKart))
-        XCTAssertTrue(k.valgene.contains(.tilbake))
+        XCTAssertEqual(k.valgene, [.tilbake, .ved, .her, .hopp, .avslutt])
+        XCTAssertEqual(k.slaattAv, "«Se på kartet» er slått av i denne løypa. «Vis veien tilbake» virker alltid.")
         k.aapneValg()
         k.velg(.seKart)
         XCTAssertEqual(k.skjerm, .valg)
@@ -359,7 +403,7 @@ final class KlokkeTests: XCTestCase {
         l.gaa((l.x + 100, l.y))
         k.aapneValg()
         k.velg(.tilbake)
-        XCTAssertEqual(k.skjerm, k.tilbakevalg.count == 1 ? .tilbake : .hvorTil)
+        XCTAssertEqual(k.skjerm, .hvorTil)
         XCTAssertTrue(k.tilbakevalg.contains { $0.maal == .start })
     }
 
@@ -396,7 +440,8 @@ final class KlokkeTests: XCTestCase {
         l.staa(11)
         XCTAssertEqual(k.skjerm, .lop)
         XCTAssertEqual(k.lop?.neste, 2)
-        XCTAssertEqual(k.merknader, ["Du så hvor du var"])
+        XCTAssertEqual(k.merknader, ["Du fikk vist veien"])
+        XCTAssertEqual(l.verden.varsler.last, .framme)
     }
 
     func testPilaPekerDitLoperenSkal() async throws {
@@ -449,7 +494,7 @@ final class KlokkeTests: XCTestCase {
         let l = try await Proveloper()
         l.start()
         l.gaa(til: 1)
-        l.staa(4)
+        l.staa(6)
         l.gaa((l.x, l.y - 100))
         let spor = l.klokke.spor, tid = l.klokke.tid
         l.klokke.bla(til: .hele)

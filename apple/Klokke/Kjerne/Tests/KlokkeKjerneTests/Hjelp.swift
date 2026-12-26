@@ -43,6 +43,8 @@ func grader(_ g: [Double], _ x: Double, _ y: Double) -> (lon: Double, lat: Doubl
 final class Proveverden: Verden {
     var naa: Int64 = 1_800_000_000_000
     var varsler: [Varsel] = []
+    var kraftig = false
+    var braak = false
     var gpsPaa = false
     var svar: [(Nettsvar?)] = [] // de neste svarene fra nettet
     var spurte: [String] = []
@@ -58,7 +60,8 @@ final class Proveverden: Verden {
         await Task.yield()
         return svar.isEmpty ? nil : svar.removeFirst()
     }
-    func varsle(_ v: Varsel) { varsler.append(v) }
+    func varsle(_ v: Varsel, kraftig: Bool) { varsler.append(v); self.kraftig = kraftig; braak = true }
+    func stille() { braak = false }
     func gps(_ paa: Bool) { gpsPaa = paa }
     func spoer() async { maaSpoerre = false }
     func startOkt(_ fra: Int64, videre: Bool) { okter.append(videre ? "videre" : "start") }

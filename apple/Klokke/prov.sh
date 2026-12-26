@@ -34,7 +34,7 @@ vis() { # <skjerm> <navn på bildet>
   sleep 5
   xcrun simctl io "$SIM" screenshot "$UT/bilder/$2.png" 2> /dev/null
 }
-for S in sedeg klar-uten klar strekket posten hele plukk-hele tall borte valg laast-valg tatt feilpost bekreft kart kart-ut kart-inn her hvortil tilbake tilbake-feil tilbake-hull framme resultat lagre slett; do vis "$S" "$S"; done
+for S in sedeg klar-uten klar strekket posten hele plukk-hele tall borte varsling valg laast-valg tatt feilpost bekreft kart kart-ut kart-inn her hvortil tilbake tilbake-feil tilbake-hull framme resultat lagre slett; do vis "$S" "$S"; done
 if xcrun simctl ui "$SIM" content_size accessibility-large; then
   for S in sedeg klar valg bekreft hvortil resultat lagre; do vis "$S" "$S-stor-skrift"; done
   xcrun simctl ui "$SIM" content_size large

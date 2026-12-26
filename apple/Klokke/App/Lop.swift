@@ -33,7 +33,9 @@ struct Lop: View {
                 Tallene(k: k, dempet: dempet)
             }
         }
+        .overlay(alignment: .bottom) { if k.varsler { TrykkForStille() } }
         .contentShape(Rectangle())
+        .onTapGesture { k.stille() } // gjør ingenting annet
         .gesture(DragGesture(minimumDistance: 20).onEnded { d in
             if d.translation.width < -35 && abs(d.translation.width) > 1.5 * abs(d.translation.height) { k.aapneValg() }
         })
@@ -147,7 +149,7 @@ struct Flate: View {
                 switch k.skjerm {
                 case .framme:
                     Image(systemName: "checkmark.circle.fill").font(.system(size: b * 0.3))
-                    linje("Du er tilbake", b * 0.14)
+                    linje("Framme", b * 0.17)
                     linje("ved \(k.veinavn)", b * 0.12)
                 case .feilpost:
                     linje("Feil post", b * 0.14)
@@ -164,6 +166,7 @@ struct Flate: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background((feil ? Color.gul : .groenn).ignoresSafeArea())
+        .overlay(alignment: .bottom) { if k.varsler { TrykkForStille(svart: true) } }
         .contentShape(Rectangle())
         .onTapGesture { k.videre() }
         .accessibilityElement(children: .combine)
@@ -173,6 +176,21 @@ struct Flate: View {
 
     private func linje(_ t: String, _ s: Double) -> some View {
         Text(t).font(.system(size: s, weight: .heavy, design: .rounded).monospacedDigit()).minimumScaleFactor(0.5).lineLimit(1)
+    }
+}
+
+/// Står mens klokka rister og piper.
+struct TrykkForStille: View {
+    var svart = false
+
+    var body: some View {
+        Text("Trykk for stille")
+            .font(.system(.footnote, design: .rounded, weight: .bold))
+            .foregroundStyle(svart ? Color.black : .white)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 3)
+            .background(svart ? Color.black.opacity(0.12) : Color.black, in: Capsule())
+            .offset(y: 8)
     }
 }
 
@@ -333,9 +351,10 @@ struct HvorTil: View {
             List {
                 HStack(spacing: 8) {
                     Kryss { k.lukk() }
-                    Text("Tilbake til").font(.system(.headline, design: .rounded))
+                    Text("Hvor vil du?").font(.system(.headline, design: .rounded))
                 }
                 .listRowBackground(Color.clear)
+                Text("Gå bare der du gikk før. Se opp for stup, vann og veier.").listRowBackground(Color.clear)
                 ForEach(k.tilbakevalg, id: \.plass) { v in
                     Button { k.folgTilbake(v) } label: {
                         VStack(alignment: .leading, spacing: 0) {
@@ -377,9 +396,9 @@ struct Tilbake: View {
     }
 
     private func melding(_ v: Veien) -> String {
-        if k.fersk == nil { return "Vent. Finner GPS …" }
+        if k.fersk == nil { return "Venter på GPS" }
         if v.feilVei { return "Feil vei. Snu!" }
-        if v.hullForan { return "Se etter veien din" }
+        if v.hullForan { return "Se deg for her" }
         return "\(rundt(v.igjen)) igjen"
     }
 }

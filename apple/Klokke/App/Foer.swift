@@ -23,6 +23,7 @@ struct Meny: View {
                 .swipeActions { Button(role: .destructive) { k.slettLoype(l.id) } label: { Label("Slett", systemImage: "trash") } }
             }
             if k.pakke != nil { Button("Om kartet") { k.omKartet() } }
+            Button("Lyd og risting") { k.varsling() }
             Button("Om O-kart") { k.omAppen() }
         }
         .font(.system(.body, design: .rounded))
@@ -207,7 +208,11 @@ struct Klar: View {
                     if k.manglerKart { Text(k.kartStopp.isEmpty ? "Henter kartet …" : "Kartet mangler. Bruk papirkartet.").bold().foregroundStyle(Color.gul) }
                     if !p.synfart { Text("Ikke synfart").bold().foregroundStyle(Color.gul) }
                     if k.hinder == .helseNei { Text("Klokka har ikke lov til å bruke Helse. Da kan den sovne når armen er nede. Se på den ofte.").foregroundStyle(Color.gul) }
+                    if Volum.naa < 0.7 && !k.rolig { Text("Lyden er lav. Skru den opp under «Lyd og risting».").bold().foregroundStyle(Color.gul) }
+                    Text(k.rolig ? "Klokka rister rolig." : "Klokka rister kraftigst når «Tydelig» er på: Innstillinger, «Lyd og følbar respons».")
+                    Knapp(tekst: "Lyd og risting", ikon: "bell.fill", farge: Color(white: 0.25)) { k.varsling() }
                     Text("Mens du løper:\nVri hjulet for å bytte bilde.\nDra mot venstre for hjelp.").foregroundStyle(.secondary)
+                    if let t = k.slaattAv { Text(t).foregroundStyle(.secondary) }
                     Text(p.kreditering).font(.system(.caption2, design: .rounded)).foregroundStyle(.secondary)
                 }
             }

@@ -1,13 +1,5 @@
 import Foundation
 
-/// Hvordan klokka sier fra. Hvert varsel har sin egen risting og sine egne pip.
-public enum Varsel: String, Sendable {
-    case start
-    case post
-    case maal
-    case feil // feil post, GPS-en er borte, eller feil vei
-}
-
 /// Svaret fra O-kart.
 public struct Nettsvar: Sendable {
     public let status: Int
@@ -40,7 +32,8 @@ public protocol Verden: AnyObject {
     var naa: Int64 { get } // millisekunder siden 1970
     func vent(_ ms: Int64) async
     func hent(_ sti: String, _ innhold: Data?) async -> Nettsvar? // nil når klokka ikke når fram
-    func varsle(_ v: Varsel)
+    func varsle(_ v: Varsel, kraftig: Bool)
+    func stille()
     func gps(_ paa: Bool)
 
     var maaSpoerre: Bool { get } // har ikke løperen svart på posisjon og Helse ennå?

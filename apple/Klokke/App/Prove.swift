@@ -62,6 +62,7 @@ final class Prove {
         if navn == "klar-uten" || navn == "lov" { return true }
         staa(3)
         if navn == "klar" { return true }
+        if navn == "varsling" { k.varsling(); return true }
         k.begynn()
         switch navn {
         case "strekket": til(1); til(2); til(3); staa(4)

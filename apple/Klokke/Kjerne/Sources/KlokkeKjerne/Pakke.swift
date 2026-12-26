@@ -33,7 +33,8 @@ public struct Pakke: Sendable {
     public let synfart: Bool
     public let pass: String
     public let om: [String]
-    public let kanSeKart: Bool // får løperen zoome og flytte på kartet? Den som lager løypa, bestemmer
+    public let kanSeKart: Bool // «Se på kartet» er lov. Den som lager løypa, kan slå det av. «Vis veien tilbake» kan ingen slå av
+    public let kanSeSeg: Bool // og «Her er jeg»
 
     public var steder: [Sted] { return loype.steder }
     public var rekke: Bool { return loype.rekke }
@@ -69,7 +70,8 @@ public struct Pakke: Sendable {
         synfart = r.synfart == 1
         pass = r.pass
         om = r.om
-        kanSeKart = r.zoom != 0
+        kanSeKart = r.se != 0 // bare tallet 0 slår av. Mangler feltet, er pakken laget før det fantes
+        kanSeSeg = r.her != 0
     }
 
     private struct Utgave: Decodable {
@@ -104,7 +106,8 @@ public struct Pakke: Sendable {
         let synfart: Int
         let pass: String
         let om: [String]
-        let zoom: Int?
+        let se: Int?
+        let her: Int?
     }
 }
 

@@ -1,43 +1,44 @@
 import AVFoundation
 import KlokkeKjerne
+import SwiftUI
 import UserNotifications
 import WatchKit
 
-/// Risting og pip. Lydene er de samme som på telefonen (felles/lyd). Klokka har bare noen faste måter å riste på, så hvert varsel har sin.
+/// Risting og pip. watchOS lar ingen app stille styrken på ristingen, og har ikke Core Haptics. Derfor brukes de kraftigste av Apples ferdige rist, så tett klokka tar imot dem.
 @MainActor
 final class Signal {
     private let ko = DispatchQueue(label: "lyd")
+    private let lyd = Lyd()
+    private var gang: Task<Void, Never>?
 
-    private func rist(_ v: Varsel) -> [WKHapticType] {
-        switch v {
-        case .start: return [.start]
-        case .post: return [.success, .success]
-        case .maal: return [.notification, .notification, .success]
-        case .feil: return [.failure, .failure]
-        }
-    }
-
-    func gi(_ v: Varsel) {
-        let alle = rist(v)
-        Task {
-            for (i, r) in alle.enumerated() {
-                if i > 0 { try? await Task.sleep(for: .milliseconds(700)) }
-                WKInterfaceDevice.current().play(r)
+    func gi(_ q: Varselplan) {
+        gang?.cancel()
+        let start = ContinuousClock.now
+        gang = Task {
+            for n in 0..<q.runder {
+                for r in q.rist {
+                    try? await Task.sleep(until: start + .milliseconds(n * q.ms + r.ms), clock: .continuous)
+                    if Task.isCancelled { return }
+                    WKInterfaceDevice.current().play(Signal.type(r.rist))
+                }
             }
         }
-        guard let fil = Bundle.main.url(forResource: v.rawValue, withExtension: "wav") else { return }
-        ko.async { Signal.spill(fil) }
+        ko.async { [lyd] in lyd.spill(q) }
     }
 
-    /// Kjøres i sin egen kø, så lyden aldri holder igjen GPS-en.
-    private nonisolated static func spill(_ fil: URL) {
-        let lyd = AVAudioSession.sharedInstance()
-        try? lyd.setCategory(.playback, options: [.duckOthers]) // høres også når klokka står på lydløs, og musikk dempes bare litt
-        try? lyd.setActive(true)
-        if let s = try? AVAudioPlayer(contentsOf: fil), s.play() {
-            Thread.sleep(forTimeInterval: s.duration + 0.05)
+    func stille() {
+        gang?.cancel()
+        gang = nil
+        ko.async { [lyd] in lyd.stopp() }
+    }
+
+    private static func type(_ r: Rist) -> WKHapticType {
+        switch r {
+        case .lett: return .retry
+        case .opp: return .success
+        case .dunk: return .notification
+        case .lang: return .failure
         }
-        try? lyd.setActive(false, options: .notifyOthersOnDeactivation)
     }
 
     // ---------- når løperen har sagt nei til Helse ----------
@@ -48,8 +49,80 @@ final class Signal {
     func melding(_ v: Varsel) {
         let m = UNMutableNotificationContent()
         m.title = "O-kart"
-        m.body = ["start": "Løpet er i gang.", "post": "Posten er tatt.", "maal": "Du er i mål!"][v.rawValue] ?? "Se på klokka."
+        switch v {
+        case .start: m.body = "Løpet er i gang."
+        case .post: m.body = "Posten er tatt."
+        case .maal: m.body = "Du er i mål!"
+        case .feil: m.body = "Feil post."
+        case .borte: m.body = "GPS-en er borte. Bruk kartet."
+        case .feilVei: m.body = "Feil vei. Snu!"
+        case .framme: m.body = "Du er framme."
+        }
         m.sound = .default
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "lop", content: m, trigger: nil))
+    }
+}
+
+/// Lyden. Brukes bare fra sin egen kø, så den aldri holder igjen GPS-en.
+private final class Lyd: @unchecked Sendable {
+    private var spiller: AVAudioPlayer?
+
+    func spill(_ q: Varselplan) {
+        let okt = AVAudioSession.sharedInstance()
+        try? okt.setCategory(.playback, options: [.duckOthers]) // høres også når klokka står på lydløs. Musikk dempes bare litt
+        try? okt.setActive(true)
+        spiller?.stop()
+        spiller = try? AVAudioPlayer(data: q.wav())
+        spiller?.volume = 1
+        spiller?.numberOfLoops = q.runder - 1
+        spiller?.play()
+    }
+
+    func stopp() {
+        guard spiller != nil else { return }
+        spiller?.stop()
+        spiller = nil
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+}
+
+/// Apples egen knapp for lydstyrken. En app kan ikke skru opp selv, så løperen gjør det her med hjulet.
+struct Volum: WKInterfaceObjectRepresentable {
+    static var naa: Double { return Double(AVAudioSession.sharedInstance().outputVolume) }
+
+    func makeWKInterfaceObject(context: Context) -> WKInterfaceVolumeControl { return WKInterfaceVolumeControl(origin: .local) }
+    func updateWKInterfaceObject(_ o: WKInterfaceVolumeControl, context: Context) { o.focus() }
+}
+
+/// Kraftig eller rolig, prøve hvordan det kjennes, og hvordan klokka stilles så det blir sterkest.
+struct Varslingen: View {
+    let k: Klokke
+
+    var body: some View {
+        Side(kryss: { k.lukk() }, tittel: "Lyd og risting") {
+            HStack(spacing: 6) {
+                velg("Kraftig", !k.rolig) { k.rolig = false }
+                velg("Rolig", k.rolig) { k.rolig = true }
+            }
+            Knapp(tekst: k.varsler ? "Stopp" : "Prøv", ikon: k.varsler ? "stop.fill" : "bell.and.waves.left.and.right.fill", farge: .groenn, svart: true) { k.proevVarsel() }
+            Text("Høyere lyd").font(.system(.headline, design: .rounded))
+            Text("Trykk på høyttaleren, og vri hjulet.")
+            Volum().frame(width: 60, height: 60)
+            Text("Sterkere risting").font(.system(.headline, design: .rounded))
+            Text("Åpne Innstillinger på klokka. Trykk «Lyd og følbar respons», og velg «Tydelig».")
+        }
+    }
+
+    private func velg(_ t: String, _ paa: Bool, _ gjor: @escaping () -> Void) -> some View {
+        Button(action: gjor) {
+            VStack(spacing: 2) {
+                Image(systemName: paa ? "checkmark.circle.fill" : "circle")
+                Text(t).font(.system(.headline, design: .rounded)).minimumScaleFactor(0.6).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(paa ? Color.knapp : Color(white: 0.22), in: RoundedRectangle(cornerRadius: 14))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(paa ? .isSelected : [])
     }
 }

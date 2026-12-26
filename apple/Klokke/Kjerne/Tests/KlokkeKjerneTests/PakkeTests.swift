@@ -35,9 +35,11 @@ final class PakkeTests: XCTestCase {
 
     func testBareDenSomLagerLoypaKanSperreKartet() throws {
         let q = try okk().json
-        XCTAssertTrue(try Pakke(json: q).kanSeKart) // mangler feltet, er det tillatt
-        XCTAssertTrue(try Pakke(json: endret(q) { $0["zoom"] = 1 }).kanSeKart)
-        XCTAssertFalse(try Pakke(json: endret(q) { $0["zoom"] = 0 }).kanSeKart)
+        let p = try Pakke(json: q)
+        XCTAssertTrue(p.kanSeKart && p.kanSeSeg) // mangler feltet, er det tillatt
+        let av = try Pakke(json: endret(q) { $0["se"] = 0; $0["her"] = 0 }), paa = try Pakke(json: endret(q) { $0["se"] = 1; $0["her"] = 1 })
+        XCTAssertFalse(av.kanSeKart || av.kanSeSeg)
+        XCTAssertTrue(paa.kanSeKart && paa.kanSeSeg)
     }
 
     func testEnOdelagtPakkeBrukesIkke() throws {
