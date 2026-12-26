@@ -1,6 +1,8 @@
 # iPhone og Apple Watch
 
-Først kommer måleappen, «O-kart måling». Den svarer på ett spørsmål: **lar en iPhone en app følge GPS-en, pipe og riste i en hel time med telefonen låst i lomma?** Den gjør det samme som måleappen for Android.
+Selve appen for iPhone ligger i `Okart/`. Se `Okart/les-meg.md`, og `Okart/til-app-store.md` for det som må gjøres hos Apple. Klokkeappen kommer i `Klokke/`.
+
+Resten av denne siden handler om måleappen, «O-kart måling». Den svarer på ett spørsmål: **lar en iPhone en app følge GPS-en, pipe og riste i en hel time med telefonen låst i lomma?** Den gjør det samme som måleappen for Android.
 
 1. [Til den som prøver](#til-den-som-prøver)
 2. [Til den som eier Apple-kontoen](#til-den-som-eier-apple-kontoen)
@@ -72,7 +74,7 @@ Alt gjøres i nettleseren, og det tar omtrent en halvtime. Du trenger ingen Mac,
 
 4. Slett filen fra nedlastingsmappen når alt virker. Må du ha en ny, lager du en ny nøkkel.
 
-**7. Send appen.** Åpne «Actions», «apple-testflight» og «Run workflow», og la «main» stå. Det tar rundt fem minutter. Etter 10 til 30 minutter til ligger bygget under «TestFlight» i App Store Connect.
+**7. Send appen.** Åpne «Actions», «apple-testflight» og «Run workflow», la «main» stå, og velg `maaling`. Det tar rundt fem minutter. Etter 10 til 30 minutter til ligger bygget under «TestFlight» i App Store Connect.
 
 **8. Gi bygget til testeren** ([Apples oppskrift](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers/))
 1. Åpne appen i App Store Connect, og trykk «TestFlight».

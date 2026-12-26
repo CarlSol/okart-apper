@@ -1,0 +1,92 @@
+# O-kart-appen for iPhone
+
+Appen viser nettsiden `https://omap.stromberg.no`. Når et løp starter, følger appen løperen med telefonen låst: den tar imot GPS-en, avgjør når en post er tatt, piper, rister og lagrer. Avtalen med siden står i `felles/bro/bro.md`, og oppførselen er den samme som på Android (`android/okart/`).
+
+**Posisjonen, sporet og tidene blir på telefonen.** Appen har ingen kode som sender noe. Bare nettsiden bruker nettet.
+
+Det eieren må gjøre hos Apple, og teksten til butikken, står i `til-app-store.md`.
+
+## Prøv appen på en iPhone
+Prøveutgaven heter «O-kart prøve» og kommer i TestFlight, slik det står i `apple/les-meg.md`. Du trenger iOS 16 eller nyere. **Hold på ikonet**, så kommer tre valg:
+
+| Valg | Hva |
+|---|---|
+| Prøveløype | Tre poster rundt der du står, uten innlogging. Gå ut på en bane eller i en park |
+| Prøv ristingen | Lås telefonen, og merk deg hvilke av tre prøver som rister. Tar ett minutt |
+| Prøv broen | Alle kallene mellom siden og appen |
+
+**Dette må prøves på en ekte telefon**, for simulatoren kan ikke vise det:
+1. «Prøv ristingen»: ved ett, to eller tre pip? Svaret avgjør hvilken måte vi beholder.
+2. Hører du varselet i lomma, ute, med musikk på og bryteren på lydløs?
+3. Går løpet en hel time med telefonen låst, og hvor mye batteri går med?
+4. Blir postene tatt i tett skog?
+5. Stå stille i fem minutter midt i løpet, og gå så til neste post. Blir den tatt som vanlig? (Se «Strøm».)
+6. Sveip bort appen midt i et løp. Kommer «Telefonen stoppet O-kart», og går løpet videre når du åpner den?
+
+## Lyd og risting
+| | Kraftig (vanlig) | Rolig |
+|---|---|---|
+| Post | Raske, lyse pip, og to og to støt | Én gang |
+| Feil post | Lange, mørke toner nedover, og ett langt støt | Én gang |
+| Mål | Toner oppover til en lang, og tre korte støt og ett langt | Én gang |
+
+Kraftig gjentas i omtrent ti sekunder. Det slutter før når løperen er 20 meter videre, tar på skjermen eller åpner appen. Lyden er så høy som en fil kan gi, og over fire desibel høyere enn den vanlige. Løperen velger «Rolige varsler» i innstillingene på telefonen, under O-kart. Er lyden under 70 %, sier appen fra øverst på skjermen før start.
+
+**Dette tillater ikke iPhone:**
+- **Skru opp lyden.** Bare løperen kan det. Appen kan bare si fra.
+- **Stoppe musikken** når appen ikke synes. Den blir dempet så lenge varselet går.
+- **Egen risting med telefonen låst.** Core Haptics, der vi velger styrke og lengde selv, [virker bare når appen er på skjermen](https://developer.apple.com/forums/thread/676629).
+- **Kraftigere risting i et varsel.** Da er det telefonens egen risting, med fast styrke, og den kan være slått av i innstillingene. Derfor kommer varselet igjen hvert tredje sekund.
+- **Bryte gjennom «lyden er av».** Det krever en egen tillatelse fra Apple («Critical Alerts»), som er for helse og fare.
+- **Bestemme hvor varselet kommer.** Har løperen Apple Watch på armen og telefonen låst, rister klokka i stedet.
+
+Appen bruker derfor alt på en gang når telefonen er låst: lyd, varsler og telefonens egen risting. Apple sier ikke om den siste virker da. Er svaret i prøven nei, tar vi den bort. Fra iOS 26 finnes også AlarmKit, som ringer til noen trykker. Den er ikke brukt: den må slås av for hver post.
+
+## Når telefonen stopper appen
+Løpet lagres hvert sekund. Så lenge det går, ligger det et varsel klart 90 sekunder fram i tid, og det skyves på hele veien. Stopper telefonen appen, kommer det av seg selv: «Telefonen stoppet O-kart». Åpner løperen appen, går løpet videre der det var, og tiden imellom står i resultatet. Starter telefonen appen selv, prøver den å gå videre uten at noen gjør noe. Om iPhone gjør det, må prøves.
+
+## Strøm
+GPS-en jobber fullt når løperen er i bevegelse. En post skal aldri gå tapt for å spare strøm.
+
+| Når | Hva appen gjør |
+|---|---|
+| Løperen har stått stille i to minutter, og målingene er gode | Ber om ti meters nøyaktighet. Målingene kommer like ofte. Full igjen etter 12 meter, eller ved den første dårlige målingen |
+| GPS-en har lett i ti minutter uten å finne noe | Hviler halve tiden |
+| Appen synes ikke | Sender ingenting til siden |
+| Et løp er glemt i tolv timer | Avslutter det |
+
+`strom.sh` måler dette i simulatoren, og tabellen ligger i kjøringen på GitHub. Den viser hva appen ber telefonen om, ikke hvor mye batteri som går med.
+
+## Slik er den laget
+| Fil | Hva |
+|---|---|
+| `Kjerne/` | Broen, løpet, lagringen, ordene, lydene og sparingen. Ingenting fra Apple, så alt prøves på Linux: `swift test --package-path apple/Okart` |
+| `App/Skall.swift` | Skjermen: nettvisningen, låsen på broen, spørsmålene, og beskjeden når det ikke er nett |
+| `App/Motor.swift` | Løpet på telefonen: klokka, GPS-en, varslene og lagringen |
+| `App/Steder.swift`, `Signal.swift`, `Varsler.swift` | Posisjonen, lyden og ristingen, og varslene |
+| `App/Proveside.swift` | Prøvesidene og ristprøven. Bare i prøveutgaven |
+| `App/Krok.swift` | Valgene og loggen til prøvene i simulator. Tom i utgavene som sendes ut |
+| `Okart.xcodeproj` | Skrevet for hånd. Mappene er med hele, så en ny fil blir med av seg selv |
+
+| Utgave | Til | Prøvesider | Nummer |
+|---|---|---|---|
+| `Debug` | Simulatoren | Ja | 0.9 |
+| `Prove` | TestFlight | Ja | 0.9. Kan ikke sendes til App Store ved en feil |
+| `Release` | App Store | Nei | 1.0 |
+
+**Hvem får bruke broen:** bare `https://omap.stromberg.no`, og bare siden selv, ikke en ramme i den. iPhone lar ikke nettvisningen åpne andre adresser (`WKAppBoundDomains`), `Skall` ser etter for hver side og hver melding, og alt annet åpnes i nettleseren. Den samme låsen er det som lar siden virke uten nett.
+
+**Skal posisjonen en gang sendes til en trener eller en forelder**, kobles det på ett sted: listen `mottakere` i `Motor.swift`. Alt i den får hver måling, også med telefonen låst. Den som sender, må ha sin egen kø, og løpet skal gå likt uten nett. Før det slippes, må punktene om barn og posisjon i `til-app-store.md` være på plass.
+
+## Klokka i samme pakke
+**`apple/Okart/` og prosjektfilen eies av den som lager iPhone-appen. `apple/Klokke/` eies av den som lager klokkeappen.** Trenger klokka noe nytt i prosjektfilen, sier du fra.
+
+Prosjektfilen har alt et mål for klokka, `OkartKlokke`, slått av til koden er flettet inn. Det tar disse fra `apple/Klokke/`: `App/` (alle filene), `Kjerne/` (pakken `KlokkeKjerne`), `Info.plist` og `Klokke.entitlements`. Reglene og lydene er også med. Id-en er `no.stromberg.okart.watchkitapp`, og utgaven og navnet følger iPhone-appen.
+
+Når begge er i samme gren: kjør `bash apple/Okart/klokke.sh`, og lagre endringen i prosjektfilen. Fra da av bygges og pakkes klokka sammen med appen. `klokke-prove.sh` prøver dette ved hver endring, med en tom klokkeapp så lenge den ekte ikke er her.
+
+## Prøvene
+`.github/workflows/okart-iphone.yml` gjør alt dette ved hver endring:
+- **Kjernen på Linux:** alle kallene i `bro.json`, alle løpene i `felles/fasit/`, og et løp som stoppes på hvert tredje sekund.
+- **Simulator med iOS 26 og 27** (`prov.sh`): spørsmålene om lov, broen, fremmede steder, et helt løp med telefonen låst, et der appen stoppes midt i, et der nettsiden krasjer, og alt uten nett. Bildene ligger under kjøringen.
+- **Pakken** (`pakke.sh`): begge utgavene, og at ingenting fra prøvene er med i den til App Store.
