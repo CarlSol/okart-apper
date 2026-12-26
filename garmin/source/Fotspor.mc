@@ -74,8 +74,11 @@ class Fotspor {
     var feilVei as Boolean = false;
     var gjetter as Boolean = false; // mellom løperen og sporet er det et stykke klokka ikke så henne gå
     var runde as Number = 0; // så mange meter kortere blir veien om løperen hopper over runden hun står i begynnelsen av. 0 når det ikke er noen
+    var lopt as Float = 0.0; // så langt løperen har løpt. Blir aldri kortere, heller ikke på veien tilbake
     var x as Float = 0.0; // den siste målingen vi trodde på
     var y as Float = 0.0;
+    private var _telX as Float = 0.0; // hit er meterne talt
+    private var _telY as Float = 0.0;
     private var _p as Pakke;
     private var _steg as Float = SPOR_STEG;
     private var _ved as Array<Float> = [] as Array<Float>; // meter fra start der hver del begynner
@@ -239,6 +242,16 @@ class Fotspor {
         x = ax;
         y = ay;
         _tid = tid;
+        if (antall == 0) {
+            _telX = ax;
+            _telY = ay;
+        }
+        var bit = Regning.avstand(ax, ay, _telX, _telY);
+        if (bit >= 8.0) { // kortere enn dette kan være GPS-en som skjelver
+            lopt += bit;
+            _telX = ax;
+            _telY = ay;
+        }
         return svar;
     }
 
@@ -529,7 +542,7 @@ class Fotspor {
     // ---------- når appen stopper midt i ----------
     //! Det som må lagres i tillegg til delene
     function tilstand() as Array {
-        return [antall, lengde, poster, loypa, mot, maal, _maalMeter, _steg, _ved, x, y, gjetter];
+        return [antall, lengde, poster, loypa, mot, maal, _maalMeter, _steg, _ved, x, y, gjetter, lopt, _telX, _telY];
     }
 
     function fortsett(t as Array, stedene as Array<Array<Number>>) as Void {
@@ -545,6 +558,9 @@ class Fotspor {
         x = t[9] as Float;
         y = t[10] as Float;
         gjetter = t[11] as Boolean;
+        lopt = t[12] as Float;
+        _telX = t[13] as Float;
+        _telY = t[14] as Float;
         deler = stedene;
         skitten = deler.size();
         _lavest = antall - 1;

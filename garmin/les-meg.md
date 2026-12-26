@@ -7,7 +7,7 @@ Den er laget for Forerunner 965 og 265. Den bygges også for 165, 255, 265S, 570
 ## Slik brukes den
 1. Klokka viser fire sifre. Løperen skriver dem på løypesiden på telefonen, og løypa og kartet kommer over.
 2. «Se deg for» sier hva som er farlig, om kartet er synfart, og hvem som har laget det. Etterpå trengs verken telefon eller dekning.
-3. Start begynner løpet når GPS-en er klar. Opp og ned bytter mellom strekket, posten, hele løypa og bare tall.
+3. Start begynner løpet når GPS-en er klar. Opp og ned bytter mellom strekket, posten, hele løypa, bare tall og fire sider med tider.
 4. Klokka rister og piper ved riktig post, ved feil post, i mål og når GPS-en er borte, også når skjermen er av. Riktig og feil post gjentas til løperen trykker på en knapp eller er på vei videre, men høyst i ti sekunder.
 5. Start under løpet gir «Jeg er ved posten», «Se på kartet», «Her er jeg», «Vis veien tilbake», «Hopp over posten» og «Avslutt». Trykk på skjermen gjør ingenting under løpet, unntatt i «Se på kartet». Back avslutter aldri.
 6. Etterpå kommer tid per strekk, og turen kan lagres som en løpeøkt med én runde per post.
@@ -16,6 +16,16 @@ Den er laget for Forerunner 965 og 265. Den bygges også for 165, 255, 265S, 570
 Mønstrene står i `felles/lyd/varsler.md`. De er kraftige som standard. Under «Innstillinger» kan løperen velge rolige varsler, og «Prøv varslene» spiller seks toner etter hverandre, så hun kan velge den hun hører best.
 
 **Ingen app kan lage lyd eller riste når det er slått av i klokka.** Appen sier fra før start når lyd eller vibrasjon er av, og når «Ikke forstyrr» er på.
+
+### Tidene
+| Side | Hva den viser |
+|---|---|
+| Tid | Tiden fra start, tiden på strekket, klokkeslettet, meter løpt og puls |
+| Snitt | Tid per kilometer for hele løpet, for strekket og nå, og tid per post |
+| Mål | Omtrent når løperen er i mål, og hvor mange poster og meter som er igjen. Kommer når to poster er tatt |
+| Strekk | De siste strekkene, og om det siste tok mye lenger tid enn vanlig |
+
+Reglene står i `felles/tider/les-meg.md`, og er like i alle appene. Under «Innstillinger», «Sider under løpet», velger løperen hvilke sider hun vil ha. Pulsen kommer fra klokka uten noen ny tillatelse, og vises bare.
 
 ### Se på kartet
 Hold inne Opp, eller velg «Se på kartet». Tegnene i kanten viser hva knappene gjør.
@@ -48,6 +58,7 @@ Stopper appen midt i løpet, går det videre når den åpnes igjen. Er det gått
 |---|---|
 | `source/Postlop.mc`, `Pakke.mc`, `Plass.mc` | Reglene, løypa og fra GPS til kart. Prøves også uten Garmins program |
 | `source/Fotspor.mc` | Der løperen har gått, og veien tilbake. Prøves også uten Garmins program |
+| `source/Tider.mc` | Tallene på tidssidene. Prøves også uten Garmins program |
 | `source/Klokke.mc` | Hele appen uten skjermen: hva knappene gjør, hentingen og løpet |
 | `source/Skjerm.mc`, `Skrift.mc`, `Kart.mc`, `Utsnitt.mc` | Det skjermen viser, og hvilken del av kartet |
 | `source/Lager.mc` | Det som ligger på klokka når appen er lukket |

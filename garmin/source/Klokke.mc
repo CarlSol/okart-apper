@@ -37,7 +37,8 @@ enum {
     S_FRAMME = 23,
     S_INNST = 24, // innstillinger
     S_PROV = 25, // «Prøv varslene»
-    S_SPILLER = 26 // de seks tonene etter hverandre
+    S_SPILLER = 26, // de seks tonene etter hverandre
+    S_SIDER = 27 // sidene løperen vil ha under løpet
 }
 
 //! Det løperen kan se på under løpet
@@ -45,7 +46,12 @@ enum {
     V_STREKK = 0,
     V_POST = 1,
     V_HELE = 2,
-    V_TALL = 3
+    V_TALL = 3,
+    V_TID = 4,
+    V_SNITT = 5,
+    V_MAAL = 6,
+    V_FORRIGE = 7,
+    VISNINGER = 8
 }
 
 //! Knappene
@@ -115,6 +121,11 @@ class Klokke {
     var sted as Array<Float>? = null; // [x, y, feil]
     var stedTid as Number = 0;
     var rader as Array<Array<Number>> = [] as Array<Array<Number>>; // tid per strekk
+    var strekkene as Array<Array<Numeric>> = [] as Array<Array<Numeric>>; // det samme under løpet, se Tider.strekk
+    var forsinket as Number = 0;
+    var strekkMeter as Float = 0.0; // så langt var hun løpt da forrige post ble tatt
+    private var _nyeste as Array<Array<Numeric>> = [] as Array<Array<Numeric>>; // [tid, meter] hvert femte sekund det siste halve minuttet, til farten nå
+    private var _uten as Number = 0; // sidene løperen har tatt bort, én bit hver
     var gpsBorte as Boolean = false;
     var visning as Number = V_STREKK;
     var post as Number = 0; // den det gjelder på «Post tatt» og «Feil post»
@@ -171,6 +182,8 @@ class Klokke {
         kart = new Kart(self);
         Storage.deleteValue("eldre13"); // de første utgavene spurte om alder og husket svaret
         Lager.ryddSpor();
+        var uten = Storage.getValue("uten");
+        _uten = uten instanceof Number ? uten : 0;
         if (!fortsett()) {
             meny();
         }
@@ -621,6 +634,7 @@ class Klokke {
                 meny();
                 break;
             case S_PROV:
+            case S_SIDER:
                 gaa(S_INNST);
                 break;
             case S_SPILLER:
@@ -687,8 +701,16 @@ class Klokke {
             return ut;
         }
         if (s == S_INNST) {
+            ut.add(new Valg("Sider under løpet", "velg hva du vil bla i", :sider, 0));
             ut.add(new Valg("Varsler", Varsel.rolig() ? "rolige" : "kraftige", :rolig, 0));
             ut.add(new Valg("Prøv varslene", "finn den lyden du hører best", :prov, 0));
+            return ut;
+        }
+        if (s == S_SIDER) {
+            var navn = ["", "Kart: posten", "Kart: hele løypa", "Neste post", "Tid", "Snitt", "Mål", "Strekk"] as Array<String>;
+            for (var v = 1; v < VISNINGER; v++) {
+                ut.add(new Valg(navn[v], (_uten & (1 << v)) == 0 ? "er med" : "er tatt bort", :side, v));
+            }
             return ut;
         }
         if (s == S_PROV) {
@@ -769,6 +791,12 @@ class Klokke {
             gaa(S_SEDEG);
         } else if (hva == :innst) {
             gaa(S_INNST);
+        } else if (hva == :sider) {
+            gaa(S_SIDER);
+        } else if (hva == :side) {
+            _uten = _uten ^ (1 << n);
+            Storage.setValue("uten", _uten);
+            valg = linjer(S_SIDER);
         } else if (hva == :rolig) {
             Varsel.settRolig(!Varsel.rolig());
             Varsel.gi(Varsel.POST);
@@ -1185,6 +1213,12 @@ class Klokke {
                 _igjenHva = -1;
             }
         }
+        if (iGang() && fot != null && (_nyeste.size() == 0 || naa() - _nyeste[_nyeste.size() - 1][0] >= 5000)) {
+            _nyeste.add([naa(), (fot as Fotspor).lopt] as Array<Numeric>);
+            if (_nyeste.size() > 7) {
+                _nyeste = _nyeste.slice(1, null) as Array<Array<Numeric>>;
+            }
+        }
         if (skjerm == S_SPILLER && t - fra >= 2000) {
             spiller++;
             if (spiller >= Varsel.TONER.size()) {
@@ -1264,6 +1298,8 @@ class Klokke {
         var f = new Fotspor(pakke as Pakke);
         f.gaatt((sted as Array<Float>)[0], (sted as Array<Float>)[1], _t0);
         fot = f;
+        strekkMeter = 0.0;
+        nyeStrekk();
         gpsBorte = false;
         _gpsFra = _t0;
         okt.start();
@@ -1277,14 +1313,19 @@ class Klokke {
         return !(pakke as Pakke).rekke;
     }
 
+    //! Vil løperen ha denne siden? Det første kartet er alltid med
+    function harSide(v as Number) as Boolean {
+        return v == foersteVisning() || (_uten & (1 << v)) == 0;
+    }
+
     private function foersteVisning() as Number {
         return fri() ? V_HELE : V_STREKK;
     }
 
     private function blaMellom(ned as Number) as Void {
         do {
-            visning = (visning + ned + 4) % 4;
-        } while (fri() && visning < V_HELE || visning == V_POST && har.size() == 0);
+            visning = (visning + ned + VISNINGER) % VISNINGER;
+        } while (fri() && visning < V_HELE || visning == V_POST && har.size() == 0 || !harSide(visning));
     }
 
     function videre() as Void {
@@ -1297,6 +1338,23 @@ class Klokke {
         } else {
             meny();
         }
+    }
+
+    //! Regnes ut når en post er tatt, og ikke hvert sekund
+    private function nyeStrekk() as Void {
+        strekkene = Tider.strekk(pakke as Pakke, lop as Postlop);
+        forsinket = Tider.forsinket(strekkene);
+        _nyeste = [] as Array<Array<Numeric>>;
+    }
+
+    //! Millisekunder per kilometer akkurat nå, eller -1
+    function snittNaa() as Number {
+        var n = _nyeste.size();
+        if (n < 4) {
+            return -1;
+        }
+        var m = (_nyeste[n - 1][1] - _nyeste[0][1]).toFloat();
+        return m < 25.0 ? -1 : ((_nyeste[n - 1][0] - _nyeste[0][0]) / m * 1000.0).toNumber();
     }
 
     private function skjedde(h as Array<Number>) as Void {
@@ -1321,6 +1379,8 @@ class Klokke {
             }
         }
         strekktid = l.tid[i] - forrige;
+        strekkMeter = fot == null ? 0.0 : (fot as Fotspor).lopt;
+        nyeStrekk();
         okt.runde();
         if (fot != null && hva == HENDT_POST) {
             (fot as Fotspor).tatt(i);
@@ -1443,7 +1503,7 @@ class Klokke {
         if (viserVei()) {
             return veiVis == 0 ? null : _veikart;
         }
-        if (lop == null || skjerm == S_RESULTAT || skjerm == S_LAGRE || visning == V_TALL) {
+        if (lop == null || skjerm == S_RESULTAT || skjerm == S_LAGRE || visning >= V_TALL) {
             return null;
         }
         return lopskart(visning);
@@ -1452,7 +1512,7 @@ class Klokke {
     //! Kartet under løpet
     private function lopskart(v as Number) as Utsnitt {
         var q = d as Dictionary;
-        if (v == V_TALL) {
+        if (v >= V_TALL) {
             v = foersteVisning();
         }
         if (v == V_HELE) {
@@ -1540,6 +1600,7 @@ class Klokke {
             alt.add(_sist);
             alt.add(l.tilstand() as Storage.ValueType);
             alt.add(l.slutt != null);
+            alt.add(strekkMeter);
             Lager.sett("lop", alt, (pakke as Pakke).id);
         }
         var f = fot;
@@ -1582,6 +1643,8 @@ class Klokke {
         lop = p;
         _startet = t[1] as Number;
         _sist = t[2] as Number;
+        strekkMeter = t.size() > 5 ? t[5] as Float : 0.0;
+        nyeStrekk();
         if (t[4] as Boolean) {
             (fot as Fotspor).slutt();
             gaa(S_RESULTAT);

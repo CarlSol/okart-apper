@@ -1,3 +1,4 @@
+import Toybox.Activity;
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
@@ -37,7 +38,7 @@ class Skjerm extends WatchUi.View {
         var s = a.skjerm;
         var d = a.d;
         if (a.valg != null) {
-            liste(s == S_MENY ? "O-kart" : (s == S_VALG ? "Løpet går" : (s == S_HVILKEN ? "Hvilken post?" : (s == S_HVOR ? "Hvor vil du?" : (s == S_INNST ? "Innstillinger" : (s == S_PROV ? "Prøv varslene" : "Ferdig"))))), a.valg as Array<Valg>, a.nr);
+            liste(s == S_MENY ? "O-kart" : (s == S_VALG ? "Løpet går" : (s == S_HVILKEN ? "Hvilken post?" : (s == S_HVOR ? "Hvor vil du?" : (s == S_INNST ? "Innstillinger" : (s == S_PROV ? "Prøv varslene" : (s == S_SIDER ? "Sider under løpet" : "Ferdig")))))), a.valg as Array<Valg>, a.nr);
         } else if (s == S_VENTER) {
             tekst("", "", "Henter et tall …", "");
         } else if (s == S_STOPP) {
@@ -87,6 +88,8 @@ class Skjerm extends WatchUi.View {
             pila();
         } else if (s == S_LOP && a.visning == V_TALL) {
             tallene();
+        } else if (s == S_LOP && a.visning > V_TALL) {
+            tidene(a.visning);
         } else {
             kartet();
         }
@@ -364,6 +367,92 @@ class Skjerm extends WatchUi.View {
             ett("Dårlig GPS", b * 0.81, b * 0.075, GUL, true);
         } else {
             ett((a.fri() ? "Siden sist: " : "Strekket: ") + Regning.klokke(a.naa() - sist), b * 0.81, b * 0.075, HVIT, false);
+        }
+    }
+
+    //! «7:40», eller en strek når vi ikke vet
+    private function per(ms as Number) as String {
+        return ms < 0 || ms > 3599000 ? "–" : Regning.klokke(ms);
+    }
+
+    //! Et lite ord og et stort tall under
+    private function felt(ord as String, tall as String, y as Float, s as Float, farge as Number) as Void {
+        ett(ord, y, _b * 0.062, SVAK, false);
+        ett(tall, y + _b * 0.035 + s * 0.52, s, farge, true);
+    }
+
+    //! To tall ved siden av hverandre
+    private function to(ord as Array<String>, tall as Array<String>, y as Float) as Void {
+        var b = _b;
+        for (var i = 0; i < 2; i++) {
+            var x = b * (i == 0 ? 0.31 : 0.69);
+            skriv(ord[i], x, y, Skrift.font(b * 0.058, false), SVAK, Graphics.TEXT_JUSTIFY_CENTER);
+            skriv(tall[i], x, y + b * 0.095, Skrift.font(b * 0.12, true), HVIT, Graphics.TEXT_JUSTIFY_CENTER);
+        }
+    }
+
+    //! Tidssidene. Reglene står i felles/tider/les-meg.md. Skjermen tegnes en gang i sekundet, som før, så de bruker ikke mer strøm
+    private function tidene(side as Number) as Void {
+        var a = _app;
+        var b = _b;
+        var l = a.lop as Postlop;
+        var p = a.pakke as Pakke;
+        var naa = a.naa();
+        var f = a.fot;
+        var meter = f == null ? 0.0 : f.lopt;
+        if (side == V_TID) {
+            var kl = System.getClockTime();
+            var puls = Activity.getActivityInfo();
+            var slag = puls == null ? null : puls.currentHeartRate;
+            ett(kl.hour + ":" + kl.min.format("%02d"), b * 0.115, b * 0.08, SVAK, false);
+            ett(Regning.klokke(naa), b * 0.32, b * 0.28, HVIT, true);
+            felt(a.fri() ? "Siden sist" : "Strekket", Regning.klokke(Tider.strekktid(l, naa)), b * 0.51, b * 0.2, LYS);
+            ett(Klokke.langt(meter) + (slag == null ? "" : "   puls " + slag), b * 0.86, b * 0.085, HVIT, true);
+        } else if (side == V_SNITT) {
+            ett("Snitt per kilometer", b * 0.115, b * 0.065, SVAK, false);
+            felt("Hele løpet", per(Tider.snitt(naa, meter)), b * 0.21, b * 0.22, HVIT);
+            to(["Strekket", "Nå"] as Array<String>, [per(Tider.snitt(Tider.strekktid(l, naa), meter - a.strekkMeter)), per(a.snittNaa())] as Array<String>, b * 0.52);
+            felt("Per post", per(Tider.perPost(p, l)), b * 0.735, b * 0.12, LYS);
+        } else if (side == V_MAAL) {
+            var m = Tider.antatt(p, l, naa);
+            ett("I mål omtrent", b * 0.115, b * 0.07, SVAK, false);
+            if (m < 0) {
+                avsnitt("Kommer når du har tatt to poster.", b * 0.34, b * 0.08, HVIT);
+            } else {
+                var kl = System.getClockTime();
+                var om = kl.hour * 60 + kl.min + (kl.sec * 1000 + m - naa + 30000) / 60000; // minutter siden midnatt
+                ett("kl. " + om / 60 % 24 + ":" + (om % 60).format("%02d"), b * 0.29, b * 0.21, HVIT, true);
+                ett("etter " + Tider.minutter(m) + " min", b * 0.46, b * 0.105, LYS, true);
+            }
+            var luft = Tider.luftIgjen(p, l);
+            if (luft < 0.0) {
+                felt("Igjen", Skrift.rent(Klokke.poster(Tider.igjen(p, l))), b * 0.6, b * 0.14, HVIT);
+            } else {
+                to(["Poster igjen", "Luftlinje igjen"] as Array<String>, [Tider.igjen(p, l).toString(), Klokke.langt(luft)] as Array<String>, b * 0.62);
+                ett("fra forrige post", b * 0.83, b * 0.055, SVAK, false);
+            }
+        } else {
+            var s = a.strekkene;
+            ett(a.forsinket > 0 ? "Forrige strekk" : "Strekkene", b * 0.115, b * 0.065, SVAK, false);
+            if (s.size() == 0) {
+                avsnitt("Kommer når du har tatt en post.", b * 0.45, b * 0.08, HVIT);
+            }
+            for (var i = 0; i < 4 && i < s.size(); i++) { // det siste øverst, og størst
+                var q = s[s.size() - 1 - i];
+                var y = b * (i == 0 ? 0.26 : 0.4 + i * 0.125);
+                var h = b * (i == 0 ? 0.17 : 0.095);
+                var hvem = p.slag[q[0] as Number] == SLAG_MAAL ? "Mål" : (p.rekke ? q[0] : p.kode[q[0] as Number]).toString();
+                skriv(hvem, b * 0.34, y, Skrift.font(h * 0.8, true), LYS, Graphics.TEXT_JUSTIFY_RIGHT);
+                skriv(Regning.klokke(q[1] as Number), b * 0.41, y, Skrift.font(h, true), i == 0 ? HVIT : SVAK, Graphics.TEXT_JUSTIFY_LEFT);
+            }
+            if (s.size() > 0) {
+                ett(a.forsinket > 0 ? "omtrent " + Regning.klokke(a.forsinket) + " mer enn vanlig" : (s.size() > 2 ? "omtrent som vanlig" : ""), b * 0.395, b * 0.065, a.forsinket > 0 ? GUL : GRONN, true);
+            }
+        }
+        if (a.gpsBorte) {
+            dc().setColor(GUL, GUL);
+            dc().fillRectangle(0, b * 0.925, b, b * 0.075);
+            ett("Dårlig GPS", b * 0.957, b * 0.05, SVART, true);
         }
     }
 

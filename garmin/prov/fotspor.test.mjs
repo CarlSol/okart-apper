@@ -1,7 +1,7 @@
 // Prøver sporet, veien tilbake og sperrene i source/ uten Garmins program.
 // node --test garmin/prov/fotspor.test.mjs
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url'; import { last } from './monkeyc.mjs';
-const sti = f => fileURLToPath(new URL(f, import.meta.url)), REGLER = JSON.parse(fs.readFileSync(sti('../../felles/fasit/regler.json'), 'utf8')), M = last(['Postlop.mc', 'Pakke.mc', 'Fotspor.mc', 'Utsnitt.mc'].map(f => sti(`../source/${f}`))), T = M.tall;
+const sti = f => fileURLToPath(new URL(f, import.meta.url)), REGLER = JSON.parse(fs.readFileSync(sti('../../felles/fasit/regler.json'), 'utf8')), M = last(['Postlop.mc', 'Pakke.mc', 'Fotspor.mc', 'Utsnitt.mc', 'Tider.mc'].map(f => sti(`../source/${f}`))), T = M.tall;
 const STEG = 100_000; // så mange små utregninger kan én måling høyst ta. Klokka stopper en app som bruker for lang tid på en gang, omtrent ved 240 000
 const LOYPE = { rekke: 1, p: [[0, 0, 0, 0], [1, 31, 3000, 0], [1, 32, 3000, 3000], [1, 33, 6000, 3000], [2, 0, 6000, 6000]] }; // desimeter
 const pakke = (mer = {}, loype = LOYPE) => M.inn({ v: 1, id: 'prove', u: 1, navn: 'Prøve', rekke: loype.rekke, g: [-300000000, 450000000, 5000, 788, 0, 0.01, 0, 5000, 0, -1111, 0, 0.002], p: loype.p, r: REGLER, ...mer });
@@ -99,3 +99,13 @@ test('på veien tilbake står løperen litt under midten, med veien videre rett 
   const d = pakke({ rute: 160, b: [] }); for (const a of [0, 1, 2.5, -2]) { const v = M.kall('Visning', 'veien', d, M.F(3000), M.F(2000), M.F(a), 454), p = M.kall(v, 'punkt', M.F(3000), M.F(2000)), f = M.kall(v, 'punkt', M.F(3000 + 500 * Math.sin(a)), M.F(2000 - 500 * Math.cos(a))); assert.ok(Math.abs(p[0] - 227) < .1 && Math.abs(p[1] - 454 * .62) < .1, `${p}`); assert.ok(Math.abs(f[0] - 227) < .1 && f[1] < p[1] - 60); }
 });
 function V(v) { return { skala: M.hent(v, 'skala') }; }
+
+// ---------- tidene under løpet ----------
+const TIDER = JSON.parse(fs.readFileSync(sti('../../felles/tider/tider.json'), 'utf8'));
+for (const e of TIDER) test(`tidene: ${e.navn}`, () => {
+  const p = M.ny('Pakke', pakke({}, e)), L = M.ny('Postlop', p), t = (n, ...v) => M.kall('Tider', n, ...v), { svar } = e; M.kall(L, 'begynn', 0);
+  for (const [i, ms, hopp] of [...e.tatt, ...(e.hoppet || []).map(q => [...q, true])].sort((a, b) => a[1] - b[1])) if (hopp) M.kall(L, 'hoppOver', i, ms); else M.kall(L, 'knapp', i, ms, null);
+  assert.equal(t('strekktid', L, e.naa), svar.strekktid); assert.equal(t('perPost', p, L), svar.perPost); assert.equal(t('igjen', p, L), svar.igjen); const omtrent = (a, b, m) => assert.ok(Math.abs(a - b) <= m, `${a} skulle vært ${b}`);
+  omtrent(t('luftIgjen', p, L), svar.luftIgjen, .1); omtrent(t('antatt', p, L, e.naa), svar.antatt, 200); const s = M.kall('Tider', 'strekk', p, L); M.steg(); omtrent(t('forsinket', M.liste('Array', s.map(q => M.liste('Numeric', [q[0], q[1], M.F(q[2])])))), svar.forsinket, 200);
+});
+test('60 poster tar ikke for lang tid å regne på', () => { const p = M.ny('Pakke', pakke({}, { rekke: 1, p: [[0, 0, 0, 0], ...Array.from({ length: 60 }, (_, i) => [1, 31 + i, (i % 10) * 900, 500 + i * 300]), [2, 0, 0, 0]] })), L = M.ny('Postlop', p); M.kall(L, 'begynn', 0); for (let i = 1; i < 60; i++) M.kall(L, 'knapp', i, i * 61_000, null); M.steg(); M.kall('Tider', 'antatt', p, L, 60 * 61_000); const a = M.steg(); assert.ok(a < 15_000, `${a}`); const s = M.kall('Tider', 'strekk', p, L); assert.equal(s.length, 59); assert.ok(M.steg() < STEG); });
