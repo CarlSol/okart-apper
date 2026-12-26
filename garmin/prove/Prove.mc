@@ -1,6 +1,7 @@
 import Toybox.Application.Storage;
 import Toybox.Communications;
 import Toybox.Lang;
+import Toybox.Math;
 import Toybox.System;
 import Toybox.Time;
 
@@ -92,7 +93,7 @@ module Prove {
             }
             return;
         }
-        Tid.sett(app.iGang() && app.skjerm == S_LOP ? _fart : 1); // bare mellom postene går det fort
+        Tid.sett(app.iGang() && app.skjerm == S_LOP ? _fart : (app.skjerm == S_VEI && _fart > 3 ? 3 : 1)); // bare mellom postene går det fort, og litt på veien tilbake
         if (Tid.epoke() - _lagret > 5) {
             _lagret = Tid.epoke();
             Storage.setValue("prove_ekstra", _lagret - Time.now().value());
@@ -101,13 +102,22 @@ module Prove {
         if (s == null || s.size() == 0) {
             return;
         }
-        var n = app.iGang() ? app.naa() / 1000 : 0;
-        if (app.iGang() && n == _sist) {
-            return;
+        var n = 0;
+        if (app.lop != null) { // også etter mål
+            n = app.naa() / 1000;
+            if (n == _sist) {
+                return;
+            }
+        } else if (app.fot != null) { // «Vis veien tilbake» fra menyen: løperen står der løpet sluttet
+            n = _sist;
         }
         _sist = n;
         var i = n * 3 < s.size() ? n * 3 : s.size() - 3;
         if (s[i + 2] >= 0) {
+            var j = i >= 9 ? i - 9 : 0;
+            var dx = (s[i + 1] - s[j + 1]) * Math.cos(s[i] / 10000000.0 * Math.PI / 180);
+            var dy = s[i] - s[j];
+            app.retning = i >= 9 ? Math.atan2(dx, dy).toFloat() : null; // dit løperen har gått de siste tre sekundene
             app.maaling([s[i] / 10000000.0d, s[i + 1] / 10000000.0d] as Array<Double>, Plass.feil(s[i + 2] as Toybox.Position.Quality));
         }
     }

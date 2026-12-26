@@ -4,9 +4,13 @@ import Toybox.Lang;
 
 // Turen slik klokka lagrer den: en vanlig løpeøkt med én runde per post. Går det galt her, skal løpet gå videre likevel.
 class Okt {
+    static var av as Boolean = false; // bare enhetsprøvene slår den av: klokka tåler ikke mange økter rett etter hverandre
     private var _s as ActivityRecording.Session?;
 
     function start() as Void {
+        if (av) {
+            return;
+        }
         try {
             var s = ActivityRecording.createSession({:name => "O-kart", :sport => Activity.SPORT_RUNNING, :subSport => Activity.SUB_SPORT_GENERIC});
             if (s.start()) {

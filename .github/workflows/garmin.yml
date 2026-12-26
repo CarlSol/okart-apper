@@ -17,4 +17,4 @@ jobs:
         with:
           persist-credentials: false
       - name: Reglene svarer likt med fasiten
-        run: node --test garmin/prov/regler.test.mjs
+        run: node --test garmin/prov/regler.test.mjs garmin/prov/fotspor.test.mjs

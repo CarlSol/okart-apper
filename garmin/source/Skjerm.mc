@@ -14,6 +14,7 @@ const ROD = 0xFF5555;
 const BLAA = 0x0055FF;
 const LILLA = 0xAA00AA;
 const GRAA = 0x555555;
+const STRIPE = 0xFF0000; // veien tilbake. Det finnes ikke noe rødt på kartet
 
 // Tegner det Klokke sier skjermen skal vise.
 class Skjerm extends WatchUi.View {
@@ -36,7 +37,7 @@ class Skjerm extends WatchUi.View {
         var s = a.skjerm;
         var d = a.d;
         if (a.valg != null) {
-            liste(s == S_MENY ? "O-kart" : (s == S_VALG ? "Løpet går" : (s == S_HVILKEN ? "Hvilken post?" : "Ferdig")), a.valg as Array<Valg>, a.nr);
+            liste(s == S_MENY ? "O-kart" : (s == S_VALG ? "Løpet går" : (s == S_HVILKEN ? "Hvilken post?" : (s == S_HVOR ? "Hvor vil du?" : "Ferdig"))), a.valg as Array<Valg>, a.nr);
         } else if (s == S_VENTER) {
             tekst("", "", "Henter et tall …", "");
         } else if (s == S_STOPP) {
@@ -77,6 +78,11 @@ class Skjerm extends WatchUi.View {
             tekst("", "Lagret", "Turen ligger i Garmin Connect, med én runde per post.", "Start: Ferdig");
         } else if (s == S_HER && a.her == null) {
             tekst("", "", "Klokka vet ikke hvor du er nå. Gå ut i det fri, og vent litt.", "Start: Tilbake");
+        } else if (s == S_FRAMME) {
+            var f = a.fot as Fotspor;
+            flate(GRONN, "Framme", f.mot == MOT_START ? "Start" : (f.mot == MOT_LOYPA ? "Løypa" : (a.pakke as Pakke).rekke ? f.mot.toString() : (a.pakke as Pakke).kode[f.mot].toString()), f.mot == MOT_LOYPA ? "Du er på streken" : "Se på kartet", f.mot == MOT_LOYPA && f.loypa.size() > 0 ? a.vedStrekk(f.loypa[0]) : "");
+        } else if (s == S_VEI && a.veiVis == 0) {
+            pila();
         } else if (s == S_LOP && a.visning == V_TALL) {
             tallene();
         } else {
@@ -254,6 +260,9 @@ class Skjerm extends WatchUi.View {
         var f = Skrift.font(b * 0.066, false);
         var alle = [] as Array<String>;
         var a = [d["pass"]];
+        if (_app.sperret().length() > 0) {
+            a.add(_app.sperret());
+        }
         a.addAll(d["om"] as Array);
         for (var i = 0; i < a.size(); i++) {
             if (i > 0) {
@@ -378,8 +387,8 @@ class Skjerm extends WatchUi.View {
             if (knapp) {
                 ett("* med knappen", b * 0.71, b * 0.055, SVAK, false);
             }
-            if (l.hjelp.size() > 0) {
-                ett("Du så hvor du var", b * (knapp ? 0.77 : 0.71), b * 0.055, SVAK, false);
+            if (l.hjelp.size() > 0 || l.vei.size() > 0) {
+                ett(l.vei.size() == 0 ? "Du så hvor du var" : (l.hjelp.size() == 0 ? "Du fikk vist veien" : "Du så hvor du var, og fikk vist veien"), b * (knapp ? 0.77 : 0.71), b * 0.055, SVAK, false);
             }
         } else {
             ett("Tid per strekk", b * 0.11, b * 0.065, SVAK, false);
@@ -403,14 +412,17 @@ class Skjerm extends WatchUi.View {
         if (v == null) {
             return;
         }
-        a.kart.klargjor();
-        a.kart.tegn(dc());
+        if (!a.drar) {
+            a.kart.klargjor();
+        }
+        v = a.kart.tegn(dc(), v);
         var p = a.pakke as Pakke;
-        var l = a.lop as Postlop;
+        var l = a.lop;
         var n = p.slag.size();
         var fri = a.fri();
-        var naa = l.neste();
-        var hele = a.visning == V_HELE || a.skjerm == S_HER && a.herErHele;
+        var veien = a.skjerm == S_VEI;
+        var naa = l == null || veien ? INGEN_POST : l.neste();
+        var hele = a.alt();
         var r = Skrift.ring(b, v.skala);
         var strek = b / 145.0 > 2.0 ? b / 145.0 : 2.0;
         var lilla = a.kart.farge(13);
@@ -423,16 +435,19 @@ class Skjerm extends WatchUi.View {
                 linje(q[i - 1], q[i], r, hele && i == naa ? strek * 1.9 : strek, strek, lilla);
             }
         }
+        if (veien) {
+            stripe(v, strek);
+        }
         for (var i = 0; i < n; i++) {
-            if (a.erMed(i)) {
-                var f = fri && l.maate[i] != TATT_IKKE ? GRAA : lilla;
+            if (a.erMed(i) && Regning.avstand(q[i][0], q[i][1], b / 2.0, b / 2.0) < b / 2.0 + r) {
+                var f = tatt(l, i) ? GRAA : lilla;
                 merke(p.slag[i], q[i], r, strek * 1.9, HVIT, !fri && i + 1 < n ? q[i + 1] : null);
                 merke(p.slag[i], q[i], r, strek, f, !fri && i + 1 < n ? q[i + 1] : null);
             }
         }
         dc().setPenWidth(1);
-        var tall = a.kart.tall;
-        var skrift = Skrift.font(Skrift.nummer(b, hele), true);
+        var tall = v.likt(a.utsnitt()) ? a.kart.tall : [] as Array<Array<Number>?>; // numrene hører til det nye utsnittet, og på veien tilbake kan det gamle stå litt til
+        var skrift = Skrift.font(Skrift.nummer(b, a.smaatt(v)), true);
         for (var i = 0; i < tall.size(); i++) {
             var t = tall[i];
             if (t != null) {
@@ -443,10 +458,10 @@ class Skjerm extends WatchUi.View {
                         skriv(ord, t[0] + x, t[1] + y, skrift, HVIT, Graphics.TEXT_JUSTIFY_CENTER);
                     }
                 }
-                skriv(ord, t[0], t[1], skrift, fri && l.maate[i] != TATT_IKKE ? GRAA : lilla, Graphics.TEXT_JUSTIFY_CENTER);
+                skriv(ord, t[0], t[1], skrift, tatt(l, i) ? GRAA : lilla, Graphics.TEXT_JUSTIFY_CENTER);
             }
         }
-        if (a.skjerm == S_HER) {
+        if (a.skjerm == S_HER || veien || a.skjerm == S_SE && a.seLoper) {
             meg(v, strek);
         }
         // tiden øverst og neste post nederst. Feltene går akkurat til ringene, for strekket fyller tre firedeler av høyden
@@ -455,11 +470,152 @@ class Skjerm extends WatchUi.View {
         dc().fillRectangle(0, 0, b, felt);
         dc().setColor(SVART, Graphics.COLOR_TRANSPARENT);
         dc().fillRectangle(0, b - felt, b, felt + 1);
-        ett(a.gpsBorte ? "Dårlig GPS" : Regning.klokke(a.naa()), felt * 0.56, b * 0.088, a.gpsBorte ? SVART : HVIT, true);
-        ett(a.skjerm == S_HER ? (a.herUte ? "Utenfor kartet" : "Her er du") : neste(), b - felt * 0.56, b * 0.085, HVIT, true);
+        if (veien) {
+            var f = a.fot as Fotspor;
+            if (f.feilVei && !a.gpsBorte) {
+                dc().setColor(ROD, Graphics.COLOR_TRANSPARENT);
+                dc().fillRectangle(0, 0, b, felt);
+            }
+            ett(a.gpsBorte ? "Venter på GPS" : (f.feilVei ? "Feil vei. Snu!" : Klokke.langt(f.igjen())), felt * 0.56, b * 0.088, a.gpsBorte || f.feilVei ? SVART : HVIT, true);
+            ett(f.gjetter ? "Se deg for. Ukjent vei" : (f.runde > 0 && !f.feilVei) ? "Start: Kortere vei" : "Til " + Skrift.rent(a.stedsnavn(f.mot)), b - felt * 0.56, b * 0.08, f.gjetter ? GUL : HVIT, true);
+        } else {
+            ett(a.gpsBorte ? "Dårlig GPS" : Regning.klokke(a.naa()), felt * 0.56, b * 0.088, a.gpsBorte ? SVART : HVIT, true);
+            ett(a.skjerm == S_SE ? (a.seKant ? "Ikke mer kart" : (["Zoom", "Opp og ned", "Sidelengs"] as Array<String>)[a.seMaate]) : (a.skjerm == S_HER ? (a.herUte ? "Utenfor kartet" : "Her er du") : neste()), b - felt * 0.56, b * 0.085, a.seKant && a.skjerm == S_SE ? GUL : HVIT, true);
+        }
+        if (a.skjerm == S_SE || a.skjerm == S_HER && p.seKart) {
+            vedKnappene(a.skjerm == S_SE ? a.seMaate : 0, a.skjerm == S_SE);
+        }
         if (v.vinkel != 0.0) {
             nord(v, r, felt);
         }
+    }
+
+    //! I postplukk er postene som er tatt, grå
+    private function tatt(l as Postlop?, i as Number) as Boolean {
+        return _app.fri() && l != null && l.maate[i] != TATT_IKKE;
+    }
+
+    //! Små tegn ved knappene, så løperen ser hva de gjør: pluss og minus, eller piler. «Ut» står ved Back
+    private function vedKnappene(maate as Number, ut as Boolean) as Void {
+        var b = _b;
+        for (var i = 0; i < 2; i++) {
+            var x = b * (i == 0 ? 0.085 : 0.135);
+            var y = b * (i == 0 ? 0.5 : 0.71);
+            var s = b * 0.028;
+            skilt(x, y);
+            if (maate == 0) {
+                dc().setPenWidth(b * 0.014);
+                dc().drawLine(x - s, y, x + s, y);
+                if (i == 0) {
+                    dc().drawLine(x, y - s, x, y + s);
+                }
+                dc().setPenWidth(1);
+            } else {
+                var k = i == 0 ? -s : s; // Opp er opp eller til venstre, og Ned er ned eller til høyre
+                dc().fillPolygon(maate == 1 ? [[x - s, y - k * 0.6], [x + s, y - k * 0.6], [x, y + k]] : [[x - k * 0.6, y - s], [x - k * 0.6, y + s], [x + k, y]]);
+            }
+        }
+        if (ut) {
+            skilt(b * 0.865, b * 0.71);
+            skriv("Ut", b * 0.865, b * 0.71, Skrift.font(b * 0.055, true), HVIT, Graphics.TEXT_JUSTIFY_CENTER);
+            bue();
+        }
+    }
+
+    private function skilt(x as Float, y as Float) as Void {
+        dc().setColor(HVIT, Graphics.COLOR_TRANSPARENT);
+        dc().fillCircle(x, y, _b * 0.059);
+        dc().setColor(SVART, Graphics.COLOR_TRANSPARENT);
+        dc().fillCircle(x, y, _b * 0.052);
+        dc().setColor(HVIT, Graphics.COLOR_TRANSPARENT);
+    }
+
+    // ---------- veien tilbake ----------
+    //! Resten av veien som en rød stripe, og prikker der klokka ikke så løperen gå. Pila ved løperen viser hvilken vei
+    private function stripe(v as Utsnitt, strek as Float) as Void {
+        var f = _app.fot as Fotspor;
+        var hopp = _app.veiVis == 2 ? 1 + (f.antall - f.maal) / 150 : 1;
+        var c = v.punkt(f.x * 10.0, f.y * 10.0);
+        var rad = [c] as Array<Array<Float>>;
+        var prikker = [f.gjetter] as Array<Boolean>; // er strekningen fram til neste punkt ukjent?
+        for (var k = f.antall - 1; k >= f.maal && k >= 0 && rad.size() < 160; k -= hopp) {
+            rad.add(v.punkt(f.px(k) * 10.0, f.py(k) * 10.0));
+            prikker.add(f.hull(k) && k > f.maal);
+        }
+        for (var runde = 0; runde < 2; runde++) {
+            var w = b(runde == 0 ? strek * 3.4 : strek * 2.0);
+            dc().setColor(runde == 0 ? HVIT : STRIPE, Graphics.COLOR_TRANSPARENT);
+            dc().setPenWidth(w);
+            for (var i = 1; i < rad.size(); i++) {
+                var p = rad[i - 1];
+                var q = rad[i];
+                if (!prikker[i - 1]) {
+                    dc().drawLine(p[0], p[1], q[0], q[1]);
+                    dc().fillCircle(q[0], q[1], w / 2.0);
+                    continue;
+                }
+                var n = (Regning.avstand(p[0], p[1], q[0], q[1]) / (strek * 6.0)).toNumber();
+                for (var j = 1; j < n && n < 60; j++) {
+                    dc().fillCircle(p[0] + (q[0] - p[0]) * j / n, p[1] + (q[1] - p[1]) * j / n, w / 2.0);
+                }
+            }
+        }
+        dc().setPenWidth(1);
+        if (_app.gpsBorte) {
+            return;
+        }
+        var s = f.sikte(25.0);
+        var d = v.punkt(s[0] * 10.0, s[1] * 10.0);
+        var a = Math.atan2(d[1] - c[1], d[0] - c[0]);
+        for (var runde = 0; runde < 2; runde++) {
+            dc().setColor(runde == 0 ? HVIT : SVART, Graphics.COLOR_TRANSPARENT);
+            var r = _b * (runde == 0 ? 0.135 : 0.12);
+            var bred = runde == 0 ? 0.52 : 0.42;
+            var inn = _b * (runde == 0 ? 0.052 : 0.06);
+            dc().fillPolygon([[c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)], [c[0] + inn * 1.3 * Math.cos(a + bred * 1.6), c[1] + inn * 1.3 * Math.sin(a + bred * 1.6)], [c[0] + inn * 1.3 * Math.cos(a - bred * 1.6), c[1] + inn * 1.3 * Math.sin(a - bred * 1.6)]]);
+        }
+    }
+
+    private function b(w as Float) as Float {
+        return w < 2.0 ? 2.0 : w;
+    }
+
+    //! Den store pila. Rett opp er rett fram. Den vises aldri når klokka ikke vet hvor løperen er
+    private function pila() as Void {
+        var a = _app;
+        var b = _b;
+        var f = a.fot as Fotspor;
+        var v = a.pil();
+        var borte = !a.brukbar();
+        if (f.feilVei && !borte) {
+            dc().setColor(ROD, ROD);
+            dc().clear();
+        }
+        var farge = f.feilVei && !borte ? SVART : HVIT;
+        ett(borte ? "Venter på GPS" : (f.feilVei ? "Feil vei. Snu!" : (f.gjetter ? "Se deg for" : (f.runde > 0 ? "Start: Kortere vei" : "Gå dit pila peker"))), b * 0.12, b * 0.08, borte ? GUL : (f.gjetter && !f.feilVei ? GUL : farge), true);
+        if (borte) {
+            avsnitt("Stå stille ute, uten tak over deg.", b * 0.42, b * 0.075);
+        } else if (v == null) {
+            avsnitt("Gå noen skritt, så finner pila retningen.", b * 0.42, b * 0.075);
+        } else {
+            var form = [[0.0, -0.24], [0.17, -0.02], [0.07, -0.02], [0.07, 0.2], [-0.07, 0.2], [-0.07, -0.02], [-0.17, -0.02]] as Array<Array<Float>>;
+            var co = Math.cos(v);
+            var si = Math.sin(v);
+            var punkter = [] as Array<Graphics.Point2D>;
+            for (var i = 0; i < form.size(); i++) {
+                punkter.add([b * (0.5 + form[i][0] * co - form[i][1] * si), b * (0.42 + form[i][0] * si + form[i][1] * co)] as Graphics.Point2D);
+            }
+            dc().setColor(f.feilVei ? SVART : (f.gjetter ? GUL : GRONN), Graphics.COLOR_TRANSPARENT);
+            dc().fillPolygon(punkter);
+        }
+        if (f.runde > 0) {
+            bue();
+        }
+        ett(f.gjetter ? "Klokka vet ikke veien her" : Klokke.langt(f.igjen()), b * 0.745, b * (f.gjetter ? 0.075 : 0.13), farge, true);
+        ett(f.gjetter ? "Gå rundt stup og vann" : "til " + Skrift.rent(a.stedsnavn(f.mot)), b * 0.865, b * 0.075, farge, false);
+        dc().setColor(farge, Graphics.COLOR_TRANSPARENT); // kartet er ett trykk unna
+        dc().fillPolygon([[b * 0.02, b * 0.47], [b * 0.07, b * 0.47], [b * 0.045, b * 0.43]]);
+        dc().fillPolygon([[b * 0.02, b * 0.53], [b * 0.07, b * 0.53], [b * 0.045, b * 0.57]]);
     }
 
     private function linje(fra as Array<Float>, til as Array<Float>, r as Float, w as Float, strek as Float, farge as Number) as Void {

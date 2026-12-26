@@ -2,6 +2,7 @@ import Toybox.Lang;
 import Toybox.WatchUi;
 
 // Knappene, og fingeren på skjermen. Under løpet gjør ikke skjermen noe: en regndråpe eller en jakkeerme skal ikke kunne ødelegge løpet.
+// Bare i «Se på kartet» kan fingeren flytte på kartet, og der finnes det ikke noe som kan gå galt.
 class Taster extends WatchUi.InputDelegate {
     private var _app as Klokke;
 
@@ -20,12 +21,14 @@ class Taster extends WatchUi.InputDelegate {
             _app.knapp(K_OPP);
         } else if (k == WatchUi.KEY_DOWN) {
             _app.knapp(K_NED);
+        } else if (k == WatchUi.KEY_MENU) {
+            _app.knapp(K_LANG);
         }
         return true; // også de andre, så klokka ikke gjør noe av seg selv
     }
 
     function onSwipe(e as WatchUi.SwipeEvent) as Boolean {
-        if (_app.iGang()) {
+        if (_app.fingerAv()) {
             return true;
         }
         var r = e.getDirection();
@@ -40,7 +43,19 @@ class Taster extends WatchUi.InputDelegate {
     }
 
     function onTap(e as WatchUi.ClickEvent) as Boolean {
-        if (_app.iGang() || _app.skjerm == S_BEKREFT) { // det som ikke kan gjøres om, krever knappen
+        if (_app.skjerm == S_SE) { // tegnene i kanten står ved knappene de hører til, og virker også med fingeren
+            var c = e.getCoordinates();
+            var b = _app.bredde;
+            if (c[1] > b * 0.875) {
+                _app.knapp(K_START);
+            } else if (c[0] < b * 0.27 && c[1] > b * 0.36) {
+                _app.knapp(c[1] < b * 0.61 ? K_OPP : K_NED);
+            } else if (c[0] > b * 0.75 && c[1] > b * 0.6) {
+                _app.knapp(K_TILBAKE);
+            }
+            return true;
+        }
+        if (_app.fingerAv() || _app.skjerm == S_BEKREFT) { // det som ikke kan gjøres om, krever knappen
             return true;
         }
         var y = e.getCoordinates()[1];
@@ -56,6 +71,12 @@ class Taster extends WatchUi.InputDelegate {
         } else {
             _app.knapp(K_START);
         }
+        return true;
+    }
+
+    function onDrag(e as WatchUi.DragEvent) as Boolean {
+        var c = e.getCoordinates();
+        _app.dra(e.getType(), c[0], c[1]);
         return true;
     }
 

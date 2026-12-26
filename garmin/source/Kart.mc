@@ -6,12 +6,20 @@ import Toybox.Timer;
 import Toybox.WatchUi;
 
 // Kartet bak løypa. Det tegnes én gang for hvert utsnitt i et lerret like stort som skjermen, med noen ruter om gangen: da trengs det bare plass til skjermen og én rute, og appen svarer mens kartet tegnes.
+// Når løperen flytter på kartet, er det to lerreter: det gamle står på skjermen, flyttet eller forstørret, til det nye er ferdig. Da svarer kartet med en gang, og skjermen blir aldri svart.
 class Kart {
     var tall as Array<Array<Number>?> = [] as Array<Array<Number>?>; // midten av nummeret ved hver post, eller null når det ikke er plassert ennå
     private var _app as Klokke;
-    private var _lerret as Graphics.BufferedBitmap? = null;
+    private var _lerret as Graphics.BufferedBitmap? = null; // det skjermen viser
+    private var _bak as Graphics.BufferedBitmap? = null; // det neste. Bare mens løperen flytter på kartet eller følger veien tilbake
+    private var _paa as Graphics.BufferedBitmap? = null; // det av dem rutene tegnes på nå
+    private var _trangt as Boolean = false; // klokka har ikke plass til to
     private var _rute as Graphics.BufferedBitmap? = null;
-    private var _v as Utsnitt? = null;
+    private var _v as Utsnitt? = null; // det vi tegner
+    private var _vist as Utsnitt? = null; // det som er på _lerret
+    private var _klart as Boolean = false; // og alle rutene er med
+    private var _helt as Boolean = false; // alle rutene i _v er tegnet
+    private var _sist as Number = -1; // skjermen vi tegnet for sist
     private var _ko as Array<Number> = [] as Array<Number>; // ruter som ikke er tegnet ennå
     private var _nr as Number = 0; // neste post som skal få nummer
     private var _timer as Timer.Timer = new Timer.Timer();
@@ -23,7 +31,13 @@ class Kart {
 
     //! En annen løype
     function tom() as Void {
+        _timer.stop();
+        _gaar = false;
         _v = null;
+        _vist = null;
+        _lerret = null; // bildelageret er lite, så det gamle kartet slippes før det nye tegnes
+        _bak = null;
+        _paa = null;
         _ko = [] as Array<Number>;
         tall = [] as Array<Array<Number>?>;
     }
@@ -34,30 +48,80 @@ class Kart {
         if (v == null || v.likt(_v)) {
             return;
         }
+        var foer = _v;
         _v = v;
-        var l = _lerret;
+        var u = _vist;
+        var s = _app.skjerm;
+        var l = u != null && (s == S_SE || s == S_VEI && _sist == S_VEI) ? bakerst(v.skjerm) : null;
+        _sist = s;
         if (l == null) {
-            l = Graphics.createBufferedBitmap({:width => v.skjerm, :height => v.skjerm}).get() as Graphics.BufferedBitmap; // så lenge vi holder i selve bildet, tar ikke klokka det tilbake
-            _lerret = l;
+            u = null;
+            l = _lerret;
+            if (l == null) {
+                l = lerret(v.skjerm);
+                _lerret = l;
+            }
+            _vist = v;
+            _klart = false;
+            _bak = null;
         }
+        _helt = false;
+        _paa = l;
         var dc = l.getDc();
         var bak = v.bilde < 0 ? Graphics.COLOR_WHITE : farge(1); // steder uten kart er svarte, aldri grå. Grått er bart fjell
         dc.setColor(bak, bak);
         dc.clear();
         _ko = [] as Array<Number>;
+        var m = v.skjerm / 2.0;
+        var n = (_app.pakke as Pakke).slag.size();
+        var gamle = tall;
+        tall = new [n] as Array<Array<Number>?>;
+        if (u != null && u.skala == v.skala && u.vinkel == v.vinkel) { // bare flyttet: ta med det som alt er tegnet
+            var o = v.punkt(u.x, u.y);
+            var sx = Math.round(o[0] - m).toNumber();
+            var sy = Math.round(o[1] - m).toNumber();
+            if (foer != null && foer.skala == v.skala) { // numrene står der de sto på kartet til de er plassert på nytt
+                var p = v.punkt(foer.x, foer.y);
+                for (var i = 0; i < n && i < gamle.size(); i++) {
+                    var t = gamle[i];
+                    tall[i] = t == null ? null : [t[0] + (p[0] - m).toNumber(), t[1] + (p[1] - m).toNumber()] as Array<Number>;
+                }
+            }
+            if (_klart && u.bilde == v.bilde && (o[0] - m - sx).abs() < 0.1 && (o[1] - m - sy).abs() < 0.1) {
+                dc.drawBitmap(sx, sy, _lerret as Graphics.BufferedBitmap);
+            } else {
+                u = null;
+            }
+        } else {
+            u = null;
+        }
         if (v.bilde >= 0) {
             var alle = Visning.synlige(_app.d as Dictionary, v);
             for (var i = 0; i < alle.size(); i++) {
-                if (_app.har[v.bilde][alle[i]] == 1) {
+                if (_app.har[v.bilde][alle[i]] == 1 && (u == null || !Visning.inni(_app.d as Dictionary, u, alle[i]))) {
                     _ko.add(alle[i]);
                 }
             }
             Prove.si("kart " + _ko.size() + " ruter");
         }
-        var n = (_app.pakke as Pakke).slag.size();
-        tall = new [n] as Array<Array<Number>?>;
         _nr = 0;
         neste();
+    }
+
+    private function lerret(side as Number) as Graphics.BufferedBitmap {
+        return Graphics.createBufferedBitmap({:width => side, :height => side}).get() as Graphics.BufferedBitmap; // så lenge vi holder i selve bildet, tar ikke klokka det tilbake
+    }
+
+    //! Det andre lerretet, eller null når klokka ikke har plass. Da blir kartet svart et øyeblikk hver gang det flyttes
+    private function bakerst(side as Number) as Graphics.BufferedBitmap? {
+        if (_bak == null && !_trangt) {
+            try {
+                _bak = lerret(side);
+            } catch (e) {
+                _trangt = true;
+            }
+        }
+        return _bak;
     }
 
     //! En av de 14 fargene i pakken
@@ -100,11 +164,23 @@ class Kart {
                     Prove.si("ruten feilet: " + e.getErrorMessage()); // et hull i kartet er bedre enn at løpet stopper
                 }
             } while (_ko.size() > 0 && System.getTimer() - t < 60);
+        }
+        if (_ko.size() == 0 && !_helt) {
+            _helt = true;
+            _klart = true;
+            if (_paa == _bak) { // det nye kartet er ferdig
+                _bak = _lerret;
+                _lerret = _paa;
+                _vist = v;
+            }
+            WatchUi.requestUpdate();
         } else if (_nr < tall.size()) {
             for (var n = 0; n < 3 && _nr < tall.size(); _nr++) {
-                if (_app.visesNummer(_nr)) {
+                if (_app.visesNummer(_nr, v)) {
                     tall[_nr] = plasser(v, _nr);
                     n++;
+                } else {
+                    tall[_nr] = null;
                 }
             }
         }
@@ -139,21 +215,42 @@ class Kart {
             _rute = r;
         }
         r.getDc().drawBitmap(0, 0, bilde);
-        ((_lerret as Graphics.BufferedBitmap).getDc()).drawBitmap2(0, 0, r, {:transform => t, :filterMode => _app.amoled ? Graphics.FILTER_MODE_BILINEAR : Graphics.FILTER_MODE_POINT});
+        ((_paa as Graphics.BufferedBitmap).getDc()).drawBitmap2(0, 0, r, {:transform => t, :filterMode => _app.amoled ? Graphics.FILTER_MODE_BILINEAR : Graphics.FILTER_MODE_POINT});
     }
 
-    function tegn(dc as Graphics.Dc) as Void {
-        if (_lerret != null) {
-            dc.drawBitmap(0, 0, _lerret as Graphics.BufferedBitmap);
+    //! Tegner kartet, og svarer med det utsnittet løypa skal tegnes i oppå det
+    function tegn(dc as Graphics.Dc, v as Utsnitt) as Utsnitt {
+        var l = _lerret;
+        var u = _vist;
+        if (l == null || u == null) {
+            return v;
         }
+        if (v.likt(u) || _app.skjerm != S_SE) { // på veien tilbake blir det gamle utsnittet stående til det nye er klart
+            dc.drawBitmap(0, 0, l);
+            return u;
+        }
+        var bak = v.bilde < 0 ? Graphics.COLOR_WHITE : farge(1);
+        dc.setColor(bak, bak);
+        dc.clear();
+        var f = v.skala / u.skala;
+        var o = v.punkt(u.x, u.y);
+        var m = v.skjerm / 2.0;
+        if (f == 1.0) {
+            dc.drawBitmap(Math.round(o[0] - m).toNumber(), Math.round(o[1] - m).toNumber(), l);
+        } else {
+            var t = new Graphics.AffineTransform();
+            t.setMatrix([f, 0.0, o[0] - m * f, 0.0, f, o[1] - m * f] as [Float, Float, Float, Float, Float, Float]);
+            dc.drawBitmap2(0, 0, l, {:transform => t, :filterMode => Graphics.FILTER_MODE_POINT});
+        }
+        return v;
     }
 
     //! Nummeret der det dekker minst: ikke oppå en annen ring, streken eller et annet nummer
     private function plasser(v as Utsnitt, i as Number) as Array<Number> {
         var p = _app.pakke as Pakke;
         var b = v.skjerm;
-        var hele = _app.visning == V_HELE || _app.skjerm == S_HER && _app.herErHele;
-        var s = Skrift.nummer(b, hele);
+        var hele = _app.alt();
+        var s = Skrift.nummer(b, _app.smaatt(v));
         var dc = (_lerret as Graphics.BufferedBitmap).getDc();
         var w = dc.getTextWidthInPixels(p.rekke ? i.toString() : p.kode[i].toString(), Skrift.font(s, true)) / 2.0;
         var h = s * 0.4;

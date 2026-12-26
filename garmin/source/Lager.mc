@@ -8,6 +8,8 @@ import Toybox.WatchUi;
 //   l:<id>       løypa slik den kom, uten billetten
 //   h:<id>       hvilke ruter som er hentet: [[0, 1, …], …], én liste per bilde
 //   r:<id>:k:i   kartrute i i bilde k
+//   spor         der løperen har gått: [løypa, når det sist ble lagret, Fotspor.tilstand()]. Ligger til neste løp, og aldri mer enn et døgn
+//   spor:<c>     del c av sporet
 //   lop          løpet som går, eller som ikke er lagret ennå: [id, da det startet, siste måling, tilstanden, avsluttet]
 module Lager {
     const MANGE = 5; // så mange løyper ligger på klokka
@@ -73,6 +75,9 @@ module Lager {
         }
         Storage.deleteValue("h:" + id);
         Storage.deleteValue("l:" + id);
+        if (id.equals(sporId())) {
+            slettSpor();
+        }
         var alle = loyper();
         for (var i = alle.size() - 1; i >= 0; i--) {
             if (id.equals(alle[i][0])) {
@@ -96,6 +101,66 @@ module Lager {
 
     function hentRute(id as String, k as Number, i as Number) as Graphics.BitmapType? {
         return Storage.getValue(rute(id, k, i)) as Graphics.BitmapType?;
+    }
+
+    // ---------- sporet ----------
+    //! Løypa det lagrede sporet hører til, eller null når det ikke er noe
+    function sporId() as String? {
+        var t = Storage.getValue("spor");
+        return t instanceof Array && t.size() == 3 && t[0] instanceof String ? t[0] as String : null;
+    }
+
+    //! Skriver bare de delene som er endret siden sist
+    function leggSpor(id as String, s as Fotspor) as Void {
+        var siste = (s.antall - 1) / SPOR_DEL;
+        for (var c = s.skitten; c <= siste && s.antall > 0; c++) {
+            if (!sett("spor:" + c, s.deler[c] as Storage.ValueType, id)) {
+                return;
+            }
+        }
+        s.skitten = s.deler.size();
+        var alt = [] as Array<Storage.ValueType>;
+        alt.add(id);
+        alt.add(Tid.epoke());
+        alt.add(s.tilstand() as Storage.ValueType);
+        sett("spor", alt as Storage.ValueType, id);
+    }
+
+    function hentSpor(p as Pakke) as Fotspor? {
+        var t = Storage.getValue("spor");
+        if (!p.id.equals(sporId())) {
+            return null;
+        }
+        var q = (t as Array)[2] as Array;
+        var deler = [] as Array<Array<Number>>;
+        for (var c = 0; c * SPOR_DEL < q[0]; c++) {
+            var a = Storage.getValue("spor:" + c);
+            if (!(a instanceof Array)) {
+                return null;
+            }
+            deler.add(a as Array<Number>);
+        }
+        var s = new Fotspor(p);
+        s.fortsett(q, deler);
+        return s;
+    }
+
+    //! Et spor er til for å komme hjem igjen. Etter et døgn er det borte
+    function ryddSpor() as Void {
+        var t = Storage.getValue("spor");
+        if (t instanceof Array) {
+            var sek = Tid.epoke() - (t[1] as Number);
+            if (sek < 0 || sek > 86400) {
+                slettSpor();
+            }
+        }
+    }
+
+    function slettSpor() as Void {
+        Storage.deleteValue("spor");
+        for (var c = 0; c < SPOR_DELER; c++) {
+            Storage.deleteValue("spor:" + c);
+        }
     }
 
     //! Lagrer. Er klokka full, slettes den eldste løypa som ikke er den vi holder på med

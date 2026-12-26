@@ -1,6 +1,6 @@
 # Garmin
 
-Klokkeappen til O-kart: hent en løype med fire sifre, løp den uten postskjermer, og få varsel ved hver post. **Den er bare prøvd i Garmins simulator, ikke på en klokke og ikke i skogen.** Den ligger ikke i butikken.
+Klokkeappen til O-kart: hent en løype med fire sifre, løp den uten postskjermer, og få varsel ved hver post. **Den er løpt med i skogen én gang, 26. desember 2026.** Det som er nytt siden da, er bare prøvd i Garmins simulator. Den ligger ikke i butikken.
 
 Den er laget for Forerunner 965 og 265. Den bygges også for 165, 255, 265S, 570, 955 og 970. Klokker med 128 KiB til appen, som Forerunner 55 og 245, får den ikke ennå.
 
@@ -9,8 +9,32 @@ Den er laget for Forerunner 965 og 265. Den bygges også for 165, 255, 265S, 570
 2. «Se deg for» sier hva som er farlig, om kartet er synfart, og hvem som har laget det. Etterpå trengs verken telefon eller dekning.
 3. Start begynner løpet når GPS-en er klar. Opp og ned bytter mellom strekket, posten, hele løypa og bare tall.
 4. Klokka rister og piper ved riktig post, ved feil post, i mål og når GPS-en er borte, også når skjermen er av.
-5. Start under løpet gir «Jeg er ved posten», «Her er jeg», «Hopp over posten» og «Avslutt». Alle spør en gang til. Trykk på skjermen gjør ingenting under løpet, og Back avslutter aldri.
+5. Start under løpet gir «Jeg er ved posten», «Se på kartet», «Her er jeg», «Vis veien tilbake», «Hopp over posten» og «Avslutt». Trykk på skjermen gjør ingenting under løpet, unntatt i «Se på kartet». Back avslutter aldri.
 6. Etterpå kommer tid per strekk, og turen kan lagres som en løpeøkt med én runde per post.
+
+### Se på kartet
+Hold inne Opp, eller velg «Se på kartet». Tegnene i kanten viser hva knappene gjør.
+
+| Knapp | Hva den gjør |
+|---|---|
+| Opp og Ned | Større og mindre |
+| Start | Bytter: zoom, så opp og ned, så sidelengs. Da flytter Opp og Ned kartet |
+| Back | Ut igjen |
+| Fingeren | Drar kartet. Tegnene i kanten kan også trykkes på |
+
+Løpet, varslene og GPS-en går som før. Kartet viser ikke hvor løperen er, for det er «Her er jeg» til for. Derfra virker Opp og Ned også som zoom, og da er løperen med på kartet. Rører ingen klokka på halvannet minutt, kommer strekket tilbake.
+
+### Vis veien tilbake
+Klokka viser den samme veien tilbake som løperen kom: til siste post, til det stedet hun sist var ved streken, eller til start. Pila viser hvilken vei, og tallet hvor langt det er. Ned bytter til kartet med veien som en rød stripe. Klokka rister når hun går feil vei, igjen når hun har snudd, og når hun er framme.
+
+- Den virker uten nett og telefon, og også etter løpet: fra «Lagre turen», og fra menyen til neste løp begynner eller det er gått et døgn.
+- **Klokka tar aldri en snarvei av seg selv.** To deler av sporet kan ligge tett på kartet med et stup mellom. Den viser bare det løperen selv har gått.
+- Har løperen gått inn i en blindvei eller i ring, står det «Start: Kortere vei» når hun er der hun har vært før. Da spør klokka om hun vil hoppe over runden, og ber henne se på kartet først.
+- Har GPS-en vært borte, sier klokka «Klokka vet ikke veien her». Da er det prikker på kartet, og løperen må se seg for selv.
+- Klokka vet ikke hvor stup, vann og private tomter er. De er tegnet på kartet, men pakken har dem ikke som steder. Løperen får beskjed om å se opp for dem.
+- Resultatet viser at løperen fikk hjelp.
+
+Den som lager løypa, kan slå av «Se på kartet» og «Her er jeg» (`se` og `her` i `felles/pakke/format.md`). «Vis veien tilbake» kan aldri slås av.
 
 Stopper appen midt i løpet, går det videre når den åpnes igjen. Er det gått mer enn seks timer, vises resultatet.
 
@@ -18,6 +42,7 @@ Stopper appen midt i løpet, går det videre når den åpnes igjen. Er det gått
 | Fil | Hva |
 |---|---|
 | `source/Postlop.mc`, `Pakke.mc`, `Plass.mc` | Reglene, løypa og fra GPS til kart. Prøves også uten Garmins program |
+| `source/Fotspor.mc` | Der løperen har gått, og veien tilbake. Prøves også uten Garmins program |
 | `source/Klokke.mc` | Hele appen uten skjermen: hva knappene gjør, hentingen og løpet |
 | `source/Skjerm.mc`, `Skrift.mc`, `Kart.mc`, `Utsnitt.mc` | Det skjermen viser, og hvilken del av kartet |
 | `source/Lager.mc` | Det som ligger på klokka når appen er lukket |
@@ -25,10 +50,10 @@ Stopper appen midt i løpet, går det videre når den åpnes igjen. Er det gått
 | `prove/`, `prove.jungle` | Prøveutgaven, med oppdiktet løper. Skal aldri i butikken |
 | `test/`, `test.jungle` | Enhetsprøvene, med hele fasiten |
 | `prov/tjener.mjs` | En O-kart-tjener på egen PC, til prøveutgaven |
-| `prov/regler.test.mjs`, `monkeyc.mjs`, `navn.mjs` | Reglene prøvd i Node |
+| `prov/regler.test.mjs`, `fotspor.test.mjs`, `monkeyc.mjs`, `navn.mjs` | Reglene, veien tilbake og sperrene prøvd i Node |
 | `bygg.mjs` | Bygger alt |
 
-Appen ber om tre tillatelser: posisjon, nett gjennom telefonen, og å lagre turen. Posisjonen, sporet og tidene blir på klokka. Lagrer løperen turen, ligger den hos Garmin.
+Appen ber om tre tillatelser: posisjon, nett gjennom telefonen, og å lagre turen. Posisjonen, sporet og tidene blir på klokka. Lagrer løperen turen, ligger den hos Garmin. Sporet til «Vis veien tilbake» blir liggende på klokka til neste løp, og aldri mer enn et døgn, også når løperen velger «Ikke lagre».
 
 ## Bygge
 Du trenger Garmins SDK Manager med Connect IQ SDK og filene for klokkene, Java 11 eller nyere, Node 22 og en signeringsnøkkel. **Nøkkelen og Garmins program skal aldri inn i prosjektet.** Ta kopi av nøkkelen på to trygge steder: mister du den, kan appen aldri oppdateres.
@@ -46,7 +71,7 @@ Resten av valgene står øverst i `bygg.mjs`. Alt som lages, havner i `garmin/ut
 4. Koble fra. Appen ligger blant aktivitetene som «O-kart». Den oppdateres ved å kopiere en ny fil over den gamle.
 
 ## Prøve i simulatoren
-1. Start tjeneren: `node garmin/prov/tjener.mjs --fart 10`. Valgene står øverst i filen: feil post, GPS som blir borte, postplukk, 60 poster, posisjon fra simulatoren og en ekte O-kart-tjener på egen PC.
+1. Start tjeneren: `node garmin/prov/tjener.mjs --fart 10`. Valgene står øverst i filen: feil post, GPS som blir borte, en løper som går seg bort og tilbake, sperrene, postplukk, 60 poster, posisjon fra simulatoren og en ekte O-kart-tjener på egen PC.
 2. Start simulatoren (`connectiq` i SDK-en), og slå av «Use Device HTTPS Requirements» under Settings.
 3. `node garmin/bygg.mjs fr965 --prove --kjor`
 4. Velg «Hent løype», og åpne `http://127.0.0.1:9141/send` når klokka viser tallet.
@@ -55,6 +80,8 @@ Garmins egen tjener gjør om bilder til klokka, også i simulatoren, og den når
 
 ## Verdt å vite om klokka
 - Et bilde med fargetabell kan ikke dreies. Ruten tegnes derfor på et lite lerret først (`Kart.mc`).
+- Kartet på klokka har 0,75 punkter per meter. «Se på kartet» går til 3 punkter per meter, omtrent som et kart i 1:4000. Større gir bare større prikker, ikke mer kart. Utenfor 150 meter fra løypa er det svart, for den delen er ikke med i pakken.
+- Mens løperen flytter på kartet, er det to bilder i bildelageret (på Forerunner 965 rundt 400 kB hver av 3 MB): det gamle står til det nye er ferdig.
 - Klokka stopper appen når noe regner for lenge på en gang (240 000 små steg). Kartet og numrene tegnes derfor litt om gangen, og en feil i kartet stopper aldri løpet.
 - Et svar på 23 kB var for stort for klokka i simulatoren. 9 kB gikk bra. En løype er på 2–9 kB.
 - Garmin svarer 200 uten bilde når den ikke når tjeneren.
@@ -63,7 +90,7 @@ Garmins egen tjener gjør om bilder til klokka, også i simulatoren, og den når
 Uten noe fra Garmin:
 
 ```
-node --test garmin/prov/regler.test.mjs
+node --test garmin/prov/regler.test.mjs garmin/prov/fotspor.test.mjs
 ```
 
 Med Garmins program, i simulatoren: `node garmin/bygg.mjs fr965 --test --kjor`. Alle 136 løpene i `felles/fasit/` må gi de riktige svarene begge steder.

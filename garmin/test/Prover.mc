@@ -168,3 +168,162 @@ function feilmeldinger(logg as Test.Logger) as Boolean {
     var nett = Klokke.hvorfor(-300, null, "x");
     return telefon.find("Garmin Connect") != null && nett.find("nett") != null && !telefon.equals(nett) && Klokke.hvorfor(404, {"feil" => "Fra tjeneren"}, "x").equals("Fra tjeneren") && Klokke.hvorfor(404, null, "Gammelt tall").equals("Gammelt tall") && Klokke.hvorfor(400, null, "x").find("Oppdater") != null && Klokke.hvorfor(429, null, "x").find("ti minutter") != null;
 }
+
+module Prover {
+    //! Et løp som er i gang, på en løype der løypeleggeren har satt disse feltene
+    function iGang(felt as Dictionary) as Klokke {
+        var d = loype();
+        d["id"] = "provelop";
+        var navn = felt.keys() as Array<String>;
+        for (var i = 0; i < navn.size(); i++) {
+            d[navn[i]] = felt[navn[i]];
+        }
+        Lager.legg(d, "billett");
+        var l = new Postlop(new Pakke(d));
+        l.begynn(0);
+        var alt = [] as Array<Storage.ValueType>;
+        alt.add("provelop");
+        alt.add(Tid.epoke() - 60);
+        alt.add(60000);
+        alt.add(l.tilstand() as Storage.ValueType);
+        alt.add(false);
+        Storage.setValue("lop", alt as Storage.ValueType);
+        Okt.av = true;
+        var k = new Klokke(454, true);
+        k.knapp(K_START); // «Løpet går videre»
+        return k;
+    }
+
+    function rydd(k as Klokke) as Void {
+        k.okt.kast();
+        k.kart.tom(); // klokka har bare tre tidtakere
+        Lager.slett("provelop");
+        Storage.deleteValue("lop");
+        Lager.slettSpor();
+    }
+
+    function linjene(k as Klokke) as String {
+        var ut = "";
+        var l = k.valg as Array<Valg>;
+        for (var i = 0; i < l.size(); i++) {
+            ut += l[i].tekst + "|";
+        }
+        return ut;
+    }
+}
+
+//! Løypeleggeren kan slå av hjelp, og løperen får vite det før start. Nødhjelpen er alltid der
+(:test)
+function sperrene(logg as Test.Logger) as Boolean {
+    var felt = [{}, {"se" => 0}, {"her" => 0}, {"se" => 0, "her" => 0}, {"se" => 1, "her" => 1}] as Array<Dictionary>;
+    var ok = true;
+    for (var i = 0; i < felt.size(); i++) {
+        var k = Prover.iGang(felt[i]);
+        var se = i == 0 || i == 2 || i == 4;
+        var her = i == 0 || i == 1 || i == 4;
+        k.knapp(K_LANG);
+        ok = ok && k.skjerm == (se ? S_SE : S_LOP);
+        if (se) {
+            k.knapp(K_TILBAKE);
+        }
+        k.knapp(K_START);
+        var t = Prover.linjene(k);
+        logg.debug(t + " " + k.sperret());
+        ok = ok && (t.find("Se på kartet") != null) == se && (t.find("Her er jeg") != null) == her && t.find("Vis veien tilbake") != null && t.find("Avslutt") != null && (k.sperret().length() == 0) == (se && her);
+        Prover.rydd(k);
+    }
+    return ok;
+}
+
+//! I «Se på kartet» finnes det ingen vei til å avslutte, og løpet går som før
+(:test)
+function seogflytt(logg as Test.Logger) as Boolean {
+    var k = Prover.iGang({});
+    k.knapp(K_LANG);
+    var foer = k.utsnitt() as Utsnitt;
+    k.knapp(K_OPP);
+    var stor = k.utsnitt() as Utsnitt;
+    var ok = k.skjerm == S_SE && stor.skala > foer.skala * 1.4 && stor.vinkel == foer.vinkel;
+    k.knapp(K_START);
+    k.knapp(K_NED); // ned: det som ligger lenger ned på skjermen
+    var p = (k.utsnitt() as Utsnitt).punkt(stor.x, stor.y);
+    ok = ok && Prover.rundtOmtrent(p[0], 227, 0.1) && p[1] < 100.0;
+    k.dra(0, 200, 200);
+    k.dra(1, 230, 180);
+    k.dra(2, 240, 170);
+    var q = (k.utsnitt() as Utsnitt).punkt(stor.x, stor.y);
+    ok = ok && Prover.rundtOmtrent(q[0] - p[0], 40, 0.1) && Prover.rundtOmtrent(q[1] - p[1], -30, 0.1);
+    for (var i = 0; i < 20; i++) {
+        k.knapp(i % 3 == 0 ? K_START : (i % 3 == 1 ? K_OPP : K_NED));
+        ok = ok && k.skjerm == S_SE && k.iGang();
+    }
+    k.knapp(K_TILBAKE);
+    ok = ok && k.skjerm == S_LOP && k.iGang();
+    Prover.rydd(k);
+    return ok;
+}
+
+//! Sporet ligger på klokka når appen er lukket, og er borte etter et døgn
+(:test)
+function sporet(logg as Test.Logger) as Boolean {
+    var p = new Pakke(Prover.loype());
+    var f = new Fotspor(p);
+    for (var i = 0; i < 700; i++) {
+        f.gaatt(100.0 + (i / 50 % 2 == 0 ? i % 50 : 49 - i % 50) * 11.0, 100.0 + (i / 50) * 11.0, i * 4000);
+        if (i == 300) {
+            f.tatt(1);
+            Lager.leggSpor(p.id, f);
+        }
+    }
+    Lager.leggSpor(p.id, f);
+    var g = Lager.hentSpor(p) as Fotspor;
+    var ok = g.antall == f.antall && g.antall > 650 && g.px(400) == f.px(400) && g.py(690) == f.py(690) && Prover.rundtOmtrent(g.lengde, f.lengde, 0.1) && g.steder().size() == f.steder().size();
+    var t = Storage.getValue("spor") as Array;
+    t[1] = Tid.epoke() - 3600;
+    Storage.setValue("spor", t as Storage.ValueType);
+    Lager.ryddSpor();
+    ok = ok && Lager.sporId() != null;
+    t[1] = Tid.epoke() - 90000;
+    Storage.setValue("spor", t as Storage.ValueType);
+    Lager.ryddSpor();
+    return ok && Lager.sporId() == null && Storage.getValue("spor:0") == null && Storage.getValue("spor:2") == null;
+}
+
+//! «Vis veien tilbake» fra start til slutt, med knappene, og uten nett
+(:test)
+function tilbake(logg as Test.Logger) as Boolean {
+    var k = Prover.iGang({"se" => 0, "her" => 0});
+    var f = k.fot as Fotspor;
+    var x = (k.pakke as Pakke).x[0];
+    var y = (k.pakke as Pakke).y[0];
+    for (var i = 0; i < 60; i++) {
+        f.gaatt(x + i * 3.0, y + 200.0, i * 1000);
+    }
+    k.knapp(K_START);
+    var n = 0;
+    while (!(k.valg as Array<Valg>)[k.nr].tekst.equals("Vis veien tilbake") && n < 9) {
+        k.knapp(K_NED);
+        n++;
+    }
+    k.knapp(K_START);
+    logg.debug(Prover.linjene(k));
+    var ok = k.skjerm == S_HVOR && Prover.linjene(k).equals("Til start|");
+    k.knapp(K_START);
+    ok = ok && k.skjerm == S_BEKREFT && !k.viserVei();
+    k.knapp(K_START);
+    ok = ok && k.skjerm == S_VEI && k.viserVei() && (k.lop as Postlop).vei.size() == 1;
+    k.knapp(K_NED);
+    ok = ok && k.veiVis == 1 && k.utsnitt() != null;
+    k.knapp(K_TILBAKE); // spør først
+    ok = ok && k.skjerm == S_BEKREFT && k.viserVei();
+    k.knapp(K_TILBAKE);
+    ok = ok && k.skjerm == S_VEI;
+    for (var i = 58; i >= 0 && f.maal >= 0; i--) {
+        f.folg(x + i * 3.0, y + 200.0, 8.0, 100000 + i * -1000 + 58000);
+    }
+    ok = ok && !k.viserVei();
+    k.videre();
+    ok = ok && k.skjerm == S_LOP && k.iGang();
+    Prover.rydd(k);
+    return ok;
+}

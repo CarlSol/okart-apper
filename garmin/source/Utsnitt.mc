@@ -9,6 +9,12 @@ const LUFT = 60.0;
 const NAERMEST = 1.6; // skjermpunkter per meter på det meste. På et kort strekk er det mer hjelp i å se rundt seg enn i tykkere streker
 const RUNDT = 150.0; // så mange meter fra løypa er det alltid kart
 
+// «Se på kartet»
+const STORST = 3.0; // skjermpunkter per meter på det meste, omtrent som et kart i 1:4000. Kartet på klokka har 0,75, så større gir bare større prikker
+const TRINN = 1.5; // så mye større eller mindre for hvert trykk
+const SKRITT = 0.35; // så stor del av skjermen kartet flyttes for hvert trykk
+const UTENFOR = 1000.0; // midten kan flyttes så mange desimeter utenfor løypa. Lenger ute er det ikke noe kart
+
 class Utsnitt {
     var x as Float; // midten av skjermen, i desimeter
     var y as Float;
@@ -41,6 +47,11 @@ class Utsnitt {
         var dy = (py - y) / 10.0 * skala;
         var m = skjerm / 2.0;
         return [(m + dx * _co + dy * _si).toFloat(), (m - dx * _si + dy * _co).toFloat()] as Array<Float>;
+    }
+
+    //! Fra skjermpunkter regnet fra midten til desimeter i pakken: det motsatte av punkt()
+    function sted(sx as Numeric, sy as Numeric) as Array<Float> {
+        return [(x + (sx * _co - sy * _si) / skala * 10.0).toFloat(), (y + (sx * _si + sy * _co) / skala * 10.0).toFloat()] as Array<Float>;
     }
 
     function likt(u as Utsnitt?) as Boolean {
@@ -76,9 +87,8 @@ module Visning {
         return new Utsnitt(x, y, v.vinkel, skala, bilde(d, skala, 0.3), v.skjerm);
     }
 
-    //! Hele løypa med nord opp
-    function hele(d as Dictionary, skjerm as Number) as Utsnitt {
-        var p = d["p"] as Array<Array<Numeric>>;
+    //! Den minste firkanten med alle postene i, i desimeter: [x0, y0, x1, y1]
+    function boks(p as Array<Array<Numeric>>) as Array<Float> {
         var x0 = 1000000.0;
         var y0 = 1000000.0;
         var x1 = -1000000.0;
@@ -91,8 +101,15 @@ module Visning {
             x1 = -minst(-x1, -x);
             y1 = -minst(-y1, -y);
         }
-        var mx = (x0 + x1) / 2.0;
-        var my = (y0 + y1) / 2.0;
+        return [x0, y0, x1, y1] as Array<Float>;
+    }
+
+    //! Hele løypa med nord opp
+    function hele(d as Dictionary, skjerm as Number) as Utsnitt {
+        var p = d["p"] as Array<Array<Numeric>>;
+        var q = boks(p);
+        var mx = (q[0] + q[2]) / 2.0;
+        var my = (q[1] + q[3]) / 2.0;
         var r = 0.0;
         for (var i = 0; i < p.size(); i++) {
             var a = Regning.avstand(mx, my, p[i][2].toFloat(), p[i][3].toFloat()) / 10.0;
@@ -100,8 +117,45 @@ module Visning {
                 r = a;
             }
         }
-        var skala = minst(minst(skjerm / 2.0 * 0.88 / (r + LUFT / 2.0), skjerm * FYLL / ((y1 - y0) / 10.0 + LUFT)), NAERMEST);
+        var skala = minst(minst(skjerm / 2.0 * 0.88 / (r + LUFT / 2.0), skjerm * FYLL / ((q[3] - q[1]) / 10.0 + LUFT)), NAERMEST);
         return new Utsnitt(mx, my, 0.0, skala, bilde(d, skala, 0.375), skjerm);
+    }
+
+    //! Det samme kartet, ett hakk større eller mindre. Aldri mindre enn hele løypa
+    function zoom(d as Dictionary, v as Utsnitt, storre as Boolean) as Utsnitt {
+        var ned = hele(d, v.skjerm).skala;
+        var skala = storre ? v.skala * TRINN : v.skala / TRINN;
+        if (skala > STORST * 0.9) {
+            skala = STORST;
+        } else if (skala < ned * 1.15) {
+            skala = minst(ned, v.skala);
+        }
+        return new Utsnitt(v.x, v.y, v.vinkel, skala, bilde(d, skala, 0.3), v.skjerm);
+    }
+
+    //! Kartet flyttet, så det som var (sx, sy) punkter fra midten, kommer midt på. Midten holder seg ved løypa
+    function flytt(d as Dictionary, v as Utsnitt, sx as Number, sy as Number) as Utsnitt {
+        var q = boks(d["p"] as Array<Array<Numeric>>);
+        var c = v.sted(sx, sy);
+        return new Utsnitt(mellom(c[0], minst(v.x, q[0] - UTENFOR), -minst(-v.x, -q[2] - UTENFOR)), mellom(c[1], minst(v.y, q[1] - UTENFOR), -minst(-v.y, -q[3] - UTENFOR)), v.vinkel, v.skala, v.bilde, v.skjerm);
+    }
+
+    function mellom(a as Float, fra as Float, til as Float) as Float {
+        return a < fra ? fra : (a > til ? til : a);
+    }
+
+    //! Rundt løperen på veien tilbake, med veien videre rett opp. Hun står litt under midten, for det er foran henne kartet trengs
+    function veien(d as Dictionary, x as Float, y as Float, vinkel as Float, skjerm as Number) as Utsnitt {
+        var skala = (skjerm / 2.0 / RUNDT).toFloat();
+        var r = skjerm * 0.12 / skala * 10.0;
+        return new Utsnitt(x + r * Math.sin(vinkel).toFloat(), y - r * Math.cos(vinkel).toFloat(), vinkel, skala, bilde(d, skala, 0.3), skjerm);
+    }
+
+    //! Alt innenfor en firkant i desimeter, med nord opp
+    function rundtAlt(d as Dictionary, q as Array<Float>, skjerm as Number) as Utsnitt {
+        var r = Regning.avstand(q[0], q[1], q[2], q[3]) / 20.0;
+        var skala = minst(skjerm / 2.0 * 0.72 / (r + 10.0), NAERMEST);
+        return new Utsnitt((q[0] + q[2]) / 2.0, (q[1] + q[3]) / 2.0, 0.0, skala, bilde(d, skala, 0.375), skjerm);
     }
 
     function minst(a as Float, b as Float) as Float {
@@ -143,6 +197,17 @@ module Visning {
             }
         }
         return ut;
+    }
+
+    //! Syntes hele rute i i utsnittet v?
+    function inni(d as Dictionary, v as Utsnitt, i as Number) as Boolean {
+        var q = (d["b"] as Array)[v.bilde] as Dictionary;
+        var m = (d["rute"] as Number) * 1000.0 / (q["p"] as Number);
+        var kol = q["kol"] as Number;
+        var dx = ((i % kol + 0.5) * m - v.x).abs() + m / 2.0;
+        var dy = ((i / kol + 0.5) * m - v.y).abs() + m / 2.0;
+        var r = v.radius() * 10.0;
+        return dx * dx + dy * dy < r * r;
     }
 
     function innenfor(a as Float, antall as Number) as Number {
