@@ -8,7 +8,7 @@ public enum Skjerm: String, Sendable {
     case lop, valg, hvilken, bekreft, tatt, feilpost, her, kart
     case hvorTil, tilbake, framme
     case videre // appen har vært stoppet midt i et løp
-    case resultat, lagre, lagrer, lagret
+    case resultat, lagre, lagrer, lagret, ikkeLagret
 }
 
 /// Sidene løperen kan se på under løpet. Hjulet bytter mellom dem. Tallene lagres, så en ny side får et nytt tall.
@@ -50,7 +50,7 @@ public struct Rad: Equatable, Sendable {
 }
 
 /// Hva knappen gjør når noe har gått galt.
-public enum Igjen: Sendable { case tall, meny, lagre }
+public enum Igjen: Sendable { case tall, meny }
 
 /// Hele appen uten skjermen: hvor løperen er i appen, hva knappene gjør, hentingen og løpet.
 @MainActor
@@ -100,6 +100,11 @@ public final class Klokke {
     public private(set) var sporsmaal: Sporsmaal?
     private var sist: Int64 = 0
     private var lagretTid: Int64 = 0
+    private var lagres = false // løperen har sagt ja til Trening
+    private var iTrening = false // og turen ligger der
+    private var skriver: String? // turen Helse ikke har svart om ennå
+    private var forsoek = 0
+    public private(set) var ikkeLov = false // Helse sa nei
     private var gpsFra: Int64 = 0
     private var gpsPaa = false
 
@@ -116,6 +121,7 @@ public final class Klokke {
 
     static let spoerHvert: Int64 = 4000 // ms mellom hver gang klokka spør om løypa er kommet
     static let liste: Int64 = 30_000 // så lenge en liste står åpen under løpet, så ingen løper videre uten kart
+    static let lagrefrist: Int64 = 10_000 // så lenge venter løperen på Helse før klokka sier at turen ikke er lagret ennå
     static let sperre: Int64 = 700 // så lenge «Avslutt» og «Slett» er sperret, så et dobbelt trykk ikke avgjør noe
 
     public init(_ verden: Verden, _ lager: Lager, bredde: Double, hoyde: Double) {
@@ -156,6 +162,8 @@ public final class Klokke {
         runde += 1
         venterSvar = false
         lop = nil
+        lagres = false
+        iTrening = false
         vei = nil
         gaa(.meny)
     }
@@ -422,7 +430,7 @@ public final class Klokke {
             if !uten && gpsBorte { stille() }
             gpsBorte = uten
             if t - lagretTid > 10_000 { lagreLopet() }
-        } else if [.resultat, .lagre].contains(skjerm) && t - fra > 15 * 60_000 {
+        } else if [.resultat, .lagre, .ikkeLagret].contains(skjerm) && t - fra > 15 * 60_000 {
             verden.stoppOkt() // glemt på armen
         }
         endret()
@@ -447,6 +455,8 @@ public final class Klokke {
         gpsBorte = false
         gpsFra = verden.naa
         sist = verden.naa
+        lagres = false
+        iTrening = false
         lager.lop = nil // sletter også det gamle sporet
         verden.startOkt(verden.naa, videre: false)
         lagreLopet()
@@ -637,7 +647,7 @@ public final class Klokke {
 
     public func nei() {
         sporsmaal = nil
-        if iGang { videre() } else { gaa(.lagre) }
+        if iGang { videre() } else { gaa(lagreskjerm) }
     }
 
     // ---------- når løperen lurer på hvor hun er ----------
@@ -728,7 +738,7 @@ public final class Klokke {
         case .omAppen, .venter, .tall, .stopp, .faatt, .henter, .sedeg, .lov, .klar: meny()
         case .hvorTil where !iGang, .lagre: gaa(.resultat)
         case .bekreft: nei()
-        case .resultat, .lagrer, .lagret, .meny, .lop: break
+        case .resultat, .lagrer, .lagret, .ikkeLagret, .meny, .lop: break
         default: videre()
         }
     }
@@ -840,25 +850,57 @@ public final class Klokke {
     // ---------- etterpå ----------
     public func ferdigLest() {
         stille()
-        gaa(.lagre)
+        gaa(lagreskjerm)
     }
 
-    public func lagreTuren() {
-        guard let l = lop, let start = l.tilstand.start, let slutt = l.tilstand.slutt else { return }
+    private var lagreskjerm: Skjerm { return iTrening ? .lagret : (lagres ? .ikkeLagret : .lagre) }
+
+    private var tur: Tur? {
+        guard let p = pakke, let l = lop, let start = l.tilstand.start, let slutt = l.tilstand.slutt else { return nil }
         let tatt = l.tilstand.tatt.values.filter { $0.hvordan != .hoppet }.map { $0.tid }.sorted()
-        let tur = Tur(start: start, slutt: max(slutt, start + 1000), poster: tatt, spor: spor.filter { $0.punkt.tid <= slutt })
+        return Tur(id: "\(p.id)-\(start)", start: start, slutt: max(slutt, start + 1000), poster: tatt, spor: spor.filter { $0.punkt.tid <= slutt })
+    }
+
+    /// Løperen sier ja til Trening, eller prøver igjen. Turen ligger på klokka til vi vet at den er i Trening, eller løperen hopper over.
+    /// Helse kan svare sent eller aldri. Derfor skrives den aldri på nytt mens et svar kan komme, og før et nytt forsøk ser vi etter om den alt ligger der.
+    public func lagreTuren() {
+        guard let t = tur else { return }
+        if iTrening { return gaa(.lagret) }
+        let foer = lagres
+        lagres = true
+        ikkeLov = false
+        lagreLopet()
         gaa(.lagrer)
+        forsoek += 1
+        let nr = forsoek
         Task {
-            let ok = await verden.lagre(tur)
-            guard skjerm == .lagrer else { return }
-            if ok {
+            await verden.vent(Klokke.lagrefrist)
+            if nr == forsoek, skjerm == .lagrer { gaa(.ikkeLagret) }
+        }
+        if skriver == t.id { return }
+        skriver = t.id
+        Task {
+            let svar = await skriv(t, foer)
+            if skriver == t.id { skriver = nil }
+            guard tur?.id == t.id, !iTrening else { return } // løperen har hoppet over den
+            if svar == .lagret {
+                iTrening = true
                 lager.lop = nil
-                lop = nil
-                gaa(.lagret)
+                sporsmaal = nil
+                if [.lagrer, .ikkeLagret, .bekreft].contains(skjerm) { gaa(.lagret) }
             } else {
-                stopp("Klokka fikk ikke lagret turen. Se om O-kart har lov til å lagre i Helse.", .lagre)
+                ikkeLov = svar == .ikkeLov
+                if skjerm == .lagrer { gaa(.ikkeLagret) } else { endret() }
             }
         }
+    }
+
+    private func skriv(_ t: Tur, _ proevdFoer: Bool) async -> Lagresvar {
+        if proevdFoer {
+            guard let fins = await verden.finnes(t.id) else { return .feil } // uten svar skriver vi ikke, for da kan det bli to
+            if fins { return .lagret }
+        }
+        return await verden.skriv(t)
     }
 
     public func ikkeLagre() { spoerOm("Slette turen?", "Tidene kan ikke hentes tilbake.", .slett, Klokke.sperre) }
@@ -867,7 +909,6 @@ public final class Klokke {
         switch igjen {
         case .tall: hentTall()
         case .meny: meny()
-        case .lagre: gaa(.lagre)
         }
     }
 
@@ -886,11 +927,11 @@ public final class Klokke {
     // ---------- når appen stopper midt i ----------
     /// Kalles også når appen legges bort.
     public func lagreLopet() {
-        guard let l = lop, let p = pakke else { return }
+        guard let l = lop, let p = pakke, !iTrening else { return }
         lagretTid = verden.naa
         lager.leggSpor(Array(spor[ulagret...]))
         ulagret = spor.count
-        lager.lop = LagretLop(id: p.id, sist: sist, tilstand: l.tilstand, visning: visning.rawValue, vei: fikkVei)
+        lager.lop = LagretLop(id: p.id, sist: sist, tilstand: l.tilstand, visning: visning.rawValue, vei: fikkVei, lagres: lagres)
     }
 
     private func fortsett() -> Bool {
@@ -916,8 +957,9 @@ public final class Klokke {
         lop = l
         visning = visninger.first { $0.rawValue == g.visning } ?? visninger[0]
         guard l.iGang else {
+            lagres = g.lagres ?? false
             lagreLopet()
-            gaa(.resultat)
+            if lagres { lagreTuren() } else { gaa(.resultat) } // appen stoppet før Helse svarte
             return true
         }
         gpsFra = naa

@@ -310,6 +310,103 @@ final class SkjermProver: XCTestCase {
         vent("meny")
     }
 
+    /// Apple Helse svarer av og til sent, og en sjelden gang aldri. Turen skal aldri bli borte, og aldri ligge der to ganger.
+    /// prov.sh ser etterpå i loggen at hver tur ligger i Trening én gang.
+    func testLagring() {
+        hentLoypa()
+        for i in 1...5 {
+            kortTur()
+            vent("lagret", 30)
+            print("LAGRET \(i)")
+            trykk("Ferdig")
+            vent("meny")
+            apneLoypa()
+        }
+
+        paaNytt("feil")
+        kortTur()
+        vent("ikkeLagret", 15)
+        bilde("50-ikke-lagret")
+        XCTAssertTrue(app.staticTexts["tiden"].exists && app.staticTexts["tatte"].exists, "Resultatet mangler")
+        trykk("Prøv igjen")
+        vent("lagret", 30)
+
+        // Helse lagrer turen, men svarer etter fristen
+        paaNytt("sen")
+        kortTur()
+        vent("lagrer")
+        bilde("51-lagrer")
+        XCTAssertTrue(app.staticTexts["tiden"].exists && app.staticTexts["tatte"].exists, "Resultatet mangler")
+        vent("ikkeLagret", 20)
+        trykk("Prøv igjen")
+        vent("lagret", 30)
+        bilde("52-lagret-sent")
+
+        // det samme, men appen stopper før svaret kommer
+        paaNytt("sen")
+        kortTur()
+        vent("lagrer")
+        Thread.sleep(forTimeInterval: 4)
+        app.terminate()
+        Thread.sleep(forTimeInterval: 3)
+        app.launchArguments = ["-tjener", tjener]
+        app.launch()
+        vent("lagret", 40)
+        bilde("53-lagret-etter-stopp")
+
+        paaNytt("aldri")
+        kortTur()
+        vent("ikkeLagret", 20)
+        trykk("Prøv igjen")
+        vent("lagrer")
+        vent("ikkeLagret", 20)
+        Thread.sleep(forTimeInterval: 12) // nå har klokka gitt opp det første forsøket
+        trykk("Prøv igjen")
+        vent("lagret", 30)
+
+        paaNytt("dobbelt")
+        kortTur()
+        vent("lagret", 30)
+        Thread.sleep(forTimeInterval: 12)
+        bilde("54-ferdig")
+    }
+
+    private func paaNytt(_ helse: String) {
+        Thread.sleep(forTimeInterval: 6) // så loggen rekker å telle
+        app.terminate()
+        Thread.sleep(forTimeInterval: 2)
+        app.launchArguments = ["-tjener", tjener, "-helse", helse]
+        app.launch()
+        vent("meny", 30)
+        apneLoypa()
+    }
+
+    private func apneLoypa() {
+        let l = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Kort løype'")).firstMatch
+        for _ in 0..<6 where !l.exists || !l.isHittable { app.swipeUp(velocity: .slow) }
+        l.tap()
+        vent("sedeg")
+        trykk("Jeg har lest det")
+        vent("klar", 20)
+    }
+
+    /// Løper litt, avslutter og sier ja til Trening.
+    private func kortTur() {
+        klarTilLop()
+        be("/gaa?til=1220,1690&fart=4")
+        Thread.sleep(forTimeInterval: 8)
+        dra(CGVector(dx: 0.85, dy: 0.5), CGVector(dx: 0.2, dy: 0.5))
+        vent("valg")
+        trykk("Avslutt")
+        vent("bekreft")
+        Thread.sleep(forTimeInterval: 1)
+        trykk("Ja")
+        vent("resultat")
+        trykk("Videre")
+        vent("lagre")
+        trykk("Ja, i Trening")
+    }
+
     /// Når noe går galt med nettet, får løperen vite hva han skal gjøre.
     func testNettetSvikter() {
         be("/styr?hva=ny-503")

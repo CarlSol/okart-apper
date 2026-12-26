@@ -46,8 +46,8 @@ vis() { # <skjerm> <navn på bildet>
   sleep 5
   xcrun simctl io "$SIM" screenshot "$UT/bilder/$2.png" 2> /dev/null
 }
-for S in sedeg klar-uten klar strekket posten hele plukk-hele tall tider snitt imaal siste lengde borte varsling sider valg laast-valg tatt feilpost bekreft kart kart-ut kart-inn her hvortil tilbake tilbake-feil tilbake-hull framme resultat lagre slett; do vis "$S" "$S"; done
-for S in sedeg klar valg bekreft hvortil resultat lagre; do vis "$S" "$S-stor-skrift" -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM; done
+for S in sedeg klar-uten klar strekket posten hele plukk-hele tall tider snitt imaal siste lengde borte varsling sider valg laast-valg tatt feilpost bekreft kart kart-ut kart-inn her hvortil tilbake tilbake-feil tilbake-hull framme resultat lagre lagrer lagret ikkeLagret slett; do vis "$S" "$S"; done
+for S in sedeg klar valg bekreft hvortil resultat lagre lagrer lagret ikkeLagret; do vis "$S" "$S-stor-skrift" -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM; done
 xcrun simctl terminate "$SIM" "$ID" || true
 echo "::endgroup::"
 logg > "$UT/logg/skjermer.txt"; cat "$UT/logg/skjermer.txt"
@@ -55,14 +55,17 @@ logg > "$UT/logg/skjermer.txt"; cat "$UT/logg/skjermer.txt"
 echo "::group::En hel tur med trykk"
 xcrun simctl uninstall "$SIM" "$ID"
 node prov/tjener.mjs "$SIM" > "$UT/logg/tjener.txt" 2>&1 & TJENER=$!
-for P in testEnHelTur testUtenHelse testNettetSvikter; do
+for P in testLagring testEnHelTur testUtenHelse testNettetSvikter; do
   rm -rf "$UT/prove.xcresult"
   xcrun simctl shutdown "$SIM"; xcrun simctl erase "$SIM"; norsk # en tom klokke, for svarene om Helse blir husket selv om appen slettes
   xcodebuild test-without-building -project Klokke.xcodeproj -scheme OkartKlokke -destination "id=$SIM" -derivedDataPath "$UT/bygg" -resultBundlePath "$UT/prove.xcresult" -parallel-testing-enabled NO -only-testing "Skjermprover/SkjermProver/$P" > "$UT/logg/$P.txt" 2>&1 || feil "$P gikk galt"
-  echo "== $P"; grep -E 'error:|Test Case|SPØRSMÅL|TJENEREN|HJULET' "$UT/logg/$P.txt" | cut -c1-400 || true
+  echo "== $P"; grep -E 'error:|Test Case|SPØRSMÅL|TJENEREN|HJULET|LAGRET' "$UT/logg/$P.txt" | cut -c1-400 || true
   xcrun xcresulttool export attachments --path "$UT/prove.xcresult" --output-path "$UT/$P" > /dev/null || true
   logg > "$UT/logg/$P-app.txt" && grep -v 'gps feil ' "$UT/logg/$P-app.txt" || true
 done
+# Ti korte turer er lagret, noen av dem mens Helse svarte sent, feil eller aldri. Hver skal ligge i Trening nøyaktig én gang
+L="$UT/logg/testLagring-app.txt"
+[ "$(grep -c 'like turer i Trening: 1,' "$L")" -ge 7 ] && ! grep 'like turer i Trening: ' "$L" | grep -v ': 1,' && grep -q 'fra før i Trening: 1' "$L" && grep 'alle: ' "$L" | tail -1 | grep 'alle: 10$' || feil "Turene ligger ikke i Trening én gang hver"
 kill $TJENER || true
 cat "$UT/logg/tjener.txt"
 echo "::endgroup::"

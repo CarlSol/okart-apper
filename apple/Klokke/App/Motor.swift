@@ -170,12 +170,37 @@ final class Motor: ObservableObject, Verden {
         posisjon.bakgrunn(false)
     }
 
-    func lagre(_ tur: Tur) async -> Bool {
-        let ok = await okt.lagre(tur)
+    func finnes(_ tur: String) async -> Bool? {
+        let n = await okt.antall(tur)
         #if DEBUG
-        prove.si("lagret \(ok) \(okt.siste)")
+        prove.si("fra før i Trening: \(n.map { "\($0)" } ?? "vet ikke")")
         #endif
-        return ok
+        return n.map { $0 > 0 }
+    }
+
+    func skriv(_ tur: Tur) async -> Lagresvar {
+        #if DEBUG
+        if prove.stille {
+            if prove.hva == "lagrer" { await vent(3_600_000) }
+            return prove.hva == "ikkeLagret" ? .feil : .lagret
+        }
+        #endif
+        let svar = await okt.skriv(tur)
+        #if DEBUG
+        prove.si("lagret \(svar == .lagret) \(okt.siste)")
+        if prove.dobbelt, svar == .lagret { // to forsøk som begge kommer fram, uten at noen ser etter først
+            let igjen = await okt.skriv(tur)
+            prove.si("skrevet én gang til: \(igjen == .lagret) \(okt.siste)")
+        }
+        let id = tur.id
+        Task { // teller når alt har fått tid til å komme fram
+            await vent(3000)
+            let n = await okt.antall(id)
+            let alle = await okt.alle()
+            prove.si("like turer i Trening: \(n.map { "\($0)" } ?? "vet ikke, \(okt.siste)"), alle: \(alle ?? -1)")
+        }
+        #endif
+        return svar
     }
 
     var puls: Int? {

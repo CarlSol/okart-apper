@@ -98,7 +98,7 @@ struct Stopp: View {
         Side {
             Image(systemName: "exclamationmark.triangle.fill").font(.title2).foregroundStyle(Color.gul)
             Text(k.tekst).font(.system(.title3, design: .rounded, weight: .semibold)).accessibilityIdentifier("stopp-tekst")
-            Knapp(tekst: k.igjen == .tall ? "Nytt tall" : (k.igjen == .lagre ? "Prøv igjen" : "Greit")) { k.proevIgjen() }
+            Knapp(tekst: k.igjen == .tall ? "Nytt tall" : "Greit") { k.proevIgjen() }
             if k.igjen == .tall { Knapp(tekst: "Tilbake", farge: Color(white: 0.25)) { k.lukk() } }
         }
     }

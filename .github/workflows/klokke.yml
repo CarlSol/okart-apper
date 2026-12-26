@@ -24,7 +24,7 @@ jobs:
   simulator:
     name: ${{ matrix.modell }}
     runs-on: ${{ matrix.maskin }}
-    timeout-minutes: 60
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:

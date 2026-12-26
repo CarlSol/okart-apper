@@ -13,11 +13,15 @@ public struct Nettsvar: Sendable {
 
 /// Turen slik den kan lagres i Trening. Tidene er millisekunder siden 1970.
 public struct Tur: Sendable {
+    public let id: String // det samme hver gang den samme turen lagres, så den aldri blir liggende to ganger
     public let start: Int64
     public let slutt: Int64
     public let poster: [Int64] // da hver post ble tatt, i rekkefølge
     public let spor: [Gaatt]
 }
+
+/// Svaret når turen skal i Trening.
+public enum Lagresvar: Sendable { case lagret, feil, ikkeLov }
 
 /// Hva som må ordnes før løpet kan gå som det skal.
 public enum Hinder: Sendable {
@@ -43,9 +47,41 @@ public protocol Verden: AnyObject {
     /// Treningsøkten holder appen i gang med armen nede. videre er true når løpet går videre etter at appen har stoppet.
     func startOkt(_ fra: Int64, videre: Bool)
     func stoppOkt() // ingenting lagres av seg selv
-    func lagre(_ tur: Tur) async -> Bool
+    func finnes(_ tur: String) async -> Bool? // ligger turen i Trening alt? nil når klokka ikke får svar
+    func skriv(_ tur: Tur) async -> Lagresvar
     func kastOkt()
 
     var puls: Int? { get } // slag i minuttet, når løperen har sagt ja til å vise den
     func spoerPuls() async
+}
+
+/// Venter på noe i høyst så mange sekunder. Det kan ikke avbrytes, så det går videre i bakgrunnen, men ingen venter på det lenger.
+@MainActor
+public func innen<T>(_ sekunder: Double, _ gjor: @escaping @MainActor () async throws -> T) async throws -> T {
+    let foerst = Foerst<T>()
+    return try await withCheckedThrowingContinuation { c in
+        foerst.venter = c
+        Task { @MainActor in
+            do { foerst.svar(.success(try await gjor())) } catch { foerst.svar(.failure(error)) }
+        }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64(sekunder * 1e9))
+            foerst.svar(.failure(Treg()))
+        }
+    }
+}
+
+/// Svaret kom ikke i tide.
+public struct Treg: Error {
+    public init() {}
+}
+
+@MainActor
+private final class Foerst<T> {
+    var venter: CheckedContinuation<T, any Error>?
+
+    func svar(_ r: Result<T, any Error>) {
+        venter?.resume(with: r)
+        venter = nil
+    }
 }

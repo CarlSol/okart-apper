@@ -21,7 +21,7 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
 
     func spoer() async {
         guard maaSpoerre else { return }
-        try? await helse.requestAuthorization(toShare: Okt.skriver, read: [])
+        try? await innen(120) { try await self.helse.requestAuthorization(toShare: Okt.skriver, read: []) } // løperen må få tid til å lese
         for _ in 0..<20 where status == .notDetermined { try? await Task.sleep(for: .milliseconds(100)) } // svaret kan komme litt etter
         spurt = true
     }
@@ -29,7 +29,7 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
     /// Bare når løperen har slått på pulsen selv.
     func spoerPuls() async {
         guard HKHealthStore.isHealthDataAvailable() else { return }
-        try? await helse.requestAuthorization(toShare: Okt.skriver, read: [HKQuantityType(.heartRate)])
+        try? await innen(120) { try await self.helse.requestAuthorization(toShare: Okt.skriver, read: [HKQuantityType(.heartRate)]) }
     }
 
     var puls: Int? {
@@ -47,7 +47,7 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
     /// Svarer false når klokka ikke lar appen ha en økt.
     func start(_ fra: Int64, videre: Bool) async -> Bool {
         guard HKHealthStore.isHealthDataAvailable(), !gaar else { return gaar }
-        if videre, okt == nil, let gammel = try? await helse.recoverActiveWorkoutSession() { // appen krasjet, men klokka holdt økten i gang
+        if videre, okt == nil, let gammel = try? await innen(Okt.kort, { try await self.helse.recoverActiveWorkoutSession() }) { // appen krasjet, men klokka holdt økten i gang
             okt = gammel
             bygger = gammel.associatedWorkoutBuilder()
             hel = abs((bygger?.startDate?.timeIntervalSince1970 ?? 0) - Double(fra) / 1000) < 5
@@ -65,9 +65,11 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
             bygger = b
             let start = Date()
             ny.startActivity(with: start)
-            try await b.beginCollection(at: start)
-            hel = !videre
-            return true
+            do {
+                try await innen(Okt.kort) { try await b.beginCollection(at: start) }
+                if okt === ny { hel = !videre }
+            } catch is Treg { siste = "treg start" } // økten går likevel. Turen lages da av det appen selv vet
+            return gaar || okt === ny
         } catch {
             siste = "\(error)"
             kast()
@@ -88,45 +90,86 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
         hel = false
     }
 
+    // ---------- lagre turen ----------
+    // Helse svarer av og til sent, og en sjelden gang ikke i det hele tatt. Derfor har hvert kall en frist.
+    private static let kort = 8.0
+    private static let lang = 30.0 // selve lagringen. Løperen venter ikke så lenge, men kommer svaret, sier klokka fra
+
+    /// Så mange turer med dette merket ligger i Trening. En app får alltid se det den har lagret selv. nil når Helse ikke svarer.
+    func antall(_ id: String) async -> Int? {
+        return await antall(HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeySyncIdentifier, allowedValues: [id]))
+    }
+
+    #if DEBUG
+    func alle() async -> Int? { return await antall(HKQuery.predicateForObjects(from: .default())) }
+    #endif
+
+    private func antall(_ hvilke: NSPredicate) async -> Int? {
+        let sok = HKSampleQueryDescriptor(predicates: [.workout(hvilke)], sortDescriptors: [], limit: 100)
+        do {
+            return try await innen(Okt.kort) { try await sok.result(for: self.helse).count }
+        } catch {
+            siste = "\(error)"
+            return nil
+        }
+    }
+
     /// Lagrer turen med én runde per post, og sporet når løperen har sagt ja til det også.
-    func lagre(_ tur: Tur) async -> Bool {
-        guard status == .sharingAuthorized else { siste = "ikke lov"; return false }
-        let start = Date(ms: tur.start), slutt = Date(ms: tur.slutt)
+    /// Merket er det samme hver gang. Kommer to forsøk fram, beholder Helse bare det ene.
+    func skriv(_ tur: Tur) async -> Lagresvar {
+        guard status == .sharingAuthorized else { siste = "ikke lov"; return .ikkeLov }
+        let start = Date(ms: tur.start), slutt = Date(ms: tur.slutt), levende = hel ? bygger : nil, gammel = okt
+        if levende == nil { kast() } // økten ble avbrutt, for eksempel fordi klokka gikk tom. Da lages turen av det appen selv vet
+        okt = nil
+        bygger = nil
+        hel = false
+        defer { if levende != nil { gammel?.delegate = nil; gammel?.end() } }
         do {
             let b: HKWorkoutBuilder
-            if hel, let levende = bygger {
-                okt?.end()
+            if let levende, let gammel {
+                if gammel.state == .running || gammel.state == .paused {
+                    gammel.stopActivity(with: Date())
+                    for _ in 0..<30 where gammel.state != .stopped && gammel.state != .ended { try? await Task.sleep(for: .milliseconds(100)) }
+                }
                 b = levende
-            } else { // økten ble avbrutt, for eksempel fordi klokka gikk tom. Da lages turen av det appen selv vet
-                kast()
+            } else {
                 b = HKWorkoutBuilder(healthStore: helse, configuration: oppsett, device: .local())
-                try await b.beginCollection(at: start)
+                try await innen(Okt.kort) { try await b.beginCollection(at: start) }
             }
             var runder: [HKWorkoutEvent] = [], forrige = b.startDate ?? start
             for t in tur.poster.map({ Date(ms: $0) }) where t > forrige && t <= slutt {
                 runder.append(HKWorkoutEvent(type: .lap, dateInterval: DateInterval(start: forrige, end: t), metadata: nil))
                 forrige = t
             }
-            if !runder.isEmpty { try await b.addWorkoutEvents(runder) }
-            try await b.endCollection(at: slutt)
-            let trening = try await b.finishWorkout()
-            okt = nil
-            bygger = nil
-            hel = false
-            guard let trening else { siste = "klokka var låst"; return true } // turen er lagret, men sporet kan ikke legges til nå
-            siste = "\(Int(trening.duration)) s, \(runder.count) runder"
-            if helse.authorizationStatus(for: HKSeriesType.workoutRoute()) == .sharingAuthorized, tur.spor.count > 1 {
-                let rute = HKWorkoutRouteBuilder(healthStore: helse, device: nil)
-                try? await rute.insertRouteData(tur.spor.map {
-                    CLLocation(coordinate: CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon), altitude: 0, horizontalAccuracy: $0.feil, verticalAccuracy: -1, timestamp: Date(ms: $0.punkt.tid))
-                })
-                if (try? await rute.finishRoute(with: trening, metadata: nil)) != nil { siste += ", spor" }
+            let alle = runder
+            if !alle.isEmpty { try await innen(Okt.kort) { try await b.addWorkoutEvents(alle) } }
+            try await innen(Okt.kort) { try await b.addMetadata([HKMetadataKeySyncIdentifier: tur.id, HKMetadataKeySyncVersion: 1]) }
+            try await innen(Okt.kort) { try await b.endCollection(at: slutt) }
+            let trening = try await innen(Okt.lang) { () async throws -> HKWorkout? in
+                #if DEBUG
+                return try await Prove.helse { try await b.finishWorkout() }
+                #else
+                return try await b.finishWorkout()
+                #endif
             }
-            return true
+            guard let trening else { siste = "klokka var låst"; return .lagret } // turen er lagret, men sporet kan ikke legges til nå
+            siste = "\(Int(trening.duration)) s, \(alle.count) runder"
+            if (try? await innen(Okt.kort / 2, { try await self.leggSpor(tur, trening) })) == true { siste += ", spor" }
+            return .lagret
         } catch {
             siste = "\(error)"
-            return false
+            return .feil
         }
+    }
+
+    private func leggSpor(_ tur: Tur, _ trening: HKWorkout) async throws -> Bool {
+        guard helse.authorizationStatus(for: HKSeriesType.workoutRoute()) == .sharingAuthorized, tur.spor.count > 1 else { return false }
+        let rute = HKWorkoutRouteBuilder(healthStore: helse, device: nil)
+        try await rute.insertRouteData(tur.spor.map {
+            CLLocation(coordinate: CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon), altitude: 0, horizontalAccuracy: $0.feil, verticalAccuracy: -1, timestamp: Date(ms: $0.punkt.tid))
+        })
+        _ = try await rute.finishRoute(with: trening, metadata: nil)
+        return true
     }
 
     nonisolated func workoutSession(_ s: HKWorkoutSession, didChangeTo ny: HKWorkoutSessionState, from foer: HKWorkoutSessionState, date: Date) {}
