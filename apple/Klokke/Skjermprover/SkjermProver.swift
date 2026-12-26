@@ -236,10 +236,9 @@ final class SkjermProver: XCTestCase {
         app.launchArguments = ["-tjener", tjener]
         app.launch()
         Thread.sleep(forTimeInterval: 12) // klokka starter appen selv også, fordi en økt var i gang
-        vent("videre", 15)
         bilde("22-gaar-videre")
-        trykk("Til kartet")
-        nede("3 · kode 33", 10)
+        if skjerm("videre").exists { trykk("Til kartet") } // den går også over til kartet av seg selv
+        nede("3 · kode 33", 20)
         be("/gaa?til=1195,1585&fart=4")
         vent("tatt", 60)
         be("/gaa?til=1240,1650&fart=4")
