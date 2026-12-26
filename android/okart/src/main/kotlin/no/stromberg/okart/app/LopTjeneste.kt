@@ -1,0 +1,233 @@
+package no.stromberg.okart.app
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.location.Location
+import android.location.LocationListener
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.IBinder
+import android.os.Looper
+import android.os.Message
+import android.os.Messenger
+import android.os.PowerManager
+import android.os.RemoteException
+import android.os.SystemClock
+import android.util.Log
+import org.json.JSONObject
+import java.io.File
+
+/**
+ * Alt som har med løpet å gjøre i prosessen «:lop», på én tråd. Nettsiden kan krasje eller fryses uten at noe her merker det.
+ * LopDor er veien inn fra skjermen, og LopTjeneste er det som gjør at Android lar oss holde på med skjermen av.
+ */
+class Motor private constructor(private val ctx: Context) : Verden {
+    private val traad = HandlerThread("lop").apply { start() }
+    val haand = Handler(traad.looper)
+    private val lyd = Handler(HandlerThread("lyd").apply { start() }.looper) // egen tråd, så et pip aldri holder igjen en måling
+    private val telefon = Telefon(ctx)
+    private val signal = Signal(ctx)
+    private val strom = ctx.getSystemService(PowerManager::class.java)
+    private val varsler = ctx.getSystemService(NotificationManager::class.java)
+    private val ord = Ord(ctx.assets.open("tekster/nb.json").use { it.readBytes().decodeToString() })
+    private var vekker: PowerManager.WakeLock? = null
+    private var forskjell = System.currentTimeMillis() - SystemClock.elapsedRealtime() // fra tiden siden telefonen ble slått på, til klokka
+    private var stoppetAvOss = 0 // et nytt løp kan ha begynt før Android sier at den forrige tjenesten er borte
+    val lopene = Lopene(Lager(File(ctx.filesDir, "lop")), this)
+
+    /** Skjermen, når den er åpen. */
+    var skjerm: Messenger? = null
+
+    init {
+        varsler.createNotificationChannel(NotificationChannel(UNDERVEIS, ord.gi("varsel_kanal"), NotificationManager.IMPORTANCE_LOW).apply { description = ord.gi("varsel_kanal_om") })
+        varsler.createNotificationChannel(
+            NotificationChannel(POST, ord.gi("post_kanal"), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = ord.gi("post_kanal_om")
+                setSound(null, null) // lyden og ristingen gjør appen selv
+                enableVibration(false)
+            },
+        )
+    }
+
+    // ---------- det løpet trenger ----------
+    override fun naa(): Long {
+        if (lopene.aktiv == null) forskjell = System.currentTimeMillis() - SystemClock.elapsedRealtime() // stilles klokka mens løpet går, skal ikke tiden hoppe
+        return SystemClock.elapsedRealtime() + forskjell
+    }
+
+    override fun stengt(): String? = telefon.stengt()
+
+    override fun folg(lop: Lop): Boolean {
+        if (!telefon.lytt(mottar, haand)) return false
+        try {
+            ctx.startForegroundService(Intent(ctx, LopTjeneste::class.java).setAction(LopTjeneste.FOLG))
+        } catch (e: IllegalStateException) { // Android sier nei når appen ikke synes
+            telefon.slutt(mottar)
+            return false
+        }
+        vekker = strom.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "okart:lop").apply { acquire(Lopene.LENGST + 60_000L) }
+        varsler.cancel(BESKJED)
+        haand.removeCallbacks(puls)
+        haand.postDelayed(puls, 1000)
+        return true
+    }
+
+    override fun slipp(lop: Lop, ferdig: Boolean) {
+        haand.removeCallbacks(puls)
+        telefon.slutt(mottar)
+        if (ferdig) ord.slutt(lop).let { (tittel, tekst) -> beskjed(tittel, tekst) }
+        val v = vekker
+        vekker = null
+        lyd.post { // tjenesten og prosessoren holdes i gang til fanfaren er spilt
+            haand.post {
+                v?.let { if (it.isHeld) it.release() }
+                if (lopene.aktiv == null && ctx.stopService(Intent(ctx, LopTjeneste::class.java))) stoppetAvOss++
+            }
+        }
+    }
+
+    override fun signal(navn: String) {
+        lyd.post { signal.spill(navn) }
+    }
+
+    override fun vis(lop: Lop) = varsler.notify(LOPET, underveis(lop))
+
+    override fun send(hva: String, data: JSONObject) {
+        try {
+            skjerm?.send(Message.obtain().apply { this.data = Bundle().apply { putString("tekst", JSONObject().put("v", 1).put("hva", hva).put("data", data).toString()) } })
+        } catch (e: RemoteException) {
+            skjerm = null
+        }
+    }
+
+    private val puls = object : Runnable {
+        override fun run() {
+            val l = lopene.aktiv ?: return
+            haand.postDelayed(this, 1000)
+            lopene.tikk()
+            if (strom.isInteractive && lopene.aktiv != null) vis(l) // tiden i varselet trenger bare gå når noen kan se den
+        }
+    }
+
+    private val mottar = object : LocationListener {
+        override fun onLocationChanged(l: Location) = lopene.sted(l.longitude, l.latitude, if (l.hasAccuracy()) l.accuracy.toDouble() else Double.NaN, l.elapsedRealtimeNanos / 1_000_000 + forskjell)
+
+        // Før Android 11 må alle disse finnes, ellers krasjer appen når posisjonen slås av
+        override fun onProviderDisabled(provider: String) = Unit
+        override fun onProviderEnabled(provider: String) = Unit
+
+        @Deprecated("Brukes bare av gamle Android")
+        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
+    }
+
+    // ---------- varslene ----------
+    private fun lag(kanal: String, tittel: String, tekst: String): Notification.Builder {
+        val aapne = PendingIntent.getActivity(ctx, 0, Intent(ctx, Skall::class.java).setAction(Skall.LOPET), PendingIntent.FLAG_IMMUTABLE)
+        return Notification.Builder(ctx, kanal).setSmallIcon(R.drawable.varsel).setColor(ctx.getColor(R.color.ikonBakgrunn)).setContentTitle(tittel).setContentText(tekst)
+            .setContentIntent(aapne).setVisibility(Notification.VISIBILITY_PUBLIC).setCategory(Notification.CATEGORY_WORKOUT).setOnlyAlertOnce(true).setShowWhen(false)
+    }
+
+    /** Varselet som står så lenge løpet går. Ingen knapper, så ingenting kan trykkes i lomma. */
+    private fun underveis(l: Lop?): Notification {
+        val v = lag(UNDERVEIS, ord.gi("varsel_tittel"), l?.let { ord.underveis(it, naa(), lopene.borte) }.orEmpty()).setOngoing(true)
+        if (Build.VERSION.SDK_INT >= 31) v.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        return v.build()
+    }
+
+    private fun beskjed(tittel: String, tekst: String) = varsler.notify(BESKJED, lag(POST, tittel, tekst).setAutoCancel(true).build())
+
+    // ---------- tjenesten ----------
+    /** Sier til Android at løpet går. Usann når telefonen ikke tillater det. */
+    fun iForgrunnen(tjeneste: Service): Boolean = try {
+        val v = underveis(lopene.aktiv)
+        if (Build.VERSION.SDK_INT >= 29) tjeneste.startForeground(LOPET, v, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION) else tjeneste.startForeground(LOPET, v)
+        true
+    } catch (e: RuntimeException) { // uten lov til posisjonen, eller startet fra bakgrunnen
+        Log.i("okart", "forgrunn nei: ${e.javaClass.simpleName}")
+        false
+    }
+
+    /** Android stoppet appen midt i løpet, og har startet tjenesten igjen. Går videre med løpet når det er lov, og sier ellers fra. */
+    fun etterStopp(iForgrunnen: Boolean, ferdig: () -> Unit) {
+        val l = lopene.avbrutt()
+        if (l == null) {
+            if (lopene.aktiv == null) ferdig()
+            return
+        }
+        val gikk = iForgrunnen && telefon.faarPosisjonen() && lopene.fortsett(l)
+        Log.i("okart", "etter stopp: ${if (gikk) "følger løpet igjen" else "trenger løperen"}")
+        if (gikk) return
+        beskjed(ord.gi("stoppet_tittel"), ord.gi("stoppet_tekst"))
+        lyd.post {
+            signal.rist(listOf(800, 300, 800)) // telefonen ligger i lomma
+            Thread.sleep(2000)
+            haand.post(ferdig)
+        }
+    }
+
+    /** Tjenesten er borte. Var det ikke vi som stoppet den, er løpet avbrutt. */
+    fun borte() {
+        if (stoppetAvOss > 0) {
+            stoppetAvOss--
+            return
+        }
+        if (lopene.aktiv == null) return
+        haand.removeCallbacks(puls)
+        telefon.slutt(mottar)
+        lopene.stoppet()
+        vekker?.let { if (it.isHeld) it.release() }
+        vekker = null
+    }
+
+    companion object {
+        private const val UNDERVEIS = "lop"
+        private const val POST = "post"
+        private const val LOPET = 1
+        const val BESKJED = 2
+
+        @Volatile
+        private var den: Motor? = null
+
+        fun hent(ctx: Context): Motor = den ?: synchronized(this) { den ?: Motor(ctx.applicationContext).also { den = it } }
+    }
+}
+
+/** Forgrunnstjenesten. Den startes mens siden synes, så «når appen er i bruk» holder, også etter at skjermen er slått av. */
+class LopTjeneste : Service() {
+    private lateinit var motor: Motor
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        motor = Motor.hent(this)
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val gikk = motor.iForgrunnen(this)
+        if (intent?.action == FOLG) {
+            if (!gikk) stopSelf()
+        } else {
+            // Android startet oss igjen. Det tar litt før den vet om vi får bruke posisjonen
+            motor.haand.postDelayed({ motor.etterStopp(gikk) { Handler(Looper.getMainLooper()).post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() } } }, 2000)
+        }
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        motor.haand.post { motor.borte() }
+        super.onDestroy()
+    }
+
+    companion object {
+        const val FOLG = "folg"
+    }
+}

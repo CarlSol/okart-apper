@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Bare «når appen er i bruk». Vi ber aldri om posisjonen hele tiden -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <uses-feature
+        android:name="android.hardware.location.gps"
+        android:required="true" />
+
+    <!-- For å finne nettleseren på telefonen -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
+
+    <!-- Løpene skal ikke til Googles sikkerhetskopi, og ikke følge med til en ny telefon -->
+    <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/ingen_kopi"
+        android:icon="@mipmap/ikon"
+        android:label="${appNavn}"
+        android:supportsRtl="false"
+        android:theme="@style/Tema"
+        android:usesCleartextTraffic="false">
+
+        <!-- configChanges: siden skal ikke lastes på nytt når telefonen snus -->
+        <activity
+            android:name=".Skall"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Lenkene til løypene. Androids egen kontroll leser /.well-known/assetlinks.json på siden -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="omap.stromberg.no" />
+                <data android:path="/" />
+                <data android:path="/vis" />
+                <data android:path="/inn" />
+            </intent-filter>
+        </activity>
+
+        <!-- Løpet går i en egen prosess: krasjer nettsiden, går løpet videre -->
+        <service
+            android:name=".LopTjeneste"
+            android:exported="false"
+            android:foregroundServiceType="location"
+            android:process=":lop" />
+        <provider
+            android:name=".LopDor"
+            android:authorities="${applicationId}.lop"
+            android:exported="false"
+            android:process=":lop" />
+    </application>
+</manifest>

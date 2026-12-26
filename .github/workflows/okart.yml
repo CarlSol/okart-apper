@@ -1,0 +1,89 @@
+# Bygger O-kart-appen for Android, og løper et helt løp i emulator: skjermen av, uten nett, og stoppet midt i. Alt kjøres hos GitHub, og ingen nøkler trengs.
+# Prøveutgaven ligger som «okart-prove-apk» under kjøringen. Den legges ikke ut noe sted.
+name: okart
+on:
+  push:
+    paths: ['android/okart/**', 'android/regler/**', 'android/prov/**', 'android/*.kts', 'android/gradle.properties', 'felles/**', '.github/workflows/okart.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: okart-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  bygg:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: '9.6.0'
+      - name: Prøver løpet og adressene, og bygger begge utgavene
+        run: gradle -p android :okart:testProveDebugUnitTest :okart:assembleProveRelease :okart:assembleEkteRelease --stacktrace
+      - name: Ser over det som er i appene
+        run: |
+          mkdir -p ut
+          cp android/okart/build/outputs/apk/prove/release/okart-prove-release.apk ut/okart-prove.apk
+          cp android/okart/build/outputs/apk/ekte/release/okart-ekte-release.apk ut/okart.apk
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt2"
+          for a in ut/*.apk; do echo "$a: $(stat -c %s "$a") byte"; "$AAPT" dump badging "$a" | grep -E "^package|^application-label:|uses-permission"; done
+          for a in ut/*.apk; do if "$AAPT" dump permissions "$a" | grep -E "ACCESS_BACKGROUND_LOCATION|EXTERNAL_STORAGE|REQUEST_IGNORE"; then exit 1; fi; done
+          unzip -l ut/okart-prove.apk | grep -q assets/bro/prove/lop.js
+          if unzip -l ut/okart.apk | grep assets/bro; then echo "Prøvesidene skal ikke være i den ekte appen"; exit 1; fi
+          "$AAPT" dump badging ut/okart.apk | grep -q "name='no.stromberg.okart' "
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: okart-prove-apk
+          path: ut/okart-prove.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: okart-apk
+          path: ut/okart.apk
+      - name: Androids egen kontroll av koden
+        run: gradle -p android :okart:lintEkteRelease :okart:lintProveRelease
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: okart-byggrapporter
+          path: android/okart/build/reports
+
+  lop:
+    name: Et løp på Android ${{ matrix.navn }}
+    needs: bygg
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { utgave: '30', navn: '11' }
+          - { utgave: '34', navn: '14' }
+          - { utgave: '36', navn: '16' }
+          - { utgave: '37.2', navn: '17 QPR2 (Pixel 10 Pro)' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: okart*-apk
+          merge-multiple: true
+          path: ut
+      - name: Starter emulatoren
+        env:
+          UTGAVE: ${{ matrix.utgave }}
+        run: bash android/prov/emulator.sh "$UTGAVE"
+      - name: Løper
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          node --version
+          node android/prov/lop.mjs ut/okart-prove.apk ut/okart.apk ut/lop
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: lop-android-${{ matrix.utgave }}
+          path: ut/lop

@@ -2,6 +2,8 @@
 
 Først kommer måleappen, «O-kart måling». Den svarer på ett spørsmål: **lar telefonen en app følge GPS-en, pipe og riste i en hel time med skjermen av og telefonen i lomma?** Resten av appen bygger på svaret.
 
+Selve appen ligger i `okart/`. Se `okart/les-meg.md`.
+
 ## Slik måler du på din egen telefon
 Oppskriften er skrevet for Google Pixel med Android 17. Ordene kan være litt andre på din telefon.
 

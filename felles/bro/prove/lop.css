@@ -1,0 +1,22 @@
+:root { color-scheme: light dark; --blekk: #1b1a16; --papir: #fffefb; --svak: #5d574d; --kant: #cfc8b8; --lilla: #9c1f7c; --paa: #fff; --blaa: #0b5cad; }
+@media (prefers-color-scheme: dark) { :root { --blekk: #f4f1ea; --papir: #141311; --svak: #b9b2a5; --kant: #4a463e; --lilla: #e79bd0; --paa: #2b0a22; --blaa: #8cc4ff; } }
+body { margin: 0; font: 18px/1.45 system-ui, sans-serif; color: var(--blekk); background: var(--papir); }
+main { max-width: 640px; margin: 0 auto; padding: 16px 20px 32px; }
+h1 { font-size: 28px; margin: 8px 0; }
+[hidden] { display: none !important; }
+button { font: inherit; font-weight: 600; min-height: 52px; padding: 8px 18px; border-radius: 6px; border: 1px solid var(--blekk); background: transparent; color: inherit; }
+button.hoved { background: var(--lilla); border-color: var(--lilla); color: var(--paa); }
+button:disabled { opacity: .5; }
+.rad { display: flex; flex-wrap: wrap; gap: 10px; }
+.svak { color: var(--svak); font-size: 15px; }
+.fare { border-left: 4px solid var(--lilla); padding-left: 12px; }
+li { margin: 6px 0; }
+#tid { font-size: 44px; font-weight: 700; margin: 0; font-variant-numeric: tabular-nums; }
+#neste { font-size: 24px; font-weight: 700; margin: 0; }
+#om { margin: 4px 0 12px; min-height: 1.45em; }
+#svar { font-size: 24px; font-weight: 700; }
+#skisse { width: 100%; max-height: 50vh; border: 1px solid var(--kant); border-radius: 6px; }
+#skisse circle, #skisse path { fill: none; stroke: var(--lilla); stroke-width: 1.5; }
+#skisse .tatt { stroke-width: 4; }
+#skisse text { fill: var(--blekk); font-size: 12px; font-weight: 700; }
+#skisse .meg { fill: var(--blaa); stroke: var(--papir); stroke-width: 1; }

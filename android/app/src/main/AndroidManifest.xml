@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tom til den ekte appen kommer. Måleappen har alt sitt i src/maal. -->
+<!-- Måleappen har alt sitt i src/maal. Den ekte appen ligger i ../okart. -->
 <manifest>
     <application />
 </manifest>

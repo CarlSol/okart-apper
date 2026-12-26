@@ -31,7 +31,7 @@ Dette må være på plass før noe annet:
 
 1. **Bare `https://omap.stromberg.no` får svar.** På Android står adressen i `allowedOriginRules`. På iPhone sjekkes `frameInfo.securityOrigin` for hver melding. Ingen jokertegn, ingen `http`, og ikke den gamle adressen `o-kart.stromberg.no`.
 2. **Bare siden selv, aldri en ramme i den:** `isMainFrame`. Bruk ikke `addJavascriptInterface`, for den gjelder alle rammer og alle adresser.
-3. **Bare vår egen adresse åpnes i appen.** Innloggingen med e-post går innom `cloudflareaccess.com`, og den må også få åpnes. Den får aldri svar på broen. Alt annet åpnes i nettleseren.
+3. **Bare vår egen adresse åpnes i appen.** Alt annet åpnes i nettleseren. Innloggingen er en kode på e-post, på vår egen side. `/inn/google`, `/inn/microsoft` og `/logginn` går til andre adresser, og Google slipper ikke innlogging inn i apper. Trykker løperen der, viser appen `inn_epost_tekst`.
 4. **Det siden sender, kan være feil.** `id` på et løp blir et filnavn, så godta bare en UUID med små bokstaver. `sti` må begynne med `/vis?`, og appen setter selv adressen foran. `lenke.ut` tar bare `https`. `navn` i `fil.lagre` skal ikke ha skråstreker. Er noe galt, svar `ugyldig`.
 5. Skriv aldri posisjon, spor eller navn i loggen.
 
@@ -101,7 +101,7 @@ I `lop.start` følger dessuten `pakke` med løypa, se `felles/pakke/format.md`, 
 
 **Tilbake-knappen på Android** går ett steg tilbake i historikken i nettvisningen. Siden bruker den til å lukke ark, og spør før et løp avsluttes. Er det ingen historikk igjen, legges appen bort uten å stoppe løpet.
 
-**Sider i appen.** `/`, `/vis`, `/inn`, `/logginn`, `/vilkar`, `/personvern` og `/manual` vises i appen. «Skriv ut» (`/skriv-ut`, og `/loyper` med `skriv=1`), `/loyper`, `/rediger`, `/nytt` og `/styring` åpnes i nettleseren. Der må løperen logge inn på nytt.
+**Sider i appen.** `/`, `/vis`, `/inn`, `/konto`, `/forside`, `/vilkar`, `/personvern` og `/manual` vises i appen. «Skriv ut» (`/skriv-ut`, og `/loyper` med `skriv=1`), `/loyper`, `/rediger`, `/nytt` og `/styring` åpnes i nettleseren. Der må løperen logge inn på nytt.
 
 **«Samle inn»** er ikke i første utgave. Siden åpner den i nettleseren med `lenke.ut`.
 
@@ -115,3 +115,4 @@ I `lop.start` følger dessuten `pakke` med løypa, se `felles/pakke/format.md`, 
 ## Prøv den
 - **I hver app:** les `bro.json` i en prøve. Gi appen teksten i `send`, og se at svaret har samme form som `svar`. `valgfritt` er feltene som kan mangle i `data`. `ord` er alle ordene som kan stå i et felt.
 - **I emulator og simulator:** `prove/` er en liten side som gjør alle kallene og viser om svarene er riktige. Bare i prøveutgaven svarer appen selv på `https://omap.stromberg.no/bro/prove/` med filene i `felles/bro/`, og slipper da ikke forespørselen ut på nettet. Slik er adressen den samme som ellers, og låsen trenger ikke noe unntak. Med `?auto` starter den av seg selv, og `document.title` blir `bestått` eller `feilet`.
+- **Et helt løp uten innlogging:** `prove/lop.html` lager en løype rundt der løperen står. I prøveutgaven svarer appen med den på `/vis?prove`, siden `sti` må begynne med `/vis?`. Med `&hav=1` brukes løypa i `bro.json`, som hører til `felles/spor/`. Uten nett svarer appen ikke, så siden må komme fra nettvisningens eget lager, som den ekte.
