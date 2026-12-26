@@ -68,6 +68,9 @@ final class Proveverden: Verden {
     func stoppOkt() { okter.append("stopp") }
     func lagre(_ tur: Tur) async -> Bool { turer.append(tur); return faarLagre }
     func kastOkt() { okter.append("kast") }
+    var puls: Int? { return 151 }
+    var spurtePuls = false
+    func spoerPuls() async { spurtePuls = true }
 
     func json(_ tekst: String, _ status: Int = 200) { svar.append(Nettsvar(status: status, data: Data(tekst.utf8))) }
 }

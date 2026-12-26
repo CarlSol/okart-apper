@@ -63,12 +63,18 @@ final class Prove {
         staa(3)
         if navn == "klar" { return true }
         if navn == "varsling" { k.varsling(); return true }
+        if navn == "sider" { k.sider(); return true }
         k.begynn()
         switch navn {
         case "strekket": til(1); til(2); til(3); staa(4)
         case "posten": til(1); staa(4); k.bla(til: .posten)
         case "hele", "plukk-hele": til(1); til(2); staa(4); k.bla(til: .hele)
         case "tall": til(1); staa(30); k.bla(til: .tall)
+        case "tider", "snitt", "imaal", "siste", "lengde":
+            for i in 1...5 { til(i); staa(6) }
+            gaa(x + 60, y + 50)
+            k.puls = navn == "lengde"
+            k.bla(til: ["tider": .tider, "snitt": .snitt, "imaal": .imaal, "siste": .siste, "lengde": .lengde][navn]!)
         case "borte": til(1); staa(4); staa(40, gps: false)
         case "valg": til(1); staa(4); k.aapneValg()
         case "laast-valg": til(1); staa(4); k.aapneValg()

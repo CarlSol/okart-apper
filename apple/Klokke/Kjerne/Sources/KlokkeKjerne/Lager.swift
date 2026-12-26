@@ -78,8 +78,22 @@ public final class Lager {
 
     // ---------- valg ----------
     var rolig: Bool {
-        get { return filer.fileExists(atPath: fil("rolig").path) }
-        set { if newValue { _ = skriv("rolig", Data()) } else { slettFil("rolig") } }
+        get { return finnes("rolig") }
+        set { sett("rolig", newValue) }
+    }
+
+    var puls: Bool {
+        get { return finnes("puls") }
+        set { sett("puls", newValue) }
+    }
+
+    private func finnes(_ navn: String) -> Bool { return filer.fileExists(atPath: fil(navn).path) }
+    private func sett(_ navn: String, _ v: Bool) { if v { _ = skriv(navn, Data()) } else { slettFil(navn) } }
+
+    /// Sidene løperen ikke vil ha med.
+    var avslaatt: [Bildevalg] {
+        get { return les("sider.json").flatMap { try? JSONDecoder().decode([Bildevalg].self, from: $0) } ?? [] }
+        set { if let d = try? JSONEncoder().encode(newValue) { _ = skriv("sider.json", d) } }
     }
 
     // ---------- løpet ----------

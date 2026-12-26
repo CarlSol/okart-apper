@@ -45,4 +45,7 @@ public protocol Verden: AnyObject {
     func stoppOkt() // ingenting lagres av seg selv
     func lagre(_ tur: Tur) async -> Bool
     func kastOkt()
+
+    var puls: Int? { get } // slag i minuttet, når løperen har sagt ja til å vise den
+    func spoerPuls() async
 }

@@ -8,9 +8,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: klokke-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   kjerne:
     runs-on: ubuntu-24.04
@@ -28,6 +25,9 @@ jobs:
     name: ${{ matrix.modell }}
     runs-on: ${{ matrix.maskin }}
     timeout-minutes: 60
+    concurrency: # det kan ta lang tid å få en Mac, så en prøve som er i gang, får bli ferdig
+      group: klokke-${{ github.ref }}-${{ matrix.fil }}
+      cancel-in-progress: false
     strategy:
       fail-fast: false
       matrix:

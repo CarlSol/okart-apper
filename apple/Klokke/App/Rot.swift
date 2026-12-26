@@ -14,6 +14,7 @@ struct Rot: View {
             case .meny: Meny(k: k)
             case .omAppen: OmAppen(k: k)
             case .varsling: Varslingen(k: k)
+            case .sider: Sidene(k: k)
             case .venter: Venter(tekst: "Henter et tall …", k: k)
             case .tall: Tallet(k: k)
             case .stopp: Stopp(k: k)

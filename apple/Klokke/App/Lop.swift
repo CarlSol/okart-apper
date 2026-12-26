@@ -29,6 +29,8 @@ struct Lop: View {
             if let q = k.kartinnhold, let p = k.pakke, !dempet {
                 Kart(p: p, k: k.kartfil, q: q).equatable()
                 Felt(k: k, nede: k.nesteTekst)
+            } else if k.visning.rawValue >= Bildevalg.tider.rawValue && !dempet {
+                Tidside(k: k, side: k.visning)
             } else {
                 Tallene(k: k, dempet: dempet)
             }

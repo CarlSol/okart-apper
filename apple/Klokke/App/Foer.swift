@@ -24,6 +24,7 @@ struct Meny: View {
             }
             if k.pakke != nil { Button("Om kartet") { k.omKartet() } }
             Button("Lyd og risting") { k.varsling() }
+            Button("Velg sider") { k.sider() }
             Button("Om O-kart") { k.omAppen() }
         }
         .font(.system(.body, design: .rounded))
@@ -211,7 +212,8 @@ struct Klar: View {
                     if Volum.naa < 0.7 && !k.rolig { Text("Lyden er lav. Skru den opp under «Lyd og risting».").bold().foregroundStyle(Color.gul) }
                     Text(k.rolig ? "Klokka rister rolig." : "Klokka rister kraftigst når «Tydelig» er på: Innstillinger, «Lyd og følbar respons».")
                     Knapp(tekst: "Lyd og risting", ikon: "bell.fill", farge: Color(white: 0.25)) { k.varsling() }
-                    Text("Mens du løper:\nVri hjulet for å bytte bilde.\nDra mot venstre for hjelp.").foregroundStyle(.secondary)
+                    Text("Mens du løper:\nVri hjulet for å bytte side.\nDra mot venstre for hjelp.").foregroundStyle(.secondary)
+                    Knapp(tekst: "Velg sider", ikon: "rectangle.stack.fill", farge: Color(white: 0.25)) { k.sider() }
                     if let t = k.slaattAv { Text(t).foregroundStyle(.secondary) }
                     Text(p.kreditering).font(.system(.caption2, design: .rounded)).foregroundStyle(.secondary)
                 }

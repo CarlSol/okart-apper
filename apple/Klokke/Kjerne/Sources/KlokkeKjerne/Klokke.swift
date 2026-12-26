@@ -3,7 +3,7 @@ import OkartRegler
 
 /// Skjermene. Rekkefølgen og ordene er de samme som på Garmin.
 public enum Skjerm: String, Sendable {
-    case meny, omAppen, varsling
+    case meny, omAppen, varsling, sider
     case venter, tall, stopp, faatt, henter, sedeg, lov, klar
     case lop, valg, hvilken, bekreft, tatt, feilpost, her, kart
     case hvorTil, tilbake, framme
@@ -11,9 +11,10 @@ public enum Skjerm: String, Sendable {
     case resultat, lagre, lagrer, lagret
 }
 
-/// Det løperen kan se på under løpet. Hjulet bytter mellom dem.
-public enum Bildevalg: Int, CaseIterable, Sendable {
-    case strekket, posten, hele, tall
+/// Sidene løperen kan se på under løpet. Hjulet bytter mellom dem. Tallene lagres, så en ny side får et nytt tall.
+public enum Bildevalg: Int, CaseIterable, Codable, Sendable {
+    case strekket = 0, posten = 1, hele = 2, tall = 3
+    case tider = 4, snitt = 5, imaal = 6, siste = 7, lengde = 8
 }
 
 /// Valgene under løpet.
@@ -135,7 +136,7 @@ public final class Klokke {
     }
 
     private func stillGps() {
-        let paa = [.faatt, .henter, .sedeg, .klar].contains(skjerm) && oppstart || skjerm == .varsling && fraKlar || iGang || vei != nil
+        let paa = [.faatt, .henter, .sedeg, .klar].contains(skjerm) && oppstart || (skjerm == .varsling || skjerm == .sider) && fraKlar || iGang || vei != nil
         if paa == gpsPaa { return }
         gpsPaa = paa
         if !paa { sted = nil }
@@ -386,6 +387,7 @@ public final class Klokke {
         let hull = spor.last.map { m.tid - $0.punkt.tid > Int64((pakke?.loype.regler.hull ?? 12) * 1000) } ?? false
         let q = Sporpunkt(x: m.x, y: m.y, tid: m.tid, hull: hull)
         spor.append(Gaatt(punkt: q, lat: lat, lon: lon, feil: m.feil))
+        if iGang { lengde.legg(q) }
         guard vei != nil else { return }
         vei?.gikk(q, feil: m.feil)
         guard let v = vei else { return }
@@ -438,6 +440,7 @@ public final class Klokke {
         l.begynn(verden.naa)
         lop = l
         spor = []
+        lengde = Lengde()
         ulagret = 0
         vei = nil
         fikkVei = false
@@ -452,9 +455,51 @@ public final class Klokke {
         gaa(.lop)
     }
 
-    /// Bildene hjulet kan bytte mellom.
+    /// Sidene hjulet kan bytte mellom. Den første er alltid kartet.
     public var visninger: [Bildevalg] {
-        return plukk ? [.hele, .tall] : (pakke?.bilder.isEmpty ?? true ? [.strekket, .hele, .tall] : [.strekket, .posten, .hele, .tall])
+        let av = Set(lager.avslaatt)
+        return Bildevalg.allCases.filter { v in
+            switch v {
+            case .strekket: return !plukk
+            case .posten: return !plukk && !(pakke?.bilder.isEmpty ?? true) && !av.contains(v)
+            case .hele: return plukk || !av.contains(v)
+            case .imaal: return !plukk && !av.contains(v)
+            default: return !av.contains(v)
+            }
+        }
+    }
+
+    // ---------- hvilke sider som er med ----------
+    public func sider() {
+        fraKlar = skjerm == .klar
+        gaa(.sider)
+    }
+
+    public func erMed(_ v: Bildevalg) -> Bool { return !lager.avslaatt.contains(v) }
+
+    public func setMed(_ v: Bildevalg, _ med: Bool) {
+        lager.avslaatt = lager.avslaatt.filter { $0 != v } + (med ? [] : [v])
+        endret()
+    }
+
+    /// Vis pulsen på siden «Lengde». Klokka spør om lov første gang.
+    public var puls: Bool {
+        get { return lager.puls }
+        set {
+            lager.puls = newValue
+            if newValue { Task { await verden.spoerPuls() } }
+            endret()
+        }
+    }
+
+    public var pulsNaa: Int? { return puls && iGang ? verden.puls : nil }
+
+    // ---------- tidene ----------
+    private var lengde = Lengde()
+
+    public var tider: Tider? {
+        guard let p = pakke, let l = lop else { return nil }
+        return Tider(p, l, lengde, rader, l.tilstand.slutt ?? verden.naa)
     }
 
     public func bla(til v: Bildevalg) {
@@ -487,6 +532,7 @@ public final class Klokke {
         strekktid = h.tid - max(foer, l.tilstand.start ?? 0)
         if h.hva == .maal { return ferdig() }
         if veiTil != .start { vei = nil } // løperen har funnet fram igjen
+        lengde.post()
         lagreLopet()
         varsle(.post)
         visning = visninger[0]
@@ -598,7 +644,7 @@ public final class Klokke {
     // ---------- når løperen lurer på hvor hun er ----------
     private func seKart() {
         guard let p = pakke, p.kanSeKart else { return }
-        var v = visning == .tall ? Visning.strekkEllerHele(p, nesteEllerSist, bredde, hoyde) : (utsnitt ?? Visning.hele(p, bredde, hoyde))
+        var v = utsnitt ?? Visning.strekkEllerHele(p, nesteEllerSist, bredde, hoyde)
         v = Visning.zoom(p, v, v.skala)
         gaa(.kart)
         fri = v
@@ -678,8 +724,8 @@ public final class Klokke {
         stille()
         if skjerm == .tilbake { vei = nil }
         switch skjerm {
-        case .varsling where fraKlar: gaa(.klar)
-        case .varsling: meny()
+        case .varsling where fraKlar, .sider where fraKlar: gaa(.klar)
+        case .varsling, .sider: meny()
         case .omAppen, .venter, .tall, .stopp, .faatt, .henter, .sedeg, .lov, .klar: meny()
         case .hvorTil where !iGang, .lagre: gaa(.resultat)
         case .bekreft: nei()
@@ -713,10 +759,10 @@ public final class Klokke {
         case .tilbake: return vei.map { veiutsnitt(p, $0) }
         case .lop, .tatt, .feilpost, .videre, .valg:
             switch visning {
-            case .tall: return nil
             case .hele: return Visning.hele(p, bredde, hoyde)
             case .strekket: return Visning.strekk(p, nesteEllerSist, bredde, hoyde)
             case .posten: return Visning.posten(p, nesteEllerSist, bredde, hoyde)
+            default: return nil // sidene med tall
             }
         default: return nil
         }
@@ -858,6 +904,12 @@ public final class Klokke {
         var l = Postlop(p.loype, fra: g.tilstand)
         spor = lager.spor
         ulagret = spor.count
+        lengde = Lengde()
+        let sistePost = g.tilstand.tatt.values.filter { $0.hvordan != .hoppet }.map { $0.tid }.max() ?? 0
+        for (i, q) in spor.enumerated() {
+            lengde.legg(q.punkt)
+            if q.punkt.tid <= sistePost && (i + 1 == spor.count || spor[i + 1].punkt.tid > sistePost) { lengde.post() }
+        }
         sist = g.sist
         fikkVei = g.vei
         let naa = verden.naa

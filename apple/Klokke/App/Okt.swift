@@ -3,7 +3,7 @@ import HealthKit
 import KlokkeKjerne
 
 /// Treningsøkten. Den holder appen i gang med armen nede, og er det eneste som lar klokka riste da.
-/// Vi ber bare om å få skrive, aldri om å lese. Ingenting lagres i Trening før løperen har sagt ja.
+/// Vi ber bare om å få skrive, og om å lese pulsen når løperen har slått den på. Ingenting lagres i Trening før løperen har sagt ja.
 @MainActor
 final class Okt: NSObject, HKWorkoutSessionDelegate {
     private let helse = HKHealthStore()
@@ -21,6 +21,17 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
     func spoer() async {
         guard maaSpoerre else { return }
         try? await helse.requestAuthorization(toShare: Okt.skriver, read: [])
+    }
+
+    /// Bare når løperen har slått på pulsen selv.
+    func spoerPuls() async {
+        guard HKHealthStore.isHealthDataAvailable() else { return }
+        try? await helse.requestAuthorization(toShare: Okt.skriver, read: [HKQuantityType(.heartRate)])
+    }
+
+    var puls: Int? {
+        guard let q = bygger?.statistics(for: HKQuantityType(.heartRate))?.mostRecentQuantity() else { return nil }
+        return Int(q.doubleValue(for: .count().unitDivided(by: .minute())).rounded())
     }
 
     private var oppsett: HKWorkoutConfiguration {

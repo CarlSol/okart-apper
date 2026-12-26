@@ -48,7 +48,7 @@
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Da kan O-kart riste når armen er nede. Turen lagres bare når du sier ja etterpå.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>O-kart leser ingenting fra Helse.</string>
+	<string>Da kan O-kart vise pulsen din mens du løper. Den blir på klokka.</string>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

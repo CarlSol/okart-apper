@@ -156,6 +156,9 @@ final class Motor: ObservableObject, Verden {
         return ok
     }
 
+    var puls: Int? { return okt.puls }
+    func spoerPuls() async { await okt.spoerPuls() }
+
     func kastOkt() {
         okt.kast()
         posisjon.bakgrunn(false)

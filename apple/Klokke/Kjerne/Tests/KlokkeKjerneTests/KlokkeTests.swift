@@ -297,7 +297,8 @@ final class KlokkeTests: XCTestCase {
         let l = try await Proveloper(try endret(q) { $0["rekke"] = 0; $0["km"] = nil }), k = l.klokke
         _ = await ventTil { !k.henterKart }
         l.start()
-        XCTAssertEqual(k.visninger, [.hele, .tall])
+        XCTAssertEqual(k.visninger, [.hele, .tall, .tider, .snitt, .siste, .lengde])
+        XCTAssertNil(k.tider?.meterIgjen)
         XCTAssertEqual(k.nesteTekst, "0 av 9")
         l.gaa((l.p.steder[1].x, l.p.steder[1].y))
         l.staa(8)
@@ -353,6 +354,84 @@ final class KlokkeTests: XCTestCase {
             hort.append("\(q.toner)")
         }
         XCTAssertEqual(Set(hort).count, Varsel.allCases.count)
+    }
+
+    // ---------- sidene med tider ----------
+    func testTideneUnderveis() async throws {
+        let l = try await Proveloper(), k = l.klokke, p = l.p
+        func luft(_ a: Int, _ b: Int) -> Double { return hypot(p.steder[b].x - p.steder[a].x, p.steder[b].y - p.steder[a].y) }
+        l.start()
+        var t = try XCTUnwrap(k.tider)
+        XCTAssertNil(t.perKm)
+        XCTAssertNil(t.naaPerKm)
+        XCTAssertNil(t.perPost)
+        XCTAssertNil(t.maal)
+        XCTAssertEqual(Tider.tekst(t.perKm), "–")
+        XCTAssertEqual(t.posterIgjen, 9)
+        XCTAssertEqual(try XCTUnwrap(t.meterIgjen), (1..<p.steder.count).reduce(0) { $0 + luft($1 - 1, $1) }, accuracy: 0.1)
+        l.gaa((l.x - 200, l.y)) // 3 meter i sekundet er 5:33 per kilometer
+        t = try XCTUnwrap(k.tider)
+        XCTAssertEqual(t.lengde, 200, accuracy: 6)
+        XCTAssertEqual(Double(try XCTUnwrap(t.perKm)), 333_000, accuracy: 12_000)
+        XCTAssertEqual(Double(try XCTUnwrap(t.naaPerKm)), 333_000, accuracy: 25_000)
+        l.staa(60) // å stå stille gir ingen meter
+        t = try XCTUnwrap(k.tider)
+        XCTAssertEqual(t.lengde, 200, accuracy: 6)
+        XCTAssertNil(t.naaPerKm)
+        l.gaa(til: 1)
+        XCTAssertNil(k.tider?.maal) // én post er for lite
+        l.gaa(til: 2)
+        t = try XCTUnwrap(k.tider)
+        let start = try XCTUnwrap(k.lop?.tilstand.start), ved2 = try XCTUnwrap(k.lop?.tilstand.tatt[2]?.tid)
+        XCTAssertEqual(t.perPost, (ved2 - start) / 2)
+        XCTAssertEqual(t.siste.map { $0.navn }, ["2", "1"])
+        XCTAssertEqual(t.posterIgjen, 7)
+        XCTAssertLessThan(t.strekket, 10_000)
+        let gjort = luft(0, 1) + luft(1, 2), rest = try XCTUnwrap(t.meterIgjen)
+        XCTAssertEqual(rest, (3..<p.steder.count).reduce(0) { $0 + luft($1 - 1, $1) }, accuracy: 0.1)
+        XCTAssertEqual(Double(try XCTUnwrap(t.maal)), Double(ved2 - start) * (1 + rest / gjort), accuracy: 2000)
+        let foer = try XCTUnwrap(t.maal)
+        l.staa(900) // står hun lenge, kommer hun senere i mål
+        XCTAssertGreaterThan(try XCTUnwrap(k.tider?.maal), foer)
+        l.omstart(etter: 5000)
+        XCTAssertEqual(try XCTUnwrap(l.klokke.tider).lengde, k.tider!.lengde, accuracy: 0.001) // også etter at appen har stoppet
+        XCTAssertEqual(try XCTUnwrap(l.klokke.tider).strekketPerKm == nil, k.tider!.strekketPerKm == nil)
+    }
+
+    func testLoperenVelgerHvilkeSiderSomErMed() async throws {
+        let l = try await Proveloper(), k = l.klokke
+        XCTAssertEqual(k.visninger, [.strekket, .posten, .hele, .tall, .tider, .snitt, .imaal, .siste, .lengde])
+        k.sider()
+        XCTAssertEqual(k.skjerm, .sider)
+        k.setMed(.snitt, false)
+        k.setMed(.hele, false)
+        k.setMed(.strekket, false) // kartet er alltid med
+        k.lukk()
+        XCTAssertEqual(k.skjerm, .klar)
+        l.start()
+        k.bla(til: .snitt)
+        XCTAssertEqual(k.visning, .strekket)
+        k.bla(til: .tider)
+        XCTAssertNil(k.utsnitt)
+        l.omstart(etter: 1000)
+        XCTAssertEqual(l.klokke.visning, .tider)
+        XCTAssertEqual(l.klokke.visninger, [.strekket, .posten, .tall, .tider, .imaal, .siste, .lengde])
+        l.klokke.setMed(.snitt, true)
+        XCTAssertTrue(l.klokke.erMed(.snitt))
+        XCTAssertNil(l.klokke.pulsNaa) // pulsen er av til løperen ber om den
+        XCTAssertFalse(l.verden.spurtePuls)
+        l.klokke.puls = true
+        let ok = await ventTil { l.verden.spurtePuls }
+        XCTAssertTrue(ok)
+        XCTAssertEqual(l.klokke.pulsNaa, 151)
+    }
+
+    func testTallSkrivesKort() {
+        XCTAssertEqual(Tider.langt(43), "40\u{A0}m")
+        XCTAssertEqual(Tider.langt(1249), "1,2\u{A0}km")
+        XCTAssertEqual(Tider.langt(996), "1,0\u{A0}km")
+        XCTAssertEqual(Tider.omtrent(29 * 60_000 + 40_000), "30\u{A0}min")
+        XCTAssertEqual(Tider.omtrent(75 * 60_000), "1\u{A0}t 15\u{A0}min")
     }
 
     // ---------- når løperen lurer på hvor hun er ----------
