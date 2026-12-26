@@ -15,7 +15,8 @@ actor Kartmaler {
     func tegn(_ p: Pakke, _ k: Kartfil, _ u: Utsnitt) -> CGImage? {
         if id != p.id { ruter = [:]; rekke = []; id = p.id }
         guard let c = CGContext(data: nil, width: Int(u.b), height: Int(u.h), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
-        c.setFillColor(CGColor(rgb: p.svart))
+        let svart = deler(p.svart)
+        c.setFillColor(red: svart.r, green: svart.g, blue: svart.b, alpha: 1)
         c.fill(CGRect(x: 0, y: 0, width: u.b, height: u.h))
         c.interpolationQuality = .medium
         c.translateBy(x: 0, y: u.h) // y går nedover, som i pakken
@@ -51,15 +52,9 @@ actor Kartmaler {
     }
 }
 
-extension CGColor {
-    static func deler(_ rgb: Int) -> (Double, Double, Double) {
-        return (Double(rgb >> 16 & 255) / 255, Double(rgb >> 8 & 255) / 255, Double(rgb & 255) / 255)
-    }
-
-    convenience init(rgb: Int) {
-        let d = CGColor.deler(rgb)
-        self.init(srgbRed: d.0, green: d.1, blue: d.2, alpha: 1)
-    }
+/// Rødt, grønt og blått i 0xRRGGBB, fra 0 til 1.
+func deler(_ rgb: Int) -> (r: Double, g: Double, b: Double) {
+    return (Double(rgb >> 16 & 255) / 255, Double(rgb >> 8 & 255) / 255, Double(rgb & 255) / 255)
 }
 
 extension Utsnitt {

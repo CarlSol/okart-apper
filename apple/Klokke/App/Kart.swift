@@ -233,7 +233,7 @@ extension Color {
     static let knapp = Color(rgb: 0xB000A8)
 
     init(rgb: Int) {
-        let d = CGColor.deler(rgb)
-        self.init(.sRGB, red: d.0, green: d.1, blue: d.2)
+        let d = deler(rgb)
+        self.init(.sRGB, red: d.r, green: d.g, blue: d.b)
     }
 }

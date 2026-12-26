@@ -1,6 +1,7 @@
 import KlokkeKjerne
 import OkartRegler
 import SwiftUI
+import WatchKit
 
 // Skjermene mens løpet går.
 
