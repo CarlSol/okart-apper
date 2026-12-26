@@ -1,0 +1,273 @@
+import KlokkeKjerne
+import OkartRegler
+import SwiftUI
+
+/// Alt som skal tegnes oppå kartet. Er det likt som sist, tegnes ingenting på nytt, så klokka sparer strøm.
+struct Kartinnhold: Equatable {
+    var u: Utsnitt
+    var id: String
+    var harKart: Bool
+    var naa: Int // stedet løperen skal til, eller det siste
+    var hele: Bool // alle postene, ikke bare de rundt strekket
+    var streker: Bool
+    var plukk: Bool
+    var tatt: Set<Int>
+    var meg: Maaling?
+    var vei: [Sporpunkt] = []
+    var pil: Double?
+    var stor: Bool // bildet er større enn skjermen, fordi løperen kan flytte på det
+    var kryss: Bool // krysset står øverst til venstre
+}
+
+/// Det ferdige bildet av kartet. Motor ber om det hver gang noe endres, og minst hvert sekund. Går en tegning galt, prøver klokka derfor igjen av seg selv, så løperen aldri står uten kart.
+@MainActor
+final class Kartbilder: ObservableObject {
+    static let delt = Kartbilder()
+    struct Ferdig { let id: String; let u: Utsnitt; let bilde: Image }
+    @Published private(set) var klar: Ferdig?
+    @Published private(set) var grovt: Ferdig? // hele kartet, uskarpt. Ligger under, så det aldri er et hull mens et nytt utsnitt tegnes
+    private var neste: (p: Pakke, k: Kartfil, q: Kartinnhold)?
+    private var tegner = false
+
+    func vis(_ p: Pakke, _ k: Kartfil, _ q: Kartinnhold) {
+        if let f = klar, f.id == p.id, f.u == q.u || q.stor && f.u.dekker(q.u) && abs(log2(f.u.skala / q.u.skala)) < 0.15 { return } // et stort bilde kan flyttes og dreies uten å bli uskarpt
+        neste = (p, k, q)
+        if tegner { return }
+        tegner = true
+        Task {
+            while let n = neste {
+                neste = nil
+                let u = n.q.u, langt = ((u.b * u.b + u.h * u.h).squareRoot() * 1.15).rounded()
+                let vil = n.q.stor ? u.utvidet(langt, langt) : u
+                if let b = await Kartmaler.delt.tegn(n.p, n.k, vil) { klar = Ferdig(id: n.p.id, u: vil, bilde: Image(decorative: b, scale: 1)) }
+                if grovt?.id != n.p.id, let alt = Utsnitt.alt(n.p), let b = await Kartmaler.delt.tegn(n.p, n.k, alt) { grovt = Ferdig(id: n.p.id, u: alt, bilde: Image(decorative: b, scale: 1)) }
+            }
+            tegner = false
+        }
+    }
+}
+
+/// Kartet med løypa. Fyller hele skjermen, også bak kantene.
+struct Kart: View, Equatable {
+    let p: Pakke
+    let k: Kartfil?
+    let q: Kartinnhold
+    @ObservedObject private var bilder = Kartbilder.delt
+
+    static func == (a: Kart, b: Kart) -> Bool { return a.q == b.q }
+
+    var body: some View {
+        Canvas { c, plass in
+            c.scaleBy(x: plass.width / q.u.b, y: plass.height / q.u.h) // fra ekte skjermpunkter
+            grunn(&c)
+            loype(&c)
+        }
+        .background(q.harKart ? Color(rgb: p.svart) : .white)
+        .ignoresSafeArea()
+        .accessibilityElement()
+        .accessibilityLabel("Kart")
+        .accessibilityIdentifier(bilder.klar == nil && q.harKart ? "kart-tegnes" : "kart")
+    }
+
+    private func grunn(_ c: inout GraphicsContext) {
+        guard q.harKart else { return }
+        let skarpt = bilder.klar.flatMap { $0.id == p.id ? $0 : nil }
+        let under = skarpt?.u.dekker(q.u) == true ? nil : bilder.grovt.flatMap { $0.id == p.id ? $0 : nil }
+        for f in [under, skarpt].compactMap({ $0 }) {
+            var d = c
+            d.concatenate(f.u.transform.inverted().concatenating(q.u.transform))
+            d.draw(f.bilde, in: CGRect(x: 0, y: 0, width: f.u.b, height: f.u.h))
+        }
+    }
+
+    // ---------- løypa ----------
+    private func loype(_ c: inout GraphicsContext) {
+        let u = q.u, b = u.b, r = max(b * 0.033, 30 * u.skala), strek = max(2, b / 145) // ringen er 30 meter ute i terrenget, men aldri så liten at den ikke synes
+        let lilla = Color(rgb: p.lilla), steder = p.steder.map { u.punkt($0) }
+        func farge(_ i: Int) -> Color { return q.plukk && q.tatt.contains(i) ? Color(white: 0.33) : lilla }
+        func med(_ i: Int) -> Bool { return q.hele || abs(i - q.naa) <= 1 }
+        if q.streker && !q.plukk {
+            for i in 1..<steder.count where q.hele || i == q.naa {
+                let a = steder[i - 1], z = steder[i]
+                let langt: Double = hypot(z.x - a.x, z.y - a.y)
+                if langt <= 2 * r { continue }
+                let dx: Double = (z.x - a.x) / langt * r, dy: Double = (z.y - a.y) / langt * r
+                var s = Path()
+                s.move(to: CGPoint(x: a.x + dx, y: a.y + dy))
+                s.addLine(to: CGPoint(x: z.x - dx, y: z.y - dy))
+                let w = q.hele && i == q.naa ? strek * 1.9 : strek
+                c.stroke(s, with: .color(.white), lineWidth: w + strek * 0.9)
+                c.stroke(s, with: .color(lilla), lineWidth: w)
+            }
+        }
+        for i in steder.indices where med(i) {
+            let s = form(p.steder[i].slag, steder[i], r, !q.plukk && i + 1 < steder.count ? steder[i + 1] : nil)
+            c.stroke(s, with: .color(.white), lineWidth: strek * 1.9)
+            c.stroke(s, with: .color(farge(i)), lineWidth: strek)
+        }
+        veien(&c)
+        let n: Double = b * 0.042, nord = u.vinkel == 0 ? nil : nordpunkt(r, n)
+        var brukt = [CGRect(x: b * 0.64, y: 0, width: b * 0.36, height: u.h * 0.165)] // klokkeslettet
+        if let m = nord { brukt.append(CGRect(x: m.x - n, y: m.y - n, width: 2 * n, height: 2 * n)) }
+        numre(&c, steder, r, farge, med, brukt)
+        if let m = q.meg { meg(&c, m, strek) }
+        if let m = nord {
+            c.fill(Path(ellipseIn: CGRect(x: m.x - n, y: m.y - n, width: 2 * n, height: 2 * n)), with: .color(.blaa))
+            c.draw(Text("N").font(.system(size: n * 1.4, weight: .bold)).foregroundColor(.white), at: m.cg)
+        }
+    }
+
+    /// Trekant for start, ring for post og to ringer for mål.
+    private func form(_ slag: Slag, _ s: Skjermpunkt, _ r: Double, _ neste: Skjermpunkt?) -> Path {
+        var p = Path()
+        if slag == .start {
+            let a: Double = neste.map { atan2($0.y - s.y, $0.x - s.x) } ?? -Double.pi / 2
+            for k in 0..<3 {
+                let v: Double = a + Double(k) * 2 * Double.pi / 3
+                let q = CGPoint(x: s.x + r * cos(v), y: s.y + r * sin(v))
+                if k == 0 { p.move(to: q) } else { p.addLine(to: q) }
+            }
+            p.closeSubpath()
+            return p
+        }
+        p.addEllipse(in: CGRect(x: s.x - r, y: s.y - r, width: 2 * r, height: 2 * r))
+        if slag == .maal { p.addEllipse(in: CGRect(x: s.x - 0.68 * r, y: s.y - 0.68 * r, width: 1.36 * r, height: 1.36 * r)) }
+        return p
+    }
+
+    /// Tallene ved ringene, der de dekker minst: ikke oppå en annen ring, streken eller et annet tall.
+    private func numre(_ c: inout GraphicsContext, _ steder: [Skjermpunkt], _ r: Double, _ farge: (Int) -> Color, _ med: (Int) -> Bool, _ opptatt: [CGRect]) {
+        let u = q.u, b = u.b, h = u.h, s = b * (q.hele && u.skala < 0.8 ? 0.075 : 0.1), felt = h * 0.125
+        var brukt = opptatt
+        for i in steder.indices where med(i) && p.steder[i].slag == .post {
+            let t = steder[i]
+            guard t.x > -r, t.y > -r, t.x < b + r, t.y < h + r else { continue }
+            let ord = Text(q.plukk ? "\(p.steder[i].kode)" : "\(i)").font(.system(size: s, weight: .heavy))
+            let w = Double(c.resolve(ord).measure(in: CGSize(width: b, height: h)).width) / 2, hh: Double = s * 0.38
+            var best = Double.infinity, sted = Skjermpunkt(x: 0, y: 0)
+            for k in 0..<16 {
+                let a: Double = (Double(k) - 2) * Double.pi / 8, ux: Double = cos(a), uy: Double = sin(a)
+                let sideveis: Double = w / max(1e-6, abs(ux)), oppned: Double = hh / max(1e-6, abs(uy))
+                let langt: Double = r + s * 0.12 + min(sideveis, oppned)
+                let m = Skjermpunkt(x: t.x + ux * langt, y: t.y + uy * langt)
+                let boks = CGRect(x: m.x - w, y: m.y - hh, width: 2 * w, height: 2 * hh)
+                var pris: Double = Double(min(k, 16 - k)) * 0.1
+                if m.y - hh < felt || m.y + hh > h - felt { pris += 20 }
+                if m.x - w < b * 0.02 || m.x + w > b * 0.98 { pris += 20 }
+                for o in steder {
+                    let vekk: Double = max(0, abs(o.x - m.x) - w), ned: Double = max(0, abs(o.y - m.y) - hh)
+                    if hypot(vekk, ned) < r { pris += 6 }
+                }
+                for o in brukt where o.intersects(boks) { pris += 10 }
+                if q.streker && !q.plukk {
+                    for j in 1..<steder.count where q.hele || j == q.naa {
+                        let f = nermest(m, steder[j - 1], steder[j])
+                        if abs(f.x - m.x) < w && abs(f.y - m.y) < hh { pris += 4 }
+                    }
+                }
+                if pris < best { best = pris; sted = m }
+            }
+            brukt.append(CGRect(x: sted.x - w, y: sted.y - hh, width: 2 * w, height: 2 * hh))
+            let kant = b * 0.007
+            for (dx, dy) in [(-1.0, -1.0), (0, -1.4), (1, -1), (-1.4, 0), (1.4, 0), (-1, 1), (0, 1.4), (1, 1)] {
+                c.draw(ord.foregroundColor(.white), at: CGPoint(x: sted.x + dx * kant, y: sted.y + dy * kant))
+            }
+            c.draw(ord.foregroundColor(farge(i)), at: sted.cg)
+        }
+    }
+
+    private func nermest(_ m: Skjermpunkt, _ a: Skjermpunkt, _ z: Skjermpunkt) -> Skjermpunkt {
+        let dx: Double = z.x - a.x, dy: Double = z.y - a.y, l: Double = dx * dx + dy * dy
+        let langs: Double = (m.x - a.x) * dx + (m.y - a.y) * dy
+        let t: Double = l > 0 ? max(0, min(1, langs / l)) : 0
+        return Skjermpunkt(x: a.x + t * dx, y: a.y + t * dy)
+    }
+
+    // ---------- løperen og veien tilbake ----------
+    /// Sporet løperen skal følge tilbake. Prikkete der GPS-en var borte.
+    private func veien(_ c: inout GraphicsContext) {
+        guard q.vei.count > 1 else { return }
+        var hel = Path(), prikket = Path()
+        let s = q.vei.map { q.u.punkt($0).cg }
+        for i in 1..<s.count {
+            if q.vei[i - 1].hull && i > 1 {
+                prikket.move(to: s[i - 1])
+                prikket.addLine(to: s[i])
+            } else {
+                hel.move(to: s[i - 1])
+                hel.addLine(to: s[i])
+            }
+        }
+        let w = q.u.b * 0.02
+        for (farge, bred) in [(Color.white, w * 1.9), (Color.blaa, w)] {
+            c.stroke(hel, with: .color(farge), style: StrokeStyle(lineWidth: bred, lineCap: .round, lineJoin: .round))
+            c.stroke(prikket, with: .color(farge), style: StrokeStyle(lineWidth: bred, lineCap: .round, dash: [1, w * 2.2]))
+        }
+        if let m = s.last {
+            let r = q.u.b * 0.045
+            c.fill(Path(ellipseIn: CGRect(x: m.x - r, y: m.y - r, width: 2 * r, height: 2 * r)), with: .color(.white))
+            c.fill(Path(ellipseIn: CGRect(x: m.x - r * 0.75, y: m.y - r * 0.75, width: 1.5 * r, height: 1.5 * r)), with: .color(.groenn))
+        }
+    }
+
+    /// Løperen: en blå prikk med ring så stor som GPS-en kan bomme. Er hun utenfor skjermen, står prikken i kanten på den siden hun er.
+    private func meg(_ c: inout GraphicsContext, _ m: Maaling, _ strek: Double) {
+        let u = q.u, b = u.b, h = u.h
+        var s = u.punkt(m)
+        let dx: Double = s.x - b / 2, dy: Double = s.y - h / 2
+        let ut: Double = max(abs(dx) / (b * 0.42), abs(dy) / (h * 0.32))
+        if ut > 1 { s = Skjermpunkt(x: b / 2 + dx / ut, y: h / 2 + dy / ut) }
+        if let pil = q.pil { // en stor pil: dit skal du
+            var d = c
+            d.translateBy(x: s.x, y: s.y)
+            d.rotate(by: .radians(pil))
+            let l = b * 0.13
+            var f = Path()
+            f.move(to: CGPoint(x: 0, y: -l * 1.25))
+            f.addLine(to: CGPoint(x: l * 0.85, y: l * 0.75))
+            f.addLine(to: CGPoint(x: 0, y: l * 0.35))
+            f.addLine(to: CGPoint(x: -l * 0.85, y: l * 0.75))
+            f.closeSubpath()
+            d.stroke(f, with: .color(.white), style: StrokeStyle(lineWidth: b * 0.035, lineJoin: .round))
+            d.fill(f, with: .color(.blaa))
+            return
+        }
+        func sirkel(_ r: Double) -> Path { return Path(ellipseIn: CGRect(x: s.x - r, y: s.y - r, width: 2 * r, height: 2 * r)) }
+        let r = max(b * 0.055, m.feil * u.skala)
+        c.fill(sirkel(r), with: .color(.blaa.opacity(0.2)))
+        c.stroke(sirkel(r), with: .color(.blaa), lineWidth: strek)
+        c.fill(sirkel(b * 0.036), with: .color(.white))
+        c.fill(sirkel(b * 0.028), with: .color(.blaa))
+    }
+
+    /// En N i kanten, i den retningen nord er.
+    private func nordpunkt(_ r: Double, _ n: Double) -> Skjermpunkt {
+        let u = q.u, b = u.b, h = u.h, felt: Double = h * 0.125, a: Double = -u.vinkel - Double.pi / 2
+        let bred: Double = b / 2 - n * 1.4, hoy: Double = h / 2 - felt - n * 1.3
+        let sideveis: Double = bred / max(1e-9, abs(cos(a))), oppned: Double = hoy / max(1e-9, abs(sin(a)))
+        let t: Double = min(sideveis, oppned)
+        var m = Skjermpunkt(x: b / 2 + cos(a) * t, y: h / 2 + sin(a) * t)
+        let luft: Double = r + n * 2
+        if abs(m.y - h / 2) > hoy - n && abs(m.x - b / 2) < luft { m.x = m.x < b / 2 ? b / 2 - luft : b / 2 + luft } // aldri oppå ringen
+        if q.kryss && m.x < b * 0.35 && m.y < h * 0.24 { m = m.y < m.x ? Skjermpunkt(x: b * 0.35, y: m.y) : Skjermpunkt(x: m.x, y: h * 0.24) } // heller ikke bak krysset
+        if m.x > b * 0.6 && m.y < h * 0.21 { m.y = h * 0.21 } // eller bak klokkeslettet
+        return m
+    }
+}
+
+extension Skjermpunkt {
+    var cg: CGPoint { return CGPoint(x: x, y: y) }
+}
+
+extension Color {
+    static let blaa = Color(rgb: 0x0055FF)
+    static let groenn = Color(rgb: 0x34D058)
+    static let gul = Color(rgb: 0xFFB000)
+    static let lys = Color(rgb: 0xFF7CFF) // neste post, på svart
+    static let knapp = Color(rgb: 0xB000A8)
+
+    init(rgb: Int) {
+        let d = deler(rgb)
+        self.init(.sRGB, red: d.r, green: d.g, blue: d.b)
+    }
+}

@@ -42,7 +42,7 @@ jobs:
         with:
           persist-credentials: false
       # Den samme pakken som går til TestFlight, men uten signatur. På den samme maskinen, for det kan ta lang tid å få en Mac hos GitHub
-      - name: Bygger pakken til App Store, prøveutgaven og en med klokke
+      - name: Bygger pakken til App Store og prøveutgaven, begge med klokka i
         if: matrix.pakke
         run: |
           NR="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
@@ -50,20 +50,6 @@ jobs:
           bash apple/Okart/pakke.sh "$RUNNER_TEMP/Prove.xcarchive" "$NR" Prove
           swift test --package-path apple/Regler
           swift test --package-path apple/Okart
-          bash apple/Okart/klokke-prove.sh "$RUNNER_TEMP/Klokke.xcarchive"
-          git checkout -- apple/Okart/Okart.xcodeproj
-      # Den ekte klokkeappen lages på en annen gren. En feil der skal ikke stoppe denne
-      - name: Bygger pakken med klokkeappen fra grenen apple-klokke
-        if: matrix.pakke && github.ref != 'refs/heads/main'
-        continue-on-error: true
-        run: |
-          git fetch --depth 1 origin apple-klokke
-          KLOKKE=$(git rev-parse FETCH_HEAD)
-          git worktree add "$RUNNER_TEMP/samlet" HEAD
-          cd "$RUNNER_TEMP/samlet"
-          git checkout "$KLOKKE" -- apple/Klokke
-          bash apple/Okart/klokke-prove.sh "$RUNNER_TEMP/Samlet.xcarchive"
-          echo "::notice::Den ekte klokkeappen ligger i pakken ($KLOKKE)"
       - if: always()
         name: Løper i simulator
         run: bash apple/Okart/prov.sh "${{ matrix.modell }}" "$GITHUB_WORKSPACE/ut"

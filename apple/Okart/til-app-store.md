@@ -19,7 +19,7 @@ Kontoen, nøkkelen og hemmelighetene hos GitHub er de samme som for måleappen (
 - Kryss av for **«Time Sensitive Notifications»**. Da kommer varselet om en post også når «Trening» eller «Ikke forstyrr» er på.
 - Trykk «Continue» og «Register».
 
-**2. Lag app-id-en til klokka.** Gjør det samme en gang til. Description: `Okart klokke`. Bundle ID: `no.stromberg.okart.watchkitapp`. Kryss bare av for **«HealthKit»**. Dette trengs først når klokkeappen er med i pakken, men gjør det nå.
+**2. Lag app-id-en til klokka.** Gjør det samme en gang til. Description: `Okart klokke`. Bundle ID: `no.stromberg.okart.watchkitapp`. Kryss bare av for **«HealthKit»**. Klokkeappen er med i pakken, så uten denne går ikke sendingen.
 
 **3. Lag appen i App Store Connect.** Åpne [Apps](https://appstoreconnect.apple.com/apps), trykk **+** og «New App».
 - Platforms: «iOS». Name: `O-kart`. Er navnet tatt, bruk `O-kart orientering`. Primary Language: «Norwegian». Bundle ID: `no.stromberg.okart`. SKU: `okart`. User Access: «Full Access».

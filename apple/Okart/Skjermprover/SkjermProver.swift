@@ -220,6 +220,7 @@ final class SkjermProver: XCTestCase {
 
     /// Den som sier nei, får vite det, og siden får ordet «aldri».
     func test8Nei() throws {
+        app.terminate() // går det et løp når tilgangen blir borte, spør iPhone av seg selv, og da er ikke spørsmålet vårt
         app.resetAuthorizationStatus(for: .location)
         start(["-nullstill", "-side", "/vis?prove=1"])
         let lov = side.buttons["Tillat posisjon"]

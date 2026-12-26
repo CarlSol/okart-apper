@@ -55,7 +55,10 @@ final class Steder: NSObject, CLLocationManagerDelegate {
         switch lov {
         case "ikke-spurt":
             venter.append(svar)
-            if venter.count == 1 { gps.requestWhenInUseAuthorization() }
+            if venter.count == 1 {
+                Krok.logg("spør om posisjon")
+                gps.requestWhenInUseAuthorization()
+            }
         case "omtrentlig":
             gps.requestTemporaryFullAccuracyAuthorization(withPurposeKey: "lop") { [weak self] _ in
                 DispatchQueue.main.async { svar(self?.lov ?? "nei") }

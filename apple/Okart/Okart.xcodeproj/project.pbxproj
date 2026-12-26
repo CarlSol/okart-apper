@@ -3,7 +3,7 @@
 //   Debug    til simulatoren: prøvesidene (PROVE), og valgene og loggen prøvene bruker (KROK)
 //   Prove    til TestFlight: prøvesidene, og ikke noe mer. Utgaven er under 1.0, så den kan ikke sendes til App Store ved en feil
 //   Release  til App Store
-// Alt mellom KLOKKE-merkene er delen for Apple Watch. klokke.sh slår den på når apple/Klokke/ er klar.
+// Klokkeappen (OkartKlokke) hentes fra apple/Klokke/ og legges inn i iPhone-appen.
 {
 	archiveVersion = 1;
 	classes = {
@@ -26,12 +26,12 @@
 			knownRegions = (nb, Base);
 			mainGroup = 0B0000000000000000000002;
 			minimizedProjectReferenceProxies = 1;
-			packageReferences = (0B0000000000000000000060 /* Regler */, /*KLOKKE 0B0000000000000000000063, KLOKKE*/);
+			packageReferences = (0B0000000000000000000060 /* Regler */, 0B0000000000000000000063,);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 0B0000000000000000000003;
 			projectDirPath = "";
 			projectRoot = "";
-			targets = (0B0000000000000000000020 /* Okart */, 0B0000000000000000000021 /* Skjermprover */, /*KLOKKE 0B0000000000000000000022,  KLOKKE*/);
+			targets = (0B0000000000000000000020 /* Okart */, 0B0000000000000000000021 /* Skjermprover */, 0B0000000000000000000022,);
 		};
 		0B0000000000000000000060 /* Regler */ = {isa = XCLocalSwiftPackageReference; relativePath = ../Regler; };
 		0B0000000000000000000063 /* Kjernen til klokka */ = {isa = XCLocalSwiftPackageReference; relativePath = ../Klokke/Kjerne; };
@@ -41,12 +41,12 @@
 
 		0B0000000000000000000002 = {
 			isa = PBXGroup;
-			children = (0B0000000000000000000010, 0B0000000000000000000011, 0B0000000000000000000012, /*KLOKKE 0B0000000000000000000013,  KLOKKE*/ 0B0000000000000000000004, 0B0000000000000000000007, 0B0000000000000000000008, 0B0000000000000000000003);
+			children = (0B0000000000000000000010, 0B0000000000000000000011, 0B0000000000000000000012, 0B0000000000000000000013, 0B0000000000000000000004, 0B0000000000000000000007, 0B0000000000000000000008, 0B0000000000000000000003);
 			sourceTree = "<group>";
 		};
 		0B0000000000000000000003 /* Products */ = {
 			isa = PBXGroup;
-			children = (0B0000000000000000000005, 0B0000000000000000000006, /*KLOKKE 0B0000000000000000000009,  KLOKKE*/);
+			children = (0B0000000000000000000005, 0B0000000000000000000006, 0B0000000000000000000009,);
 			name = Products;
 			sourceTree = "<group>";
 		};
@@ -85,9 +85,9 @@
 		0B0000000000000000000020 /* Okart */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 0B0000000000000000000031;
-			buildPhases = (0B0000000000000000000040, 0B0000000000000000000041, 0B0000000000000000000042, /*KLOKKE 0B0000000000000000000049,  KLOKKE*/);
+			buildPhases = (0B0000000000000000000040, 0B0000000000000000000041, 0B0000000000000000000042, 0B0000000000000000000049,);
 			buildRules = ();
-			dependencies = (/*KLOKKE 0B0000000000000000000026,  KLOKKE*/);
+			dependencies = (0B0000000000000000000026,);
 			fileSystemSynchronizedGroups = (0B0000000000000000000010, 0B0000000000000000000011);
 			name = Okart;
 			packageProductDependencies = (0B0000000000000000000061);

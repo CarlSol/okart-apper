@@ -1,6 +1,6 @@
 # iPhone og Apple Watch
 
-Selve appen for iPhone ligger i `Okart/`. Se `Okart/les-meg.md`, og `Okart/til-app-store.md` for det som må gjøres hos Apple. Klokkeappen kommer i `Klokke/`.
+Selve appen for iPhone ligger i `Okart/`. Se `Okart/les-meg.md`, og `Okart/til-app-store.md` for det som må gjøres hos Apple. Klokkeappen ligger i `Klokke/`, og følger med i den samme pakken.
 
 Resten av denne siden handler om måleappen, «O-kart måling». Den svarer på ett spørsmål: **lar en iPhone en app følge GPS-en, pipe og riste i en hel time med telefonen låst i lomma?** Den gjør det samme som måleappen for Android.
 

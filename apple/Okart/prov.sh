@@ -20,6 +20,7 @@ prove() { # én prøve om gangen, så loggen fra appen hører til den
   local GANG OK=false HVA="$2"
   for GANG in 1 2; do
     if xcodebuild test-without-building -project Okart.xcodeproj -scheme Okart -destination "id=$SIM" -derivedDataPath "$BYGG" -resultBundlePath "$RESULTATER/$1-$GANG.xcresult" -parallel-testing-enabled NO -only-testing:"Skjermprover/SkjermProver/$1" > "$UT/logg/$1.txt" 2>&1; then OK=true; break; fi
+    cp "$(krok)" "$UT/logg/$1-gang$GANG-appen.txt" 2> /dev/null || true
     grep 'error:' "$UT/logg/$1.txt" | sed "s/^/gang $GANG: /" | tee -a "$UT/logg/feilet.txt" || true
     ro
   done
@@ -95,6 +96,7 @@ echo "::endgroup::"
 sudo sed -i '' '/omap.stromberg.no/d' /etc/hosts; tom
 
 prove test8Nei "Den som sier nei til posisjon, får vite hva det betyr"
+skal "Appen spør om posisjon bare én gang, og først når løperen trykker" "[ \$(grep -c 'spør om posisjon' '$UT/logg/test8Nei-appen.txt') = 1 ] && [ \$(grep -c 'spør om posisjon' '$UT/logg/test1ForsteGang-appen.txt') = 1 ]"
 skal "Stedet står aldri i loggen" "! grep -r -E '27\.4|65\.11' '$UT/logg' --include='*-appen.txt'"
 cp ~/Library/Logs/DiagnosticReports/Okart* "$UT/logg/" 2> /dev/null || true
 skal "Appen krasjet aldri" "! ls '$UT/logg' | grep -E '^Okart.*(ips|crash)'"
