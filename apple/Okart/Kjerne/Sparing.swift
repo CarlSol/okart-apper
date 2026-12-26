@@ -18,19 +18,21 @@ struct Sparing {
     static let RUNDE: Int64 = 60_000 // ms. Halvparten av runden leter den, og halvparten hviler den
 
     private var anker: (x: Double, y: Double, tid: Int64)?
+    private let fra: Int64
     private var sistGod: Int64
     private var sisteFeil = Double.infinity
     private let grov: Double
 
     /// grov er tallet i reglene: målinger med større feil blir ikke brukt.
     init(fra: Int64, grov: Double) {
+        self.fra = fra
         sistGod = fra
         self.grov = grov
     }
 
     /// x og y er meter fra et fast sted. feil er under 0 når telefonen ikke vet hvor den er.
     mutating func maaling(x: Double, y: Double, feil: Double, tid: Int64) {
-        guard feil >= 0, feil <= grov else { return }
+        guard feil >= 0, feil <= grov, tid >= fra else { return } // det første stedet iPhone sender, kan være gammelt
         if tid - sistGod >= Lop.BORTE_ETTER { anker = nil } // ingen vet om løperen sto stille mens GPS-en var borte
         sistGod = max(sistGod, tid)
         sisteFeil = feil

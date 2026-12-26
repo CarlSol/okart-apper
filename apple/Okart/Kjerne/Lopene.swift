@@ -180,7 +180,9 @@ final class Lopene {
 
     /// En måling fra GPS-en. feil er under 0 når telefonen ikke vet hvor den er.
     func sted(lon: Double, lat: Double, feil: Double, tid: Int64) {
-        guard let l = aktiv, tid >= fulgtFra - Lop.BORTE_ETTER, tid - forrigeTid >= Lopene.TETTEST else { return } // iPhone kan sende et gammelt sted først
+        guard let l = aktiv, tid >= fulgtFra - Lop.BORTE_ETTER else { return } // iPhone kan sende et gammelt sted først
+        let tid = max(tid, fulgtFra) // et ferskt sted fra rett før start sier hvor løperen startet
+        if tid - forrigeTid < Lopene.TETTEST { return }
         forrigeTid = tid
         borte = false
         let (hendt, nye) = l.maaling(lon: lon, lat: lat, feil: feil, tid: tid)

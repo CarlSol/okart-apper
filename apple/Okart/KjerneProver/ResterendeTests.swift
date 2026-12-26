@@ -21,6 +21,13 @@ final class SparingTests: XCTestCase {
         XCTAssertEqual(s.innsats(200_000), .full, "Løperen går igjen")
     }
 
+    func testEtGammeltStedVedStartGirIkkeRolig() {
+        var s = Sparing(fra: 1_000_000, grov: 25)
+        s.maaling(x: 0, y: 0, feil: 5, tid: 800_000)
+        s.maaling(x: 0, y: 0, feil: 5, tid: 1_001_000)
+        XCTAssertEqual(s.innsats(1_001_000), .full)
+    }
+
     func testDaarligeMaalingerGirFullInnsatsMedEnGang() {
         var s = Sparing(fra: 0, grov: 25)
         for t in 0..<200 { s.maaling(x: 0, y: 0, feil: 6, tid: Int64(t) * 1000) }

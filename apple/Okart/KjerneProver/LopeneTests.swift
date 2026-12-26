@@ -134,6 +134,14 @@ final class LopeneTests: LopProve {
         XCTAssertEqual(try be("lop.tilstand")["gps"]?["slag"], .tekst("borte"))
     }
 
+    func testEtFersktStedFraRettForStartGjelderFraStart() throws {
+        try start()
+        lopene.sted(lon: -27.48, lat: 65.1175, feil: 5, tid: verden.klokke - 4000)
+        let l = try be("lop.tilstand")
+        XCTAssertEqual(l["gps"]?["slag"], .tekst("god"))
+        XCTAssertEqual(try be("lop.spor", ("fra", .nr(0))).liste.first?.liste.first?.somHeltall, verden.klokke, "Sporet begynner ikke før løpet")
+    }
+
     func testEtGlemtLopAvsluttesOgDeEldsteRyddesBort() throws {
         for i in 10...34 {
             verden.klokke += 10_000

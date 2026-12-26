@@ -52,6 +52,9 @@ final class SkjermProver: XCTestCase {
     }
 
     private func start(_ argumenter: [String]) {
+        // På en treg maskin kan et spørsmål ligge igjen fra prøven før
+        let tillat = system.alerts.buttons.matching(NSPredicate(format: "label == 'Tillat' OR label == 'Allow'")).firstMatch
+        for _ in 0..<3 where tillat.exists { tillat.tap() }
         app.launchArguments = argumenter
         app.launch()
     }
@@ -84,7 +87,7 @@ final class SkjermProver: XCTestCase {
         let knapp = side.buttons["Start"]
         XCTAssertTrue(ventStille(her, 60) { knapp.exists && knapp.isEnabled }, "Start kan ikke trykkes")
         knapp.tap()
-        XCTAssertTrue(side.buttons["Avslutt"].waitForExistence(timeout: 15), "Løpet startet ikke")
+        XCTAssertTrue(ventStille(her, 20) { side.buttons["Avslutt"].exists }, "Løpet startet ikke")
     }
 
     // ---------- prøvene ----------
@@ -98,6 +101,8 @@ final class SkjermProver: XCTestCase {
         bilde("01-proveloype")
         lov.tap()
         svarSystemet("02-spor-om-posisjon") { ($0.contains("bruk") || $0.contains("Using")) && !$0.contains("Ikke") && !$0.contains("Don") }
+        // Siden gir opp etter seks sekunder uten svar. Er maskinen så treg, må løperen trykke en gang til
+        for _ in 0..<4 where !system.alerts.firstMatch.waitForExistence(timeout: 15) && lov.exists { lov.tap() }
         svarSystemet("03-spor-om-varsler") { ["Tillat", "Allow"].contains($0) }
         let knapp = side.buttons["Start"]
         XCTAssertTrue(ventStille(her, 60) { knapp.exists && knapp.isEnabled }, alleTekster)
@@ -123,8 +128,8 @@ final class SkjermProver: XCTestCase {
         const dom = document.getElementById('dom'), f = window.okartHendelse, vent = ms => new Promise(ok => setTimeout(ok, ms)); let svar = 0;
         window.okartHendelse = t => { if (JSON.parse(t).id === 424242) svar++; f(t); };
         const m = JSON.stringify({ v: 1, id: 424242, hva: 'app.hei' }), r = document.createElement('iframe');
-        r.srcdoc = `<script>webkit.messageHandlers.okartApp.postMessage(${JSON.stringify(m)})<\\/script>`; document.body.append(r); await vent(2500);
-        const ramme = svar; webkit.messageHandlers.okartApp.postMessage(m); await vent(1500);
+        r.srcdoc = `<script>webkit.messageHandlers.okartApp.postMessage(${JSON.stringify(m)})<\\/script>`; document.body.append(r); await vent(4000);
+        const ramme = svar; webkit.messageHandlers.okartApp.postMessage(m); for (let i = 0; i < 100 && svar === ramme; i++) await vent(200);
         const g = document.createElement('iframe'); g.src = 'https://example.com/'; document.body.append(g); await vent(1500);
         dom.textContent = `Rammen fikk ${ramme} svar, og siden fikk ${svar - ramme}`; return dom.textContent;
         """
@@ -154,6 +159,7 @@ final class SkjermProver: XCTestCase {
         start(["-nullstill", "-side", "/vis?prove=1&hav=1"])
         startLopet(punkter[0])
         bilde("10-lopet-gaar")
+        staa(punkter[0])
         laas()
         gaa(punkter[...]) { i in
             guard i % 20 == 19 else { return }

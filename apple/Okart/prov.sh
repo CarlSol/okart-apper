@@ -16,16 +16,26 @@ echo "::endgroup::"
 
 prove() { # én prøve om gangen, så loggen fra appen hører til den
   echo "::group::$1"
-  if xcodebuild test-without-building -project Okart.xcodeproj -scheme Okart -destination "id=$SIM" -derivedDataPath "$BYGG" -resultBundlePath "$RESULTATER/$1.xcresult" -parallel-testing-enabled NO -only-testing:"Skjermprover/SkjermProver/$1" > "$UT/logg/$1.txt" 2>&1; then OK=true; else OK=false; fi
+  # Maskinene hos GitHub kan være så trege at telefonen ikke rekker å svare. Da får prøven én sjanse til, og det står i resultatet
+  local GANG OK=false HVA="$2"
+  for GANG in 1 2; do
+    if xcodebuild test-without-building -project Okart.xcodeproj -scheme Okart -destination "id=$SIM" -derivedDataPath "$BYGG" -resultBundlePath "$RESULTATER/$1-$GANG.xcresult" -parallel-testing-enabled NO -only-testing:"Skjermprover/SkjermProver/$1" > "$UT/logg/$1.txt" 2>&1; then OK=true; break; fi
+    grep 'error:' "$UT/logg/$1.txt" | sed "s/^/gang $GANG: /" | tee -a "$UT/logg/feilet.txt" || true
+    ro
+  done
+  if $OK && [ "$GANG" = 2 ]; then HVA="$HVA (på andre forsøk)"; fi
   grep -E 'SPØRSMÅL|BROEN|STOPPET|error:|Test Case' "$UT/logg/$1.txt" || true
-  xcrun xcresulttool export attachments --path "$RESULTATER/$1.xcresult" --output-path "$UT/bilder/$1" > /dev/null || true
+  xcrun xcresulttool export attachments --path "$RESULTATER/$1-$GANG.xcresult" --output-path "$UT/bilder/$1" > /dev/null || true
   cp "$(krok)" "$UT/logg/$1-appen.txt" 2> /dev/null || true
   cp "$(mappe)/Library/Application Support/lop/"*.tilstand "$UT/logg/$1.json" 2> /dev/null || true
   echo "::endgroup::"
-  skal "$2" "$OK"
+  skal "$HVA" "$OK"
 }
+# Venter til maskinen har ro. En ny simulator har mye å gjøre de første minuttene
+ro() { for _ in $(seq 30); do [ "$(sysctl -n vm.loadavg | awk '{print int($2)}')" -lt 6 ] && break; sleep 10; done; echo "last: $(sysctl -n vm.loadavg)"; }
 signaler() { grep -o -E 'signal [^ ]+ spilt=[01]' "$UT/logg/$1-appen.txt" | sed 's/signal //; s/ spilt=1//' | paste -sd ' ' - || true; }
 
+ro
 prove test1ForsteGang "Telefonen spør om posisjon og varsler, og siden får svaret"
 prove test2Broen "Alle kallene i broen svarer riktig"
 prove test3Laasen "En ramme inni siden får ikke svar på broen"
