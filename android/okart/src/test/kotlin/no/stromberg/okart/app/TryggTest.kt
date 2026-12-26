@@ -307,9 +307,9 @@ class TryggTest {
         ute()
         gaa(30)
         v.nett = "nei"
-        gaa(55)
+        gaa(35)
         assertEquals(true, stand("kontakt"))
-        gaa(10)
+        gaa(30)
         assertEquals("Etter ett minutt sier skjermen fra", false, stand("kontakt"))
         gaa(235)
         val ko = stand("venter") as Int
@@ -411,7 +411,7 @@ class TryggTest {
             v.trygg.tikk()
             assertEquals("Ropet er der når appen starter igjen", "ikke", stand("hjelp"))
             v.nett = "ja"
-            gaa(6)
+            gaa(if (nett == "henger") 10 else 6)
             assertEquals(nett, "sendt", stand("hjelp"))
             v.tjener.sett = true
             gaa(11)

@@ -306,8 +306,7 @@ class Trygg(private val lager: TryggLager, private val klokke: Klokke, private v
             }
             else -> {
                 feilet = true
-                nyesteForst = true
-                sistForsok = klokke.naa()
+                nyesteForst = true // sistForsok er da vi begynte, så et kall som hang i åtte sekunder, prøves igjen med en gang
             }
         }
     }
