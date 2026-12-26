@@ -11,7 +11,6 @@ import Toybox.WatchUi;
 
 //! Skjermene
 enum {
-    S_ALDER = 0,
     S_MENY = 1,
     S_VENTER = 2,
     S_TALL = 3,
@@ -133,12 +132,9 @@ class Klokke {
         bredde = skjermbredde;
         amoled = erAmoled;
         kart = new Kart(self);
+        Storage.deleteValue("eldre13"); // de første utgavene spurte om alder og husket svaret
         if (!fortsett()) {
-            if (true.equals(Storage.getValue("eldre13"))) {
-                meny();
-            } else {
-                gaa(S_ALDER);
-            }
+            meny();
         }
     }
 
@@ -472,10 +468,6 @@ class Klokke {
             return;
         }
         switch (s) {
-            case S_ALDER:
-                Storage.setValue("eldre13", true);
-                meny();
-                break;
             case S_STOPP:
                 if (_nyTall) {
                     hentTall();
@@ -536,7 +528,7 @@ class Klokke {
 
     //! Aldri ut av løpet: ingen knapp avslutter uten å spørre
     private function tilbake() as Void {
-        if (skjerm == S_ALDER || skjerm == S_MENY) {
+        if (skjerm == S_MENY) {
             System.exit();
         }
         switch (skjerm) {

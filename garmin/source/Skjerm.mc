@@ -37,8 +37,6 @@ class Skjerm extends WatchUi.View {
         var d = a.d;
         if (a.valg != null) {
             liste(s == S_MENY ? "O-kart" : (s == S_VALG ? "Løpet går" : (s == S_HVILKEN ? "Hvilken post?" : "Ferdig")), a.valg as Array<Valg>, a.nr);
-        } else if (s == S_ALDER) {
-            tekst("", "O-kart", "For deg som har fylt 13 år. Yngre løpere bruker telefonen.", "Start: Jeg har fylt 13 år");
         } else if (s == S_VENTER) {
             tekst("", "", "Henter et tall …", "");
         } else if (s == S_STOPP) {

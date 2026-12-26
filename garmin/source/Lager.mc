@@ -4,7 +4,6 @@ import Toybox.Lang;
 import Toybox.WatchUi;
 
 // Det som ligger på klokka når appen er lukket:
-//   eldre13      løperen har sagt at hun har fylt 13
 //   loyper       [[id, navn, kart, billett], …], den nyeste først
 //   l:<id>       løypa slik den kom, uten billetten
 //   h:<id>       hvilke ruter som er hentet: [[0, 1, …], …], én liste per bilde
