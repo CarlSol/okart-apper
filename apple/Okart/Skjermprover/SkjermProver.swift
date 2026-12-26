@@ -99,6 +99,7 @@ final class SkjermProver: XCTestCase {
         let lov = side.buttons["Tillat posisjon"]
         XCTAssertTrue(lov.waitForExistence(timeout: 60), "Prøveløypa åpnet seg ikke")
         bilde("01-proveloype")
+        Thread.sleep(forTimeInterval: 3) // knappen synes litt før siden er klar til å ta imot
         lov.tap()
         svarSystemet("02-spor-om-posisjon") { ($0.contains("bruk") || $0.contains("Using")) && !$0.contains("Ikke") && !$0.contains("Don") }
         // Siden gir opp etter seks sekunder uten svar. Er maskinen så treg, må løperen trykke en gang til
@@ -223,6 +224,7 @@ final class SkjermProver: XCTestCase {
         start(["-nullstill", "-side", "/vis?prove=1"])
         let lov = side.buttons["Tillat posisjon"]
         XCTAssertTrue(lov.waitForExistence(timeout: 60))
+        Thread.sleep(forTimeInterval: 3) // knappen synes litt før siden er klar til å ta imot
         lov.tap()
         svarSystemet("30-posisjon-nei") { $0.contains("Ikke") || $0.contains("Don") }
         XCTAssertTrue(tekst("Appen får ikke vite hvor du er").waitForExistence(timeout: 10), alleTekster)
