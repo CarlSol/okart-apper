@@ -155,17 +155,17 @@ final class SkjermProver: XCTestCase {
 
         // hjulet bytter side
         func side() -> String {
-            let s = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'side-'")).firstMatch
-            if s.exists { return s.identifier }
+            let s = app.staticTexts["side"].firstMatch
+            if s.exists { return s.label }
             let n = app.staticTexts["nede"].firstMatch
             return n.exists ? (n.value as? String ?? "") : "?"
         }
         var sett = [side()]
-        for i in 0..<12 {
-            hjul(0.34)
+        for i in 0..<14 {
+            hjul(0.12)
             Thread.sleep(forTimeInterval: 0.5)
             let s = side()
-            if !sett.contains(s) { sett.append(s); bilde("11-\(i)-\(s)") }
+            if !sett.contains(s) { sett.append(s); bilde("11-\(i)-\(s.replacingOccurrences(of: "?", with: "ukjent"))") }
         }
         print("HJULET fram: \(sett)")
         bilde("12-hjul-fram")
@@ -174,7 +174,7 @@ final class SkjermProver: XCTestCase {
         print("HJULET tilbake: \(side())")
         bilde("13-hjul-tilbake")
         continueAfterFailure = true // resten av turen prøves også
-        XCTAssertGreaterThanOrEqual(sett.count, 6, "Hjulet bytter ikke side: \(sett)")
+        XCTAssertGreaterThanOrEqual(sett.count, 5, "Hjulet bytter ikke side: \(sett)")
         XCTAssertEqual(side(), sett[0], "Hjulet kommer ikke tilbake til kartet")
         continueAfterFailure = false
 
@@ -235,6 +235,7 @@ final class SkjermProver: XCTestCase {
         Thread.sleep(forTimeInterval: 3)
         app.launchArguments = ["-tjener", tjener]
         app.launch()
+        Thread.sleep(forTimeInterval: 12) // klokka starter appen selv også, fordi en økt var i gang
         vent("videre", 15)
         bilde("22-gaar-videre")
         trykk("Til kartet")

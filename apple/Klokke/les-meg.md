@@ -64,7 +64,7 @@ Klokkeappen skal ligge inni iPhone-appen (`apple/Okart/Okart.xcodeproj`). `Klokk
 | `Skjermprover/`, `prov.sh`, `prov/tjener.mjs` | En hel tur med trykk i simulatoren, og bilder av alle skjermene |
 | `pakke.sh`, `Skall/` | Bygger for en ekte klokke uten signatur, og ser over pakken |
 
-Reglene for når en post er tatt, er de samme som på telefonen (`../Regler`). Feltene i løypa står i `felles/pakke/format.md`. `se` og `her` er 0 når «Se på kartet» og «Her er jeg» er slått av. Mangler de, er det lov.
+Reglene for når en post er tatt, er de samme som på telefonen (`../Regler`). Tidene på sidene følger `felles/tider/les-meg.md`, og prøves mot de samme eksemplene som Garmin-appen. Feltene i løypa står i `felles/pakke/format.md`. `se` og `her` er 0 når «Se på kartet» og «Her er jeg» er slått av. Mangler de, er det lov.
 
 ## Prøve
 ```

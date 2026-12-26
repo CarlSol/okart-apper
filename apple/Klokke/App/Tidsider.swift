@@ -11,7 +11,7 @@ struct Tidside: View {
             let b = g.size.width
             if let t = k.tider {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(side.navn).font(.system(size: b * 0.095, weight: .bold, design: .rounded)).foregroundStyle(Color.lys).padding(.bottom, 2)
+                    Text(side.navn).font(.system(size: b * 0.095, weight: .bold, design: .rounded)).foregroundStyle(Color.lys).padding(.bottom, 2).accessibilityIdentifier("side")
                     switch side {
                     case .tider:
                         rad("Hele løpet", Klokke.klokke(t.total), b)
@@ -49,8 +49,6 @@ struct Tidside: View {
             }
         }
         .padding(.horizontal, 8)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("side-\(side)")
     }
 
     private func klokkeslett(_ ms: Int64) -> String {

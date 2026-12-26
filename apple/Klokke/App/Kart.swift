@@ -25,6 +25,7 @@ final class Kartbilder: ObservableObject {
     static let delt = Kartbilder()
     struct Ferdig { let id: String; let u: Utsnitt; let bilde: Image }
     @Published private(set) var klar: Ferdig?
+    @Published private(set) var grovt: Ferdig? // hele kartet, uskarpt. Ligger under, så det aldri er et hull mens et nytt utsnitt tegnes
     private var neste: (p: Pakke, k: Kartfil, q: Kartinnhold)?
     private var tegner = false
 
@@ -39,6 +40,7 @@ final class Kartbilder: ObservableObject {
                 let u = n.q.u, langt = ((u.b * u.b + u.h * u.h).squareRoot() * 1.15).rounded()
                 let vil = n.q.stor ? u.utvidet(langt, langt) : u
                 if let b = await Kartmaler.delt.tegn(n.p, n.k, vil) { klar = Ferdig(id: n.p.id, u: vil, bilde: Image(decorative: b, scale: 1)) }
+                if grovt?.id != n.p.id, let alt = Utsnitt.alt(n.p), let b = await Kartmaler.delt.tegn(n.p, n.k, alt) { grovt = Ferdig(id: n.p.id, u: alt, bilde: Image(decorative: b, scale: 1)) }
             }
             tegner = false
         }
@@ -68,10 +70,14 @@ struct Kart: View, Equatable {
     }
 
     private func grunn(_ c: inout GraphicsContext) {
-        guard q.harKart, let f = bilder.klar, f.id == p.id else { return }
-        var d = c
-        d.concatenate(f.u.transform.inverted().concatenating(q.u.transform))
-        d.draw(f.bilde, in: CGRect(x: 0, y: 0, width: f.u.b, height: f.u.h))
+        guard q.harKart else { return }
+        let skarpt = bilder.klar.flatMap { $0.id == p.id ? $0 : nil }
+        let under = skarpt?.u.dekker(q.u) == true ? nil : bilder.grovt.flatMap { $0.id == p.id ? $0 : nil }
+        for f in [under, skarpt].compactMap({ $0 }) {
+            var d = c
+            d.concatenate(f.u.transform.inverted().concatenating(q.u.transform))
+            d.draw(f.bilde, in: CGRect(x: 0, y: 0, width: f.u.b, height: f.u.h))
+        }
     }
 
     // ---------- løypa ----------

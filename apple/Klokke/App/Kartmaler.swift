@@ -64,6 +64,13 @@ extension Utsnitt {
         return CGAffineTransform(a: co, b: -si, c: si, d: co, tx: b / 2 - x * co - y * si, ty: h / 2 + x * si - y * co)
     }
 
+    /// Hele kartet i pakken på et lite bilde.
+    static func alt(_ p: Pakke) -> Utsnitt? {
+        guard let q = p.bilder.first else { return nil }
+        let m = Double(p.rute) * 100 / Double(q.p), b = Double(q.kol) * m, h = Double(q.rad) * m, skala = min(1, 700 / max(b, h))
+        return Utsnitt(x: b / 2, y: h / 2, vinkel: 0, skala: skala, bilde: 0, b: (b * skala).rounded(.up), h: (h * skala).rounded(.up))
+    }
+
     /// Det samme stedet på et større bilde.
     func utvidet(_ nyB: Double, _ nyH: Double) -> Utsnitt {
         return Utsnitt(x: x, y: y, vinkel: vinkel, skala: skala, bilde: bilde, b: nyB, h: nyH)
