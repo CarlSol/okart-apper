@@ -315,6 +315,7 @@ class TryggTest {
         val ko = stand("venter") as Int
         assertTrue("$ko", ko >= 14)
         begynn()
+        assertFalse(klokka.omstartet)
         assertEquals("Køen er der når appen starter igjen", ko, stand("venter"))
         assertEquals("send", stand("hva"))
         gaa(300)
@@ -615,6 +616,7 @@ class TryggTest {
             v.oppstart++
             v.skjev = skjev
             begynn()
+            assertTrue(klokka.omstartet)
             assertEquals(ko, stand("venter"))
             v.sendt.clear()
             gaa(40)

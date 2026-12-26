@@ -11,6 +11,10 @@ import org.json.JSONObject
 class Klokke(private val vegg: () -> Long, private val gaatt: () -> Long, private val oppstart: () -> Int) {
     private var forskjell = 0L
 
+    /** Er telefonen slått av og på siden appen sist gikk? */
+    var omstartet = false
+        private set
+
     init {
         nullstill()
     }
@@ -26,7 +30,8 @@ class Klokke(private val vegg: () -> Long, private val gaatt: () -> Long, privat
 
     /** Appen har vært stoppet. Er telefonen slått på igjen siden, regnes tiden fra den vanlige klokka og hvor skjev den var. Den går aldri bakover. */
     fun les(o: JSONObject) {
-        forskjell = if (o.getInt("oppstart") == oppstart()) o.getLong("forskjell") else maxOf(vegg() + o.getLong("skjev"), o.getLong("sist")) - gaatt()
+        omstartet = o.getInt("oppstart") != oppstart()
+        forskjell = if (!omstartet) o.getLong("forskjell") else maxOf(vegg() + o.getLong("skjev"), o.getLong("sist")) - gaatt()
     }
 
     companion object {

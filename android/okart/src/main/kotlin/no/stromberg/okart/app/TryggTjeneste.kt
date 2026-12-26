@@ -49,6 +49,7 @@ class TryggMotor private constructor(private val ctx: Context) : TryggVerden {
     val trygg = Trygg(TryggLager(File(ctx.filesDir, TryggLager.NAVN)), klokke, this)
 
     val staarFremst: Boolean get() = fremst
+    val omstartet: Boolean get() = klokke.omstartet
 
     /** Skjermen, når den er åpen. */
     var skjerm: Messenger? = null
@@ -212,7 +213,7 @@ class TryggMotor private constructor(private val ctx: Context) : TryggVerden {
         fremst = fremst || ja && telefon.faarPosisjonen()
         Log.i("okart", "trygg etter stopp: ${if (fremst) "sender igjen" else "trenger barnet"}")
         trygg.vekket()
-        if (fremst) return
+        if (fremst) return ferdig()
         beskjed(ord.gi(if (omstart) "trygg_omstart" else "stoppet_tittel"), ord.gi("trygg_stoppet_tekst"))
         haand.postDelayed(ferdig, SISTE)
     }
@@ -274,6 +275,7 @@ class TryggOppstart : BroadcastReceiver() {
         }
         val venter = goAsync()
         val motor = TryggMotor.hent(ctx)
-        motor.haand.post { motor.etterStopp(false, true) { venter.finish() } }
+        // Fra Android 15 kommer den samme beskjeden når noen åpner en app som er tvunget til å stoppe. Da er ikke telefonen slått på igjen, og skjermen starter tjenesten selv
+        motor.haand.post { if (motor.omstartet) motor.etterStopp(false, true) { venter.finish() } else venter.finish() }
     }
 }

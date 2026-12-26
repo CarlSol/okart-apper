@@ -199,8 +199,9 @@ await del('Hjelp uten dekning', async () => {
   await vent(2000);
   apne();
   await til('hjelpeknappen er der uten nett', () => staar('Jeg trenger hjelp'), 40);
-  await vent(1500);
+  await vent(10_000);
   bilde('03-uten-nett');
+  skal('en app som ble tvunget til å stoppe, sier ikke at telefonen er slått av og på, og går videre', fremst() && !varselet().some(v => v.startsWith('Telefonen ble')), varselet().join(' | '));
   await holdInne(900);
   skal('et kort trykk er ikke hjelp', !!staar('Jeg trenger hjelp'));
   await holdInne(2600);
@@ -278,6 +279,7 @@ await del('Inne, og nei midt i', async () => {
 skal('tjeneren fikk aldri en melding den ikke kunne lese', !tjener.feil.length, [...new Set(tjener.feil)].join(', '));
 const alt = adb('logcat', '-d', '-v', 'time').toString().split('\n');
 fs.writeFileSync(path.join(ut, 'logcat.txt'), alt.filter(l => /okart|AndroidRuntime|ActivityManager.*(kill|freez|Foreground)/i.test(l)).slice(-5000).join('\n'));
+skal('appen svarte alltid', !prov(`grep -l 'Cmd line: ${ID}' /data/anr/*`), prov('ls /data/anr'));
 skal('appen krasjet aldri', !alt.some(l => /AndroidRuntime.*Process: no\.stromberg|ANR in no\.stromberg/.test(l)) && !/reason=\d+ \((CRASH|ANR|APP CRASH)/.test(prov(`dumpsys activity exit-info ${ID}`)));
 skal('steder, navn, koder og billetter står aldri i loggen', !alt.some(l => /\/okart/.test(l) && /-27\.4|65\.11|Ulv|b7-|135790/.test(l)));
 const tekst = `### Trygg trening, Android ${sh('getprop ro.build.version.release')}\n\n| | Krav | Målt |\n|---|---|---|\n${krav.map(([k, b, m]) => `| ${b ? 'ja' : '**NEI**'} | ${k} | ${m.replaceAll('|', '·')} |`).join('\n')}\n`;
