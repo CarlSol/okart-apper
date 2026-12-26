@@ -276,6 +276,22 @@ final class SkjermProver: XCTestCase {
         be("/app")
         nede("2 · kode 32", 20)
         bilde("45-tilbake-i-appen")
+
+        // avslutter uten å lagre
+        dra(CGVector(dx: 0.85, dy: 0.5), CGVector(dx: 0.2, dy: 0.5))
+        vent("valg")
+        trykk("Avslutt")
+        vent("bekreft")
+        Thread.sleep(forTimeInterval: 1)
+        trykk("Ja")
+        vent("resultat")
+        trykk("Videre")
+        vent("lagre")
+        trykk("Nei")
+        vent("bekreft")
+        Thread.sleep(forTimeInterval: 1)
+        trykk("Ja")
+        vent("meny")
     }
 
     /// Når noe går galt med nettet, får løperen vite hva han skal gjøre.

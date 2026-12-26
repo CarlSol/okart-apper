@@ -104,7 +104,7 @@ struct Felt: View {
         .background(alignment: .topTrailing) { // på de største klokkene står klokkeslettet lavere enn feltet
             GeometryReader { g in
                 UnevenRoundedRectangle(bottomLeadingRadius: 12).fill(.black)
-                    .frame(width: g.size.width * 0.36, height: g.size.height * 0.165)
+                    .frame(width: g.size.width * 0.36, height: g.size.height * (g.size.height > 220 ? 0.165 : 0.125))
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }

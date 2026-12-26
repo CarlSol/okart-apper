@@ -92,9 +92,15 @@ struct Kart: View, Equatable {
             c.stroke(s, with: .color(farge(i)), lineWidth: strek)
         }
         veien(&c)
-        numre(&c, steder, r, farge, med)
+        let n: Double = b * 0.042, nord = u.vinkel == 0 ? nil : nordpunkt(r, n)
+        var brukt = [CGRect(x: b * 0.64, y: 0, width: b * 0.36, height: u.h * 0.165)] // klokkeslettet
+        if let m = nord { brukt.append(CGRect(x: m.x - n, y: m.y - n, width: 2 * n, height: 2 * n)) }
+        numre(&c, steder, r, farge, med, brukt)
         if let m = q.meg { meg(&c, m, strek) }
-        if u.vinkel != 0 { nord(&c, r) }
+        if let m = nord {
+            c.fill(Path(ellipseIn: CGRect(x: m.x - n, y: m.y - n, width: 2 * n, height: 2 * n)), with: .color(.blaa))
+            c.draw(Text("N").font(.system(size: n * 1.4, weight: .bold)).foregroundColor(.white), at: m.cg)
+        }
     }
 
     /// Trekant for start, ring for post og to ringer for mål.
@@ -116,9 +122,9 @@ struct Kart: View, Equatable {
     }
 
     /// Tallene ved ringene, der de dekker minst: ikke oppå en annen ring, streken eller et annet tall.
-    private func numre(_ c: inout GraphicsContext, _ steder: [Skjermpunkt], _ r: Double, _ farge: (Int) -> Color, _ med: (Int) -> Bool) {
+    private func numre(_ c: inout GraphicsContext, _ steder: [Skjermpunkt], _ r: Double, _ farge: (Int) -> Color, _ med: (Int) -> Bool, _ opptatt: [CGRect]) {
         let u = q.u, b = u.b, h = u.h, s = b * (q.hele && u.skala < 0.8 ? 0.075 : 0.1), felt = h * 0.125
-        var brukt: [CGRect] = []
+        var brukt = opptatt
         for i in steder.indices where med(i) && p.steder[i].slag == .post {
             let t = steder[i]
             guard t.x > -r, t.y > -r, t.x < b + r, t.y < h + r else { continue }
@@ -221,8 +227,8 @@ struct Kart: View, Equatable {
     }
 
     /// En N i kanten, i den retningen nord er.
-    private func nord(_ c: inout GraphicsContext, _ r: Double) {
-        let u = q.u, b = u.b, h = u.h, felt: Double = h * 0.125, a: Double = -u.vinkel - Double.pi / 2, n: Double = b * 0.042
+    private func nordpunkt(_ r: Double, _ n: Double) -> Skjermpunkt {
+        let u = q.u, b = u.b, h = u.h, felt: Double = h * 0.125, a: Double = -u.vinkel - Double.pi / 2
         let bred: Double = b / 2 - n * 1.4, hoy: Double = h / 2 - felt - n * 1.3
         let sideveis: Double = bred / max(1e-9, abs(cos(a))), oppned: Double = hoy / max(1e-9, abs(sin(a)))
         let t: Double = min(sideveis, oppned)
@@ -231,8 +237,7 @@ struct Kart: View, Equatable {
         if abs(m.y - h / 2) > hoy - n && abs(m.x - b / 2) < luft { m.x = m.x < b / 2 ? b / 2 - luft : b / 2 + luft } // aldri oppå ringen
         if q.kryss && m.x < b * 0.35 && m.y < h * 0.24 { m = m.y < m.x ? Skjermpunkt(x: b * 0.35, y: m.y) : Skjermpunkt(x: m.x, y: h * 0.24) } // heller ikke bak krysset
         if m.x > b * 0.6 && m.y < h * 0.21 { m.y = h * 0.21 } // eller bak klokkeslettet
-        c.fill(Path(ellipseIn: CGRect(x: m.x - n, y: m.y - n, width: 2 * n, height: 2 * n)), with: .color(.blaa))
-        c.draw(Text("N").font(.system(size: n * 1.4, weight: .bold)).foregroundColor(.white), at: m.cg)
+        return m
     }
 }
 
