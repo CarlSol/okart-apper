@@ -3,7 +3,7 @@
 #   bash apple/Okart/klokke.sh
 set -euo pipefail
 cd "$(dirname "$0")"
-for F in App Info.plist Klokke.entitlements; do [ -e "../Klokke/$F" ] || { echo "apple/Klokke/$F mangler"; exit 1; }; done
+for F in App Kjerne Info.plist Klokke.entitlements; do [ -e "../Klokke/$F" ] || { echo "apple/Klokke/$F mangler"; exit 1; }; done
 python3 - Okart.xcodeproj/project.pbxproj <<'P'
 import re, sys
 fil = sys.argv[1]; t = open(fil, encoding='utf-8').read()

@@ -26,7 +26,7 @@
 			knownRegions = (nb, Base);
 			mainGroup = 0B0000000000000000000002;
 			minimizedProjectReferenceProxies = 1;
-			packageReferences = (0B0000000000000000000060 /* Regler */);
+			packageReferences = (0B0000000000000000000060 /* Regler */, /*KLOKKE 0B0000000000000000000063, KLOKKE*/);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 0B0000000000000000000003;
 			projectDirPath = "";
@@ -34,6 +34,8 @@
 			targets = (0B0000000000000000000020 /* Okart */, 0B0000000000000000000021 /* Skjermprover */, /*KLOKKE 0B0000000000000000000022,  KLOKKE*/);
 		};
 		0B0000000000000000000060 /* Regler */ = {isa = XCLocalSwiftPackageReference; relativePath = ../Regler; };
+		0B0000000000000000000063 /* Kjernen til klokka */ = {isa = XCLocalSwiftPackageReference; relativePath = ../Klokke/Kjerne; };
+		0B0000000000000000000064 /* KlokkeKjerne */ = {isa = XCSwiftPackageProductDependency; productName = KlokkeKjerne; };
 		0B0000000000000000000061 /* OkartRegler */ = {isa = XCSwiftPackageProductDependency; productName = OkartRegler; };
 		0B0000000000000000000062 /* OkartRegler til klokka */ = {isa = XCSwiftPackageProductDependency; productName = OkartRegler; };
 
@@ -77,6 +79,11 @@
 		0B0000000000000000000305 /* bro */ = {isa = PBXBuildFile; fileRef = 0B0000000000000000000205; };
 		0B0000000000000000000310 /* OkartRegler */ = {isa = PBXBuildFile; productRef = 0B0000000000000000000061; };
 		0B0000000000000000000311 /* OkartRegler til klokka */ = {isa = PBXBuildFile; productRef = 0B0000000000000000000062; };
+		0B0000000000000000000313 /* KlokkeKjerne */ = {isa = PBXBuildFile; productRef = 0B0000000000000000000064; };
+		0B0000000000000000000320 /* start.wav til klokka */ = {isa = PBXBuildFile; fileRef = 0B0000000000000000000200; };
+		0B0000000000000000000321 /* post.wav til klokka */ = {isa = PBXBuildFile; fileRef = 0B0000000000000000000201; };
+		0B0000000000000000000322 /* maal.wav til klokka */ = {isa = PBXBuildFile; fileRef = 0B0000000000000000000202; };
+		0B0000000000000000000323 /* feil.wav til klokka */ = {isa = PBXBuildFile; fileRef = 0B0000000000000000000203; };
 		0B0000000000000000000312 /* OkartKlokke.app */ = {isa = PBXBuildFile; fileRef = 0B0000000000000000000009; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 
 		0B0000000000000000000020 /* Okart */ = {
@@ -113,7 +120,7 @@
 			dependencies = ();
 			fileSystemSynchronizedGroups = (0B0000000000000000000013);
 			name = OkartKlokke;
-			packageProductDependencies = (0B0000000000000000000062);
+			packageProductDependencies = (0B0000000000000000000062, 0B0000000000000000000064);
 			productName = OkartKlokke;
 			productReference = 0B0000000000000000000009;
 			productType = "com.apple.product-type.application";
@@ -189,13 +196,13 @@
 		0B0000000000000000000047 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
-			files = (0B0000000000000000000311);
+			files = (0B0000000000000000000311, 0B0000000000000000000313);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		0B0000000000000000000048 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = ();
+			files = (0B0000000000000000000320, 0B0000000000000000000321, 0B0000000000000000000322, 0B0000000000000000000323);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		0B0000000000000000000049 /* Embed Watch Content */ = {
@@ -359,6 +366,7 @@
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ../Klokke/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
+				OKART_NAVN = "O-kart prøve";
 				PRODUCT_BUNDLE_IDENTIFIER = no.stromberg.okart.watchkitapp;
 				PRODUCT_NAME = OkartKlokke;
 				SDKROOT = watchos;
@@ -376,6 +384,7 @@
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ../Klokke/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
+				OKART_NAVN = "O-kart prøve";
 				PRODUCT_BUNDLE_IDENTIFIER = no.stromberg.okart.watchkitapp;
 				PRODUCT_NAME = OkartKlokke;
 				SDKROOT = watchos;
@@ -393,6 +402,7 @@
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ../Klokke/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
+				OKART_NAVN = "O-kart";
 				PRODUCT_BUNDLE_IDENTIFIER = no.stromberg.okart.watchkitapp;
 				PRODUCT_NAME = OkartKlokke;
 				SDKROOT = watchos;
