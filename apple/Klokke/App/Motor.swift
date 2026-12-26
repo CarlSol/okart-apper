@@ -5,6 +5,12 @@ import KlokkeKjerne
 import UserNotifications
 import WatchKit
 
+/// Sier fra til skjermene når noe er endret. Uten dette tegner SwiftUI dem ikke på nytt, for det er den samme klokka som sist.
+extension Klokke: @retroactive ObservableObject {
+    nonisolated static let endring = ObservableObjectPublisher()
+    public nonisolated var objectWillChange: ObservableObjectPublisher { return Klokke.endring }
+}
+
 /// Det ekte klokka gir appen: nettet, GPS-en, ristingen og treningsøkten. Hva som skjer med det, står i Klokke.
 @MainActor
 final class Motor: ObservableObject, Verden {
@@ -42,6 +48,7 @@ final class Motor: ObservableObject, Verden {
             guard let self else { return }
             self.posisjon.kompass(self.klokke.skjerm == .tilbake && self.framme)
             self.objectWillChange.send()
+            Klokke.endring.send()
         }
         posisjon.nytt = { [weak self] p in
             #if DEBUG
@@ -54,7 +61,7 @@ final class Motor: ObservableObject, Verden {
         #endif
         posisjon.retning = { [weak self] r in
             self?.klokke.kompass = r
-            self?.objectWillChange.send()
+            Klokke.endring.send()
         }
         #if DEBUG
         if prove.vis(self) { return }

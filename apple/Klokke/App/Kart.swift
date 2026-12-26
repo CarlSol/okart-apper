@@ -230,6 +230,7 @@ struct Kart: View, Equatable {
         let luft: Double = r + n * 2
         if abs(m.y - h / 2) > hoy - n && abs(m.x - b / 2) < luft { m.x = m.x < b / 2 ? b / 2 - luft : b / 2 + luft } // aldri oppå ringen
         if q.kryss && m.x < b * 0.35 && m.y < h * 0.24 { m = m.y < m.x ? Skjermpunkt(x: b * 0.35, y: m.y) : Skjermpunkt(x: m.x, y: h * 0.24) } // heller ikke bak krysset
+        if m.x > b * 0.6 && m.y < h * 0.21 { m.y = h * 0.21 } // eller bak klokkeslettet
         c.fill(Path(ellipseIn: CGRect(x: m.x - n, y: m.y - n, width: 2 * n, height: 2 * n)), with: .color(.blaa))
         c.draw(Text("N").font(.system(size: n * 1.4, weight: .bold)).foregroundColor(.white), at: m.cg)
     }

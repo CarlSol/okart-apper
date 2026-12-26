@@ -5,7 +5,7 @@ import SwiftUI
 // Skjermene før løpet.
 
 struct Meny: View {
-    let k: Klokke
+    @ObservedObject var k: Klokke
 
     var body: some View {
         List {
@@ -33,7 +33,7 @@ struct Meny: View {
 
 /// Hvem som har laget den, og hva som skjer med posisjonen. Lenken til personvern må finnes i appen.
 struct OmAppen: View {
-    let k: Klokke
+    @ObservedObject var k: Klokke
 
     var body: some View {
         Side(kryss: { k.lukk() }, tittel: "Om O-kart") {
@@ -49,7 +49,7 @@ struct OmAppen: View {
 
 struct Venter: View {
     let tekst: String
-    let k: Klokke
+    @ObservedObject var k: Klokke
 
     var body: some View {
         VStack(spacing: 14) {
@@ -61,7 +61,7 @@ struct Venter: View {
 
 /// De fire sifrene løperen, eller treneren, skriver på en telefon.
 struct Tallet: View {
-    let k: Klokke
+    @ObservedObject var k: Klokke
 
     var body: some View {
         GeometryReader { g in
@@ -92,7 +92,7 @@ struct Tallet: View {
 }
 
 struct Stopp: View {
-    let k: Klokke
+    @ObservedObject var k: Klokke
 
     var body: some View {
         Side {
@@ -105,7 +105,7 @@ struct Stopp: View {
 }
 
 struct Faatt: View {
-    let k: Klokke
+    @ObservedObject var k: Klokke
 
     var body: some View {
         if let p = k.pakke {
@@ -122,7 +122,7 @@ struct Faatt: View {
 }
 
 struct Henter: View {
-    let k: Klokke
+    @ObservedObject var k: Klokke
 
     var body: some View {
         if k.kartStopp.isEmpty {
@@ -143,7 +143,7 @@ struct Henter: View {
 
 /// Det som må leses før start: farene, hvem som har laget kartet, og hvor kartdataene kommer fra.
 struct SeDegFor: View {
-    let k: Klokke
+    @ObservedObject var k: Klokke
 
     var body: some View {
         if let p = k.pakke {
@@ -167,7 +167,7 @@ struct SeDegFor: View {
 
 /// Vises bare første gang, før klokka spør om posisjon og Helse.
 struct Lov: View {
-    let k: Klokke
+    @ObservedObject var k: Klokke
     @State private var spoer = false
 
     var body: some View {
@@ -187,7 +187,7 @@ struct Lov: View {
 }
 
 struct Klar: View {
-    let k: Klokke
+    @ObservedObject var k: Klokke
 
     var body: some View {
         if let p = k.pakke {

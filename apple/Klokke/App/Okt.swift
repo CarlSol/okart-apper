@@ -22,6 +22,7 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
     func spoer() async {
         guard maaSpoerre else { return }
         try? await helse.requestAuthorization(toShare: Okt.skriver, read: [])
+        for _ in 0..<20 where status == .notDetermined { try? await Task.sleep(for: .milliseconds(100)) } // svaret kan komme litt etter
         spurt = true
     }
 

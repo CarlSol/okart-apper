@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Sidene med tider under løpet. Få og store tall, så de kan leses i fart.
 struct Tidside: View {
-    let k: Klokke
+    @ObservedObject var k: Klokke
     let side: Bildevalg
 
     var body: some View {
@@ -79,7 +79,7 @@ extension Bildevalg {
 
 /// Løperen velger hvilke sider hjulet blar mellom.
 struct Sidene: View {
-    let k: Klokke
+    @ObservedObject var k: Klokke
 
     var body: some View {
         List {

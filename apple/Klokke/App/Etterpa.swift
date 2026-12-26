@@ -4,7 +4,7 @@ import SwiftUI
 // Skjermene etter løpet.
 
 struct Resultat: View {
-    let k: Klokke
+    @ObservedObject var k: Klokke
 
     var body: some View {
         Side {
@@ -28,7 +28,7 @@ struct Resultat: View {
 }
 
 struct Lagre: View {
-    let k: Klokke
+    @ObservedObject var k: Klokke
 
     var body: some View {
         Side(kryss: { k.lukk() }) {
@@ -41,7 +41,7 @@ struct Lagre: View {
 }
 
 struct LagretTur: View {
-    let k: Klokke
+    @ObservedObject var k: Klokke
 
     var body: some View {
         Side {

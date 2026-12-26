@@ -241,8 +241,8 @@ final class SkjermProver: XCTestCase {
     }
 
     /// Et nei til Helse stopper ikke løpet. Slik kan det også bli på klokka til et barn uten egen iPhone.
-    func testUtenHelse() {
-        app.resetAuthorizationStatus(for: .health)
+    /// Går først (navnene avgjør rekkefølgen), mens klokka ennå ikke har spurt om noe.
+    func testAUtenHelse() {
         be("/sprett?til=1240,1700")
         app.launchArguments = ["-nullstill", "-tjener", tjener]
         app.launch()

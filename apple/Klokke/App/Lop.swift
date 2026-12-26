@@ -19,7 +19,7 @@ extension Klokke {
 /// Kartet med tiden øverst og neste post nederst. Mens løperen løper, gjør ikke skjermen noe når den blir trykket på: en regndråpe eller et erme skal ikke kunne ødelegge løpet.
 /// Hjulet bytter bilde, og et drag mot venstre gir valgene.
 struct Lop: View {
-    let k: Klokke
+    @ObservedObject var k: Klokke
     @State private var hjul = 0.0
     @FocusState private var fokus: Bool
     @Environment(\.isLuminanceReduced) private var dempet
@@ -63,7 +63,7 @@ struct Lop: View {
 
 /// Svarte felt øverst og nederst på kartet. Klokka skriver selv hva klokka er oppe til høyre, så tiden på løpet står til venstre.
 struct Felt: View {
-    let k: Klokke
+    @ObservedObject var k: Klokke
     let nede: String
     var oppe: String?
     var kryss: (() -> Void)?
@@ -101,6 +101,13 @@ struct Felt: View {
                     .accessibilityIdentifier("nede")
             }
         }
+        .background(alignment: .topTrailing) { // på de største klokkene står klokkeslettet lavere enn feltet
+            GeometryReader { g in
+                UnevenRoundedRectangle(bottomLeadingRadius: 12).fill(.black)
+                    .frame(width: g.size.width * 0.36, height: g.size.height * 0.165)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
         .ignoresSafeArea()
         .kryss(kryss)
     }
@@ -108,7 +115,7 @@ struct Felt: View {
 
 /// Bare tall. Også det som vises når armen er nede og skjermen er dempet.
 struct Tallene: View {
-    let k: Klokke
+    @ObservedObject var k: Klokke
     var dempet = false
 
     var body: some View {
@@ -142,7 +149,7 @@ struct Tallene: View {
 
 /// Hele skjermen i én farge. Den skal kunne leses i fart, med ett blikk.
 struct Flate: View {
-    let k: Klokke
+    @ObservedObject var k: Klokke
 
     var body: some View {
         let feil = k.skjerm == .feilpost, p = k.pakke
@@ -199,7 +206,7 @@ struct TrykkForStille: View {
 
 /// Valgene under løpet. De som hjelper en som er usikker, står øverst.
 struct Valgene: View {
-    let k: Klokke
+    @ObservedObject var k: Klokke
 
     var body: some View {
         List {
@@ -236,7 +243,7 @@ struct Valgene: View {
 
 /// I postplukk: hvilken post er det løperen er ved?
 struct Hvilken: View {
-    let k: Klokke
+    @ObservedObject var k: Klokke
 
     var body: some View {
         List {
@@ -256,7 +263,7 @@ struct Hvilken: View {
 }
 
 struct Bekreft: View {
-    let k: Klokke
+    @ObservedObject var k: Klokke
 
     var body: some View {
         Side {
@@ -271,7 +278,7 @@ struct Bekreft: View {
 }
 
 struct Videre: View {
-    let k: Klokke
+    @ObservedObject var k: Klokke
 
     var body: some View {
         Side {
@@ -285,7 +292,7 @@ struct Videre: View {
 // ---------- når løperen lurer på hvor hun er ----------
 /// Kartet løperen kan zoome med hjulet og flytte med fingeren. «Her er jeg» er det samme kartet med løperen på.
 struct SeKart: View {
-    let k: Klokke
+    @ObservedObject var k: Klokke
     @State private var hjul = 0.0
     @State private var sist = CGSize.zero
     @State private var hjelp = true
@@ -336,7 +343,7 @@ struct SeKart: View {
 
 /// Hvor vil løperen tilbake til? Det korteste står først.
 struct HvorTil: View {
-    let k: Klokke
+    @ObservedObject var k: Klokke
 
     var body: some View {
         if k.tilbakevalg.isEmpty {
@@ -377,7 +384,7 @@ func rundt(_ m: Double) -> String {
 
 /// Veien tilbake: løperens eget spor, med en stor pil dit hun skal gå.
 struct Tilbake: View {
-    let k: Klokke
+    @ObservedObject var k: Klokke
     @Environment(\.isLuminanceReduced) private var dempet
 
     var body: some View {

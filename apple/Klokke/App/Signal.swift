@@ -96,7 +96,7 @@ struct Volum: WKInterfaceObjectRepresentable {
 
 /// Kraftig eller rolig, prøve hvordan det kjennes, og hvordan klokka stilles så det blir sterkest.
 struct Varslingen: View {
-    let k: Klokke
+    @ObservedObject var k: Klokke
 
     var body: some View {
         Side(kryss: { k.lukk() }, tittel: "Lyd og risting") {
