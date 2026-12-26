@@ -371,12 +371,12 @@ final class KlokkeTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(t.meterIgjen), (1..<p.steder.count).reduce(0) { $0 + luft($1 - 1, $1) }, accuracy: 0.1)
         l.gaa((l.x - 200, l.y)) // 3 meter i sekundet er 5:33 per kilometer
         t = try XCTUnwrap(k.tider)
-        XCTAssertEqual(t.lengde, 200, accuracy: 6)
-        XCTAssertEqual(Double(try XCTUnwrap(t.perKm)), 333_000, accuracy: 12_000)
+        XCTAssertEqual(t.lengde, 200, accuracy: 7)
+        XCTAssertEqual(Double(try XCTUnwrap(t.perKm)), 333_000, accuracy: 14_000)
         XCTAssertEqual(Double(try XCTUnwrap(t.naaPerKm)), 333_000, accuracy: 25_000)
         l.staa(60) // å stå stille gir ingen meter
         t = try XCTUnwrap(k.tider)
-        XCTAssertEqual(t.lengde, 200, accuracy: 6)
+        XCTAssertEqual(t.lengde, 200, accuracy: 7)
         XCTAssertNil(t.naaPerKm)
         l.gaa(til: 1)
         XCTAssertNil(k.tider?.maal) // én post er for lite

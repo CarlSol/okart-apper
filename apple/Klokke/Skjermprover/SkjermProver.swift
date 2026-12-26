@@ -43,17 +43,28 @@ final class SkjermProver: XCTestCase {
         k.tap()
     }
 
-    /// Klokka spør selv om posisjon og Helse. Ordene avhenger av språket og utgaven, så loggen sier hva som sto der.
-    private func svarJa(_ nr: Int) {
-        for prosess in ["com.apple.Carousel", "com.apple.NanoHealthPermissions", "com.apple.HealthPrivacyService"] {
-            print("SPØRSMÅL \(nr) \(prosess): \(XCUIApplication(bundleIdentifier: prosess).debugDescription.prefix(3000))")
+    /// Svarer på det klokka selv spør om. Ordene avhenger av språket og utgaven, så loggen sier hva som sto der.
+    private func svarJa(_ navn: String, _ ord: [String], _ til: () -> Bool) {
+        let steder = [app, XCUIApplication(bundleIdentifier: "com.apple.Carousel")]
+        for runde in 0..<12 {
+            if til() { return }
+            for q in steder {
+                for o in ord {
+                    let k = q.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@ AND (elementType == %d OR elementType == %d OR elementType == %d)", o, XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.switch.rawValue, XCUIElement.ElementType.cell.rawValue)).firstMatch
+                    guard k.exists else { continue }
+                    for _ in 0..<6 where !k.isHittable { q.swipeUp(velocity: .slow) }
+                    if k.isHittable { print("SPØRSMÅL \(navn): trykker «\(o)»"); bilde("\(navn)-\(runde)"); k.tap(); Thread.sleep(forTimeInterval: 1.5); break }
+                }
+            }
+            Thread.sleep(forTimeInterval: 1)
         }
-        print("SPØRSMÅL \(nr) appen: \(app.debugDescription.prefix(4000))")
+        if !til() { bilde("feil-\(navn)"); for q in steder { print("SPØRSMÅL \(navn), ingen svar: \(q.debugDescription.prefix(6000))") } }
     }
 
-    func testEnHelTur() {
-        app.launchArguments = ["-nullstill", "-tjener", tjener]
+    /// Går fra menyen til klar, med løypa hentet.
+    private func hentLoypa() {
         be("/sprett?til=1240,1700")
+        app.launchArguments = ["-nullstill", "-tjener", tjener]
         app.launch()
         vent("meny")
         bilde("01-meny")
@@ -68,14 +79,158 @@ final class SkjermProver: XCTestCase {
         vent("sedeg", 30)
         bilde("04-sedeg")
         trykk("Jeg har lest det")
-        vent("lov")
-        bilde("05-lov")
-        trykk("Greit")
-        Thread.sleep(forTimeInterval: 4)
-        bilde("06-posisjon")
-        svarJa(1)
+        if skjerm("lov").waitForExistence(timeout: 3) {
+            bilde("05-lov")
+            trykk("Greit")
+            Thread.sleep(forTimeInterval: 2)
+            svarJa("06-lov", ["Tillat mens appen er i bruk", "Tillat når appen er i bruk", "Når appen er i bruk", "Allow While Using App", "Slå på alle", "Turn On All", "Tillat alle", "Allow All", "Se gjennom", "Review", "Neste", "Next", "Tillat", "Allow", "Ferdig", "Done"]) { skjerm("klar").exists }
+        }
+        vent("klar", 20)
+    }
+
+    private func klarTilLop() {
+        be("/sprett?til=1240,1700")
+        let god = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'GPS: '")).firstMatch
+        XCTAssertTrue(god.waitForExistence(timeout: 60), "Klokka fant ikke GPS-en")
+        bilde("07-klar")
+        trykk("Løp!")
+        vent("lop")
+    }
+
+    /// Venter til teksten nederst på kartet passer.
+    private func nede(_ tekst: String, _ sek: Double = 60, _ linje: UInt = #line) {
+        let t = app.staticTexts.matching(NSPredicate(format: "identifier == 'nede' AND label CONTAINS %@", tekst)).firstMatch
+        XCTAssertTrue(t.waitForExistence(timeout: sek), "Så aldri «\(tekst)»", line: linje)
+    }
+
+    private func verdi() -> [Double] {
+        return (app.descendants(matching: .any)["flytt"].firstMatch.value as? String ?? "").split(separator: " ").compactMap { Double($0) }
+    }
+
+    private func dra(_ fra: CGVector, _ til: CGVector) {
+        app.coordinate(withNormalizedOffset: fra).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: til), withVelocity: .fast, thenHoldForDuration: 0)
+    }
+
+    func testEnHelTur() {
+        hentLoypa()
+        klarTilLop()
+        bilde("08-strekket")
+
+        // feil post først
+        be("/gaa?til=1120,1620&fart=4")
+        vent("feilpost", 60)
+        bilde("09-feil-post")
+        app.tap() // stille, og tilbake til kartet
+        vent("lop")
+        be("/gaa?til=1165,1690&fart=4")
+        vent("tatt", 60)
+        bilde("10-post-1")
+        nede("2 · kode 32", 20)
+
+        // hjulet bytter side
+        XCUIDevice.shared.rotateDigitalCrown(delta: 0.3)
+        Thread.sleep(forTimeInterval: 1.5)
+        bilde("11-hjulet")
+        for i in 0..<6 { XCUIDevice.shared.rotateDigitalCrown(delta: 0.3); Thread.sleep(forTimeInterval: 1); bilde("12-side-\(i)") }
+        for _ in 0..<12 { XCUIDevice.shared.rotateDigitalCrown(delta: -0.5) }
+
+        // se på kartet: hjulet zoomer og fingeren flytter
+        dra(CGVector(dx: 0.85, dy: 0.5), CGVector(dx: 0.2, dy: 0.5))
+        vent("valg")
+        bilde("13-valg")
+        trykk("Se på kartet")
+        vent("kart")
+        Thread.sleep(forTimeInterval: 1)
+        bilde("14-kart")
+        let foer = verdi()
+        XCTAssertEqual(foer.count, 3)
+        XCUIDevice.shared.rotateDigitalCrown(delta: 0.5)
+        Thread.sleep(forTimeInterval: 1)
+        let zoomet = verdi()
+        XCTAssertNotEqual(zoomet[2], foer[2], "Hjulet zoomet ikke")
+        dra(CGVector(dx: 0.7, dy: 0.6), CGVector(dx: 0.3, dy: 0.4))
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertNotEqual(verdi()[0], zoomet[0], "Fingeren flyttet ikke kartet")
+        bilde("15-kart-flyttet")
+        app.buttons["Lukk"].tap()
+        vent("lop")
+
+        // går seg bort, og følger sporet tilbake
+        be("/gaa?til=1090,1760;1040,1740&fart=4")
+        Thread.sleep(forTimeInterval: 42)
+        dra(CGVector(dx: 0.85, dy: 0.5), CGVector(dx: 0.2, dy: 0.5))
+        trykk("Vis veien tilbake")
+        vent("hvorTil")
+        bilde("16-hvor-vil-du")
+        let post = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Post 1'")).firstMatch
+        XCTAssertTrue(post.waitForExistence(timeout: 5))
+        post.tap()
+        vent("tilbake")
+        Thread.sleep(forTimeInterval: 1)
+        bilde("17-tilbake")
+        be("/gaa?til=1090,1760;1165,1690&fart=4")
+        Thread.sleep(forTimeInterval: 8)
+        bilde("18-paa-vei-tilbake")
+        vent("framme", 60)
+        bilde("19-framme")
+
+        // en annen app er framme når posten blir tatt
+        app.tap()
+        vent("lop", 15)
+        be("/hjem")
         Thread.sleep(forTimeInterval: 3)
-        bilde("07-helse")
-        svarJa(2)
+        bilde("20-en-annen-app")
+        be("/gaa?til=1120,1620&fart=4")
+        Thread.sleep(forTimeInterval: 45)
+        be("/app")
+        nede("3 · kode 33", 20)
+        bilde("21-post-2-tatt-i-bakgrunnen")
+
+        // appen stopper midt i løpet
+        app.terminate()
+        Thread.sleep(forTimeInterval: 3)
+        app.launchArguments = ["-tjener", tjener]
+        app.launch()
+        vent("videre", 15)
+        bilde("22-gaar-videre")
+        trykk("Til kartet")
+        nede("3 · kode 33", 10)
+        be("/gaa?til=1195,1585&fart=4")
+        vent("tatt", 60)
+        be("/gaa?til=1240,1650&fart=4")
+        vent("resultat", 60)
+        bilde("23-resultat")
+        XCTAssertEqual(app.staticTexts["tatte"].label.replacingOccurrences(of: "\u{A0}", with: " "), "3 av 3 poster")
+        trykk("Videre")
+        vent("lagre")
+        bilde("24-lagre")
+        trykk("Ja, lagre i Trening")
+        vent("lagret", 30)
+        bilde("25-lagret")
+        trykk("Ferdig")
+        vent("meny")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Kort løype'")).firstMatch.exists, "Løypa ligger på klokka")
+    }
+
+    /// Når noe går galt med nettet, får løperen vite hva han skal gjøre.
+    func testNettetSvikter() {
+        be("/styr?hva=ny-503")
+        app.launchArguments = ["-nullstill", "-tjener", tjener]
+        app.launch()
+        vent("meny")
+        trykk("Hent løype")
+        vent("stopp")
+        XCTAssertTrue(app.staticTexts["stopp-tekst"].label.contains("Vent litt"))
+        be("/styr")
+        trykk("Nytt tall")
+        vent("tall")
+        app.terminate()
+        app.launchArguments = ["-nullstill", "-tjener", "http://127.0.0.1:9"] // der svarer ingen
+        app.launch()
+        vent("meny")
+        trykk("Hent løype")
+        vent("stopp", 40)
+        bilde("30-uten-nett")
+        XCTAssertTrue(app.staticTexts["stopp-tekst"].label.contains("uten nett"))
     }
 }

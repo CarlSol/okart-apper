@@ -5,7 +5,9 @@ import OkartRegler
 struct Lengde: Equatable {
     static let steg = 5.0
     static let naa: Int64 = 30_000 // farten «nå» er snittet av så mange ms
-    private(set) var meter = 0.0
+    private var talt = 0.0
+    private var rest = 0.0 // fra det siste stedet som teller, til der løperen er nå
+    var meter: Double { return talt + rest }
     private(set) var vedPost = 0.0 // lengden da den siste posten ble tatt
     private var sist: Sporpunkt?
     private var nylig: [Sted] = []
@@ -16,8 +18,11 @@ struct Lengde: Equatable {
         if let s = sist {
             let d = KlokkeKjerne.meter(s, p)
             if d >= Lengde.steg {
-                meter += d
+                talt += d
+                rest = 0
                 sist = p
+            } else {
+                rest = d
             }
         } else {
             sist = p
