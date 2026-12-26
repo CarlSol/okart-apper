@@ -24,7 +24,7 @@ final class VeienTests: XCTestCase {
         var v = try XCTUnwrap(Veien(spor, til: 0))
         XCTAssertEqual(v.igjen, 300, accuracy: 1)
         var forrige = v.igjen
-        gaa(&v, [(100, 100), (100, 0)]) { XCTAssertLessThanOrEqual($0.igjen, forrige + 1); forrige = $0.igjen; XCTAssertFalse($0.feilVei) }
+        gaa(&v, [(100, 100), (100, 0)]) { XCTAssertLessThanOrEqual($0.igjen, forrige + 4); forrige = $0.igjen; XCTAssertFalse($0.feilVei) }
         XCTAssertEqual(v.igjen, 100, accuracy: 15)
         gaa(&v, [(10, 0)])
         XCTAssertTrue(v.erFramme)

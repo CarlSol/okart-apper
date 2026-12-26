@@ -142,18 +142,21 @@ final class KlokkeTests: XCTestCase {
         l.start()
         XCTAssertEqual(k.skjerm, .lop)
         XCTAssertEqual(l.verden.okter, ["start"])
+        var saa: Set<Skjerm> = []
+        k.endret = { saa.insert(k.skjerm) }
         for i in 1..<l.p.steder.count {
+            saa = []
             l.gaa((l.p.steder[i].x, l.p.steder[i].y))
             if l.p.steder[i].slag == .post {
-                if k.skjerm == .lop { l.staa(3) }
-                XCTAssertEqual(k.skjerm, .tatt, "post \(i)")
+                l.staa(6)
+                XCTAssertTrue(saa.contains(.tatt), "post \(i)")
+                XCTAssertFalse(saa.contains(.feilpost), "post \(i)")
                 XCTAssertEqual(k.post, i)
-                l.staa(4)
                 XCTAssertEqual(k.skjerm, .lop)
                 XCTAssertEqual(k.tatte, i)
             }
         }
-        if k.skjerm == .lop { l.staa(3) }
+        l.staa(3)
         XCTAssertEqual(k.skjerm, .resultat)
         XCTAssertTrue(k.iMaal)
         XCTAssertEqual(l.verden.varsler, [.start] + Array(repeating: .post, count: 9) + [.maal])
