@@ -111,7 +111,19 @@ class LoggMotor private constructor(private val ctx: Context) : Turverden {
         vis()
     }
 
-    private fun vis() = turer.aktiv?.let { varsler.notify(TUREN, underveis(it)) }
+    private var vist = ""
+
+    /** Varselet byttes bare når det står noe nytt der. */
+    private fun vis() {
+        val t = turer.aktiv ?: return
+        val naa = tekst(t)
+        if (naa != vist) varsler.notify(TUREN, underveis(t))
+    }
+
+    private fun tekst(t: Tur?): String {
+        val min = t?.let { ((naa() - it.start) / 60_000).coerceAtLeast(0) } ?: 0
+        return ord.gi(if (turer_?.borte == true) "tur_borte" else "tur_tekst", "tid" to if (min < 60) "$min min" else "${min / 60} t ${min % 60} min")
+    }
 
     private val puls = object : Runnable {
         override fun run() {
@@ -141,10 +153,9 @@ class LoggMotor private constructor(private val ctx: Context) : Turverden {
     }
 
     private fun underveis(t: Tur?): Notification {
-        val tid = t?.let { ((naa() - it.start) / 1000).coerceAtLeast(0) } ?: 0
-        val klokke = if (tid < 3600) "%d:%02d".format(tid / 60, tid % 60) else "%d:%02d:%02d".format(tid / 3600, tid / 60 % 60, tid % 60)
+        vist = tekst(t)
         val stopp = PendingIntent.getService(ctx, 0, Intent(ctx, LoggTjeneste::class.java).setAction(LoggTjeneste.STOPP), PendingIntent.FLAG_IMMUTABLE)
-        val v = lag(UNDERVEIS, ord.gi("tur_tittel"), ord.gi(if (turer_?.borte == true) "tur_borte" else "tur_tekst", "tid" to klokke)).setOngoing(true)
+        val v = lag(UNDERVEIS, ord.gi("tur_tittel"), vist).setOngoing(true)
             .addAction(Notification.Action.Builder(Icon.createWithResource(ctx, R.drawable.varsel), ord.gi("tur_stopp"), stopp).build())
         if (Build.VERSION.SDK_INT >= 31) v.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         return v.build()

@@ -22,7 +22,7 @@ const NIVAA = () => Number(sh('getprop ro.build.version.sdk'));
 
 /** Tekstene på skjermen, også i systemets egne vinduer. */
 function skjerm() {
-  prov('uiautomator dump /sdcard/skjerm.xml');
+  prov('rm -f /sdcard/skjerm.xml; uiautomator dump /sdcard/skjerm.xml'); // står noe og teller på skjermen, får den det ikke til, og da skal vi ikke lese den forrige
   return [...prov('cat /sdcard/skjerm.xml').matchAll(/<node [^>]*?text="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)].map(([, tekst, a, b, c, d]) => ({ tekst, x: (+a + +c) >> 1, y: (+b + +d) >> 1 }));
 }
 async function trykk(ord, ganger = 8) {
@@ -556,7 +556,7 @@ await del('Synfaring: låst, uten nett, og med siden og appen drept', async () =
   prov('cmd statusbar expand-notifications');
   await vent(2000);
   if (!skjerm().some(q => /^stopp$/i.test(q.tekst))) { const v = skjerm().find(q => q.tekst === 'O-kart husker hvor du går'); if (v) sh(`input tap ${Number(/(\d+)x/.exec(sh('wm size'))[1]) - 116} ${v.y + 28}`); await vent(1500); bilde('31-varselet-foldet-ut'); } // varselet er foldet sammen
-  await trykk(['Stopp', 'STOPP']);
+  skal('knappen «Stopp» står i varselet', await trykk(['Stopp', 'STOPP']));
   prov('cmd statusbar collapse');
   await til('turen er slutt', () => jsEller(`document.title === 'slutt'`), 15);
   await vent(1500);

@@ -77,6 +77,8 @@ class Skall : Activity(), Skjermen {
     private var side: WebView? = null // den øverste
     private val under = ArrayDeque<Under>() // sidene som venter mens løperen leser noe siden har åpnet i en ny fane
 
+    private var tomFane: WebView? = null // en ny fane som ikke har vist noe ennå
+
     private class Under(val side: WebView, val kanal: JavaScriptReplyProxy?, val posisjon: Boolean, val tent: Boolean)
 
     private val tillegg by lazy { Tillegg(this, ord, ::holdTent) { fil, navn -> lagreSom(fil, navn) } }
@@ -208,6 +210,7 @@ class Skall : Activity(), Skjermen {
             it.destroy()
         }
         side = u.side
+        tomFane = null
         kanal = u.kanal
         filSvar = null
         u.side.visibility = View.VISIBLE
@@ -257,14 +260,16 @@ class Skall : Activity(), Skjermen {
             if (!request.isForMainFrame) return false // en ramme får aldri svar på broen, og siden vår har ingen
             val url = request.url.toString()
             if (skalVises(url)) return false
-            if (view === side && view.url.let { it == null || it.startsWith("about:") }) lukkFane() // en ny fane til et sted utenfor
+            if (view === tomFane) hoved.post { if (view === side && view === tomFane) lukkFane() } // en ny fane til et sted utenfor. Den skal ikke bli stående tom
             return true
         }
 
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
             feilet = false
             if (view === side) holdTent(false) // siden som ba om det, er borte
-            if (url.startsWith("about:") || vei(url, BuildConfig.PROVE) == Vei.HER) return
+            if (url.startsWith("about:")) return
+            if (view === tomFane) tomFane = null
+            if (vei(url, BuildConfig.PROVE) == Vei.HER) return
             view.stopLoading() // skal ikke kunne skje, men et fremmed sted skal aldri bli stående i appen
             view.loadUrl("$VAAR/")
         }
@@ -336,6 +341,7 @@ class Skall : Activity(), Skjermen {
             view.visibility = View.GONE // da vet siden at den ikke synes, men det den holder på med, går videre
             ramme.addView(ny, ramme.indexOfChild(view) + 1, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             side = ny
+            tomFane = ny
             kanal = null
             folgPosisjon(false)
             holdTent(false)
