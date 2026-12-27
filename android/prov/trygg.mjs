@@ -143,7 +143,11 @@ await del('Telefonen er låst, i dyp hvile', async () => {
 });
 
 await del('Dekningen er borte, og appen drepes', async () => {
+  // Barnet sto stille, og da måler telefonen bare hvert 20. sekund. Det er ikke noe hull, så vi teller fra den måler hvert sekund igjen
   await vent(25_000);
+  await til('telefonen måler hvert sekund igjen', () => logg().findLast(l => l.includes('trygg leting'))?.includes('FULL'), 60);
+  await vent(5000);
+  const telles = Date.now();
   tjener.steder.clear();
   await vent(21_000);
   await nett(false);
@@ -171,7 +175,7 @@ await del('Dekningen er borte, og appen drepes', async () => {
   const nye = tjener.meldinger.slice(fra).map(m => m.n), eldre = nye.slice(1).filter(n => n <= nyest);
   skal('den nyeste kommer først, så resten fra den eldste', nye[0] >= nyest && eldre.every((n, i) => !i || n > eldre[i - 1]), nye.join(' '));
   // Det som ikke var lagret da den ble drept, er borte, og GPS-en må finne stedet på nytt. Kommer det ett sted imellom, blir det til to hull. Alle andre hull er en feil
-  const tid = [...tjener.steder.keys()].sort((a, b) => a - b), hull = tid.slice(1).map((v, i) => [tid[i] - drept, v - drept]).filter(([a, b]) => b - a > 12_000);
+  const tid = [...tjener.steder.keys()].filter(t => t >= telles).sort((a, b) => a - b), hull = tid.slice(1).map((v, i) => [tid[i] - drept, v - drept]).filter(([a, b]) => b - a > 12_000);
   skal('alt annet enn det appen mistet da den ble drept, kom fram', hull.every(([a, b]) => a > -20_000 && b < 45_000), `hull i sekunder fra den ble drept: ${hull.map(q => q.map(v => Math.round(v / 1000)).join(' til ')).join(', ') || 'ingen'}`);
 });
 
