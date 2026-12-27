@@ -99,7 +99,7 @@ class Signal(private val ctx: Context) {
     fun senk() {
         val v = try { if (foer.exists()) foer.readText().toIntOrNull() else return } catch (e: IOException) { null }
         if (v != null) still(v)
-        foer.delete()
+        if (v == null || lyd.getStreamVolume(AudioManager.STREAM_ALARM) == v) foer.delete() // slår løperen på helt stille «Ikke forstyrr» midt i, tar ikke telefonen imot. Da prøver vi igjen neste gang
     }
 
     /** Alarmen til et vanlig volum, når den er lavere. Med hodetelefoner røres den ikke. */
