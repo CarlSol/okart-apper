@@ -196,6 +196,7 @@ module Prover {
 
     function rydd(k as Klokke) as Void {
         k.okt.kast();
+        k.stans();
         k.kart.tom(); // klokka har bare tre tidtakere
         Lager.slett("provelop");
         Storage.deleteValue("lop");
@@ -328,38 +329,41 @@ function tilbake(logg as Test.Logger) as Boolean {
     return ok;
 }
 
-//! Klokka tar høyst åtte deler i en risting. Ingen to varsler er like, og gjentakelsene varer høyst rundt ti sekunder
+//! Klokka tar høyst åtte deler i en risting. Alle varslene er forskjellige, og riktig post har nesten ingen pauser mens feil post har lange
 (:test)
 function varslene(logg as Test.Logger) as Boolean {
-    var ok = true;
-    var alle = [Varsel.RIST, Varsel.RIST_ROLIG] as Array<Array<Array<Number>>>;
-    for (var k = 0; k < 2; k++) {
-        for (var i = 0; i < alle[k].size(); i++) {
-            ok = ok && alle[k][i].size() <= 8 && alle[k][i].size() % 2 == 1;
+    var tone = Storage.getValue("tone");
+    var rist = Storage.getValue("rist");
+    Storage.deleteValue("tone");
+    Storage.deleteValue("rist");
+    Varsel._rolig = null;
+    var ok = Varsel.TONER[Varsel.tone()] == 2500 && Varsel.postrist() == 0 && !Varsel.rolig();
+    for (var valg = 0; valg < Varsel.POSTRIST.size(); valg++) {
+        Varsel.settPostrist(valg);
+        for (var i = 0; i < Varsel.RIST.size(); i++) {
+            ok = ok && Varsel.monster(i).size() <= 8 && Varsel.monster(i).size() > 0;
             for (var j = 0; j < i; j++) {
-                ok = ok && !alle[k][i].toString().equals(alle[k][j].toString());
+                ok = ok && !Varsel.monster(i).toString().equals(Varsel.monster(j).toString());
             }
         }
-    }
-    for (var i = 0; i < Varsel.RIST.size(); i++) {
-        var ms = 0;
-        for (var j = 0; j < Varsel.RIST[i].size(); j++) {
-            ms += Varsel.RIST[i][j];
+        var m = Varsel.monster(Varsel.POST);
+        var paa = 0;
+        for (var i = 0; i < m.size(); i += 2) {
+            paa += m[i];
         }
-        var lyd = 0;
-        for (var j = 1; j < Varsel.PIP[i].size(); j += 2) {
-            lyd += Varsel.PIP[i][j];
-        }
-        var q = Varsel.IGJEN[i];
-        logg.debug(i + ": rister " + ms + " ms, piper " + lyd + " ms, igjen " + q);
-        ok = ok && (q[1] == 0 || ms < q[0] && lyd < q[0] && q[0] * q[1] + ms <= 11500);
+        var runder = (Varsel.LENGE + Varsel.hver(Varsel.POST)) / Varsel.hver(Varsel.POST);
+        logg.debug("riktig post " + (valg + 1) + ": " + runder + " runder, " + runder * Varsel.hver(Varsel.POST) + " ms, rister " + 100 * paa / Varsel.lengde(m) + " %");
+        ok = ok && paa * 100 / Varsel.lengde(m) >= 75 && Varsel.hver(Varsel.POST) == Varsel.lengde(m) && runder * Varsel.hver(Varsel.POST) <= 11500;
     }
-    var tone = Storage.getValue("tone");
-    Varsel.settTone(5);
-    ok = ok && Varsel.tone() == 5 && !Varsel.rolig();
+    ok = ok && Varsel.FEIL_HVER - Varsel.lengde(Varsel.RIST[Varsel.FEIL]) >= 1500 && Varsel.hver(Varsel.GPS) == 0;
+    Varsel.settTone(3); // den som har valgt selv, beholder valget
+    Varsel._rolig = null;
+    ok = ok && Varsel.tone() == 3 && Varsel.postrist() == Varsel.POSTRIST.size() - 1;
     Varsel.settRolig(true);
-    ok = ok && Varsel.rolig();
+    ok = ok && Varsel.rolig() && Varsel.hver(Varsel.POST) == 0 && Varsel.monster(Varsel.POST).size() == 3;
     Varsel.settRolig(false);
-    Varsel.settTone(tone instanceof Number ? tone : Varsel.VANLIG);
+    Storage.setValue("tone", tone);
+    Storage.setValue("rist", rist);
+    Varsel._rolig = null;
     return ok;
 }

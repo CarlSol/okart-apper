@@ -13,7 +13,7 @@ Den er laget for Forerunner 965 og 265. Den bygges også for 165, 255, 265S, 570
 6. Etterpå kommer tid per strekk, og turen kan lagres som en løpeøkt med én runde per post.
 
 ### Varslene
-Mønstrene står i `felles/lyd/varsler.md`. De er kraftige som standard. Under «Innstillinger» kan løperen velge rolige varsler, og «Prøv varslene» spiller seks toner etter hverandre, så hun kan velge den hun hører best.
+Mønstrene står i `felles/lyd/varsler.md`. De er kraftige som standard. Under «Innstillinger» kan løperen velge rolige varsler, og «Prøv lydene» spiller seks toner etter hverandre, så hun kan velge den hun hører best. «Prøv ristingen» gjør det samme med fire mønstre for riktig post. «Kjenn varslene» gir hvert varsel med både lyd og risting.
 
 **Ingen app kan lage lyd eller riste når det er slått av i klokka.** Appen sier fra før start når lyd eller vibrasjon er av, og når «Ikke forstyrr» er på.
 
@@ -138,6 +138,6 @@ Tallene tar med den oppdiktede løperen i prøveutgaven, som bruker opptil 20 kB
 ## Det vi ikke vet før den er prøvd på en klokke
 - Hvor lang tid det tar å hente kartet, og om Garmins tjener lar de 14 fargene være i fred.
 - Hvor god GPS-en er på armen i skogen. 8 meter for «god» og 18 for «brukbar» er gjetninger.
-- Hvilken av de seks tonene som er høyest, og om de nye varslene er kraftige nok i fart og med vanter.
+- Hvilken av de fire ristingene som er sterkest, om lyden gjør ristingen svakere, og om et nytt mønster tar over for det som går eller må vente.
 - Om kartet er leselig i sol.
 - Hvor mye batteri den bruker.

@@ -38,7 +38,7 @@ class Skjerm extends WatchUi.View {
         var s = a.skjerm;
         var d = a.d;
         if (a.valg != null) {
-            liste(s == S_MENY ? "O-kart" : (s == S_VALG ? "Løpet går" : (s == S_HVILKEN ? "Hvilken post?" : (s == S_HVOR ? "Hvor vil du?" : (s == S_INNST ? "Innstillinger" : (s == S_PROV ? "Prøv varslene" : (s == S_SIDER ? "Sider under løpet" : "Ferdig")))))), a.valg as Array<Valg>, a.nr);
+            liste(s == S_MENY ? "O-kart" : (s == S_VALG ? "Løpet går" : (s == S_HVILKEN ? "Hvilken post?" : (s == S_HVOR ? "Hvor vil du?" : (s == S_INNST ? "Innstillinger" : (s == S_PROV ? "Prøv lydene" : (s == S_PROVRIST ? "Prøv ristingen" : (s == S_KJENN ? "Kjenn varslene" : (s == S_SIDER ? "Sider under løpet" : "Ferdig")))))))), a.valg as Array<Valg>, a.nr);
         } else if (s == S_VENTER) {
             tekst("", "", "Henter et tall …", "");
         } else if (s == S_STOPP) {
@@ -80,7 +80,7 @@ class Skjerm extends WatchUi.View {
         } else if (s == S_HER && a.her == null) {
             tekst("", "", "Klokka vet ikke hvor du er nå. Gå ut i det fri, og vent litt.", "Start: Tilbake");
         } else if (s == S_SPILLER) {
-            flate(HVIT, "Lyd", (a.spiller + 1).toString(), Varsel.TONER[a.spiller] + " hertz", "Hvilken er høyest?");
+            flate(HVIT, a.spillRist ? "Risting" : "Lyd", (a.spiller + 1).toString(), a.spillRist ? Varsel.POSTNAVN[a.spiller] : Varsel.TONER[a.spiller] + " hertz", a.spillRist ? "Hvilken er sterkest?" : "Hvilken er høyest?");
         } else if (s == S_FRAMME) {
             var f = a.fot as Fotspor;
             flate(GRONN, "Framme", f.mot == MOT_START ? "Start" : (f.mot == MOT_LOYPA ? "Løypa" : (a.pakke as Pakke).rekke ? f.mot.toString() : (a.pakke as Pakke).kode[f.mot].toString()), f.mot == MOT_LOYPA ? "Du er på streken" : "Se på kartet", f.mot == MOT_LOYPA && f.loypa.size() > 0 ? a.vedStrekk(f.loypa[0]) : "");
