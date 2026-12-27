@@ -541,7 +541,7 @@ class TryggTest {
         assertEquals("Bare hvorfor det sluttet, er igjen", listOf("slutt"), filer())
         assertFalse(File(mappe.root, "trygg/slutt").readText().contains(Regex("Ulv|Far|Gul|65\\.|b7-|\\+47")))
         assertEquals(Leting.AV, v.leter)
-        for (felt in listOf("barn", "billett", "navn")) assertNull(stand(felt))
+        for (felt in listOf("barn", "billett", "navn", "telefon")) assertNull(felt, stand(felt))
         v.sendt.clear()
         gaa(120)
         assertEquals("Ingenting sendes etterpå", 0, v.sendt.size)

@@ -212,7 +212,15 @@ await del('Hjelp uten dekning', async () => {
   skal('en app som ble tvunget til å stoppe, sier ikke at telefonen er slått av og på, og går videre', fremst() && !varselet().some(v => v.startsWith('Telefonen ble')), varselet().join(' | '));
   await holdInne(900);
   skal('et kort trykk er ikke hjelp', !!staar('Jeg trenger hjelp'));
-  await holdInne(2600);
+  // En treg telefon: skjermen står stille i fire sekunder rett etter at fingeren traff
+  const travel = `${MAPPE}/prove-travel`, hjelpen = () => Number(/"h":(\d+)/.exec(prov(`cat ${MAPPE}/trygg/okt`))?.[1]);
+  const tregt = async s => { const k = staar('Jeg trenger hjelp'); const t = sh(`input motionevent DOWN ${k.x} ${k.y}; cat /proc/uptime; sleep ${s}; cat /proc/uptime; input motionevent UP ${k.x} ${k.y}; cat /proc/uptime`).split('\n').map(l => +l.split(' ')[0]); await vent(6000); return t; };
+  prov(`echo 4000 > ${travel}; chmod 644 ${travel}`);
+  const kort = await tregt(0.5);
+  skal('et kort trykk på en treg telefon er heller ikke hjelp', hjelpen() === 0 && !!staar('Jeg trenger hjelp'), `sluppet etter ca. ${(kort[1] - kort[0]).toFixed(1)} s, ferdig lest etter ${(kort[2] - kort[0]).toFixed(1)} s`);
+  await tregt(2.5);
+  skal('et langt trykk på en treg telefon går ikke tapt', hjelpen() > 0, `h ${hjelpen() > 0 ? 'er satt' : 'mangler'}`);
+  prov(`rm ${travel}`);
   await til('«Ikke sendt»', () => staar('Ikke sendt'), 15);
   bilde('04-ikke-sendt');
   skal('uten dekning står det «Ikke sendt», hva barnet skal gjøre, og «Ring treneren»', !!staar('Bli der du er. Ring treneren.') && !!staar('Telefonen prøver igjen hele tiden.') && !!staar('Ring treneren') && !staar('Sendt') && varselet().some(v => v.startsWith('Ikke sendt')), skjerm().map(q => q.tekst).filter(Boolean).join(' | '));
@@ -236,6 +244,11 @@ await del('Hjelp uten dekning', async () => {
   await til('knappen er tilbake', () => staar('Jeg trenger hjelp'), 30);
   await vent(12_000);
   skal('ropet kommer ikke tilbake av seg selv', !tjener.hjelp);
+  await holdInne(2600);
+  await til('et vanlig langt trykk er hjelp', () => tjener.hjelp, 20);
+  skal('et vanlig langt trykk er hjelp', true);
+  tjener.ferdigMedHjelpen();
+  await til('knappen er tilbake', () => staar('Jeg trenger hjelp'), 30);
 });
 
 await del('Telefonen slås av og på', async () => {
@@ -280,7 +293,7 @@ await del('Inne, og nei midt i', async () => {
   skal('ingenting sendes etterpå', tjener.meldinger.length === etter);
   skal('barnet får et varsel om at det er slutt', varselet().some(v => v.startsWith('Telefonen sender ikke hvor du er')), varselet().join(' | '));
   await skjermPaa(); await vent(3000); bilde('10-nei');
-  skal('skjermen sier det samme', !!staar('Telefonen sender ikke hvor du er') && !staar('Jeg trenger hjelp'), skjerm().map(q => q.tekst).filter(Boolean).slice(-4).join(' | '));
+  skal('skjermen sier det samme, og nummeret til treneren er borte', !!staar('Telefonen sender ikke hvor du er') && !staar('Jeg trenger hjelp') && !staar('Ring treneren'), skjerm().map(q => q.tekst).filter(Boolean).slice(-4).join(' | '));
 });
 
 // ---------- til slutt ----------

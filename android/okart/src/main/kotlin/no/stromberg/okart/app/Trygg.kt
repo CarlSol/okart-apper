@@ -60,7 +60,6 @@ class Trygg(private val lager: TryggLager, private val klokke: Klokke, private v
     private var okt: Okt? = null
     private var ko = TreeMap<Long, Melding>()
     private var slutt: JSONObject? = null
-    private var sluttTelefon: String? = null // bare i minnet
 
     // Kallet som er på vei
     private var underveis: Underveis? = null
@@ -172,7 +171,6 @@ class Trygg(private val lager: TryggLager, private val klokke: Klokke, private v
     fun lukk() {
         if (okt != null) return
         slutt = null
-        sluttTelefon = null
         lager.slettAlt(null)
     }
 
@@ -376,7 +374,6 @@ class Trygg(private val lager: TryggLager, private val klokke: Klokke, private v
     private fun avslutt(grunn: String) {
         val o = okt ?: return
         val s = JSONObject().put("grunn", if (grunn in GRUNNER) grunn else "gammel").put("tid", klokke.naa())
-        sluttTelefon = o.svar.tekst("telefon")
         slutt = s
         okt = null
         ko.clear()
@@ -409,7 +406,7 @@ class Trygg(private val lager: TryggLager, private val klokke: Klokke, private v
             .put("folger", s?.optInt("folger") ?: 0)
             .put("ser", s?.optJSONArray("ser") ?: JSONArray())
             .put("hjelp", ropet(naa) ?: nul)
-            .put("telefon", s?.tekst("telefon") ?: sluttTelefon ?: nul)
+            .put("telefon", s?.tekst("telefon") ?: nul)
             .put("kart", s?.optBoolean("kart") ?: false)
             .put("kontakt", o != null && naa - o.sistSvar < KONTAKT)
             .put("svarFor", o?.let { naa - it.sistSvar } ?: nul)

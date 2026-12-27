@@ -15,5 +15,8 @@ object Proveside {
     fun hodetelefoner(ctx: Context): Boolean = false
 
     @Suppress("UNUSED_PARAMETER")
+    fun travel(ctx: Context): Long = 0
+
+    @Suppress("UNUSED_PARAMETER")
     fun svar(ctx: Context, url: String): WebResourceResponse? = null
 }

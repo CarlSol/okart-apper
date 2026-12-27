@@ -56,7 +56,7 @@ Alle svarer med det samme. Fra appen, av seg selv: `trygg.endret`, som et vink o
 |---|---|
 | `hva` | `kode` (ikke med), `vent`, `send`, `hvil` eller `slutt` |
 | `grunn` | Bare ved `slutt`: `ferdig`, `nei` (foresatte sa nei), `fjernet` (treneren koblet fra) eller `gammel`. Vises i ti minutter |
-| `navn`, `barn`, `ser`, `folger`, `telefon`, `kart` | Slik tjeneren sa det sist |
+| `navn`, `barn`, `ser`, `folger`, `telefon`, `kart` | Slik tjeneren sa det sist. Når treningen er slutt, er `telefon` alltid `null`: nummeret er slettet |
 | `hjelp` | `null`, `sender`, `ikke`, `sendt` eller `kommer` |
 | `kontakt` | Har tjeneren svart det siste minuttet? |
 | `svarFor` | ms siden det siste svaret |
@@ -77,5 +77,7 @@ Alle svarer med det samme. Fra appen, av seg selv: `trygg.endret`, som et vink o
 
 ## Når siden ikke kan hentes
 Et barn som har gått seg bort, åpner telefonen der det ikke er dekning. Da kan ikke siden hentes, men hjelpeknappen må være der. Appen viser derfor sin egen skjerm med det samme innholdet, uten kart. Den kommer når siden ikke er hentet på tre sekunder, og byttes ut når den er det, men aldri mens noen holder inne knappen.
+
+**Et kort trykk er aldri hjelp, heller ikke på en treg telefon.** Tiden regnes fra fingeren traff til den slapp, ikke fra da appen fikk vite det. Når to sekunder er gått, venter knappen 0,1 sekund til, så et slipp som ligger i kø, leses først. Et langt trykk går heller ikke tapt.
 
 «Ring treneren» åpner telefonappen med nummeret. Appen ringer aldri selv.

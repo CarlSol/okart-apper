@@ -36,11 +36,11 @@ class Tryggskjerm(ctx: Context, private val ord: Ord, private val hjelp: () -> U
     private val knapp = Button(ctx)
     private val fyll = ClipDrawable(ColorDrawable(0xFF5E0806.toInt()), Gravity.START, ClipDrawable.HORIZONTAL)
     private val haand = Handler(Looper.getMainLooper())
-    private var fra = 0L
+    private val hold = Hold()
     private var nummer: String? = null
 
     /** Holder noen inne hjelpeknappen nå? */
-    val holder: Boolean get() = fra != 0L
+    val holder: Boolean get() = hold.holder
 
     init {
         orientation = VERTICAL
@@ -81,9 +81,19 @@ class Tryggskjerm(ctx: Context, private val ord: Ord, private val hjelp: () -> U
         background = LayerDrawable(arrayOf(ColorDrawable(ROD), fyll))
         setOnTouchListener { v, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { fra = SystemClock.elapsedRealtime(); haand.post(fremdrift) }
+                MotionEvent.ACTION_DOWN -> {
+                    hold.ned(e.eventTime) // da fingeren traff, ikke da vi fikk vite det
+                    haand.removeCallbacks(fremdrift)
+                    haand.post(fremdrift)
+                    Proveside.travel(context).let { ms -> if (ms > 0) haand.postDelayed({ Thread.sleep(ms) }, 300) }
+                }
                 MotionEvent.ACTION_MOVE -> if (e.x < 0 || e.y < 0 || e.x > v.width || e.y > v.height) slippes()
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> slippes()
+                MotionEvent.ACTION_UP -> {
+                    val rop = hold.opp(e.eventTime)
+                    slippes()
+                    if (rop) hjelp()
+                }
+                MotionEvent.ACTION_CANCEL -> slippes()
             }
             true
         }
@@ -91,20 +101,20 @@ class Tryggskjerm(ctx: Context, private val ord: Ord, private val hjelp: () -> U
 
     private val fremdrift = object : Runnable {
         override fun run() {
-            if (fra == 0L) return
-            val gaatt = SystemClock.elapsedRealtime() - fra
-            fyll.level = (gaatt * 10_000 / HOLD).toInt().coerceAtMost(10_000)
-            if (gaatt < HOLD) {
-                haand.postDelayed(this, 30)
-            } else {
+            if (!hold.holder) return
+            val naa = SystemClock.uptimeMillis() // den samme klokka som i hendelsene
+            fyll.level = (hold.andel(naa) * 10_000).toInt()
+            if (hold.tikk(naa)) {
                 slippes()
                 hjelp()
+            } else {
+                haand.postDelayed(this, 30)
             }
         }
     }
 
     private fun slippes() {
-        fra = 0L
+        hold.avbryt()
         fyll.level = 0
     }
 
@@ -146,7 +156,6 @@ class Tryggskjerm(ctx: Context, private val ord: Ord, private val hjelp: () -> U
     }
 
     companion object {
-        private const val HOLD = 2000L
         private const val MORK = 0xFF1B1A16.toInt()
         private const val ROD = 0xFFB3130F.toInt()
         private const val GUL = 0xFFFFF3CF.toInt()
