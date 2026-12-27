@@ -109,3 +109,17 @@ for (const e of TIDER) test(`tidene: ${e.navn}`, () => {
   omtrent(t('luftIgjen', p, L), svar.luftIgjen, .1); omtrent(t('antatt', p, L, e.naa), svar.antatt, 200); const s = M.kall('Tider', 'strekk', p, L); M.steg(); omtrent(t('forsinket', M.liste('Array', s.map(q => M.liste('Numeric', [q[0], q[1], M.F(q[2])])))), svar.forsinket, 200);
 });
 test('60 poster tar ikke for lang tid å regne på', () => { const p = M.ny('Pakke', pakke({}, { rekke: 1, p: [[0, 0, 0, 0], ...Array.from({ length: 60 }, (_, i) => [1, 31 + i, (i % 10) * 900, 500 + i * 300]), [2, 0, 0, 0]] })), L = M.ny('Postlop', p); M.kall(L, 'begynn', 0); for (let i = 1; i < 60; i++) M.kall(L, 'knapp', i, i * 61_000, null); M.steg(); M.kall('Tider', 'antatt', p, L, 60 * 61_000); const a = M.steg(); assert.ok(a < 15_000, `${a}`); const s = M.kall('Tider', 'strekk', p, L); assert.equal(s.length, 59); assert.ok(M.steg() < STEG); });
+test('rundløype som ender nær start: klokka viser både sporet hele veien rundt og luftlinja', () => {
+  const RUNDT = [[0, 0], [200, 0], [200, 160], [40, 160], [0, 50]], L = løper({ feil: 2 }); L.løp(gaa(RUNDT, 3)); L.vis([T.MOT_START, 0, 0]);
+  const igjen = L.igjen(), luft = M.kall(L.S, 'luftlinje'); assert.ok(igjen > 580 && igjen < 700, `${igjen} m i sporet`); assert.ok(luft > 40 && luft < 60, `${luft} m luftlinje`);
+  const r = L.følg(gaa([[0, 50], [0, 0]], 1.5)); assert.ok(hvaSkjedde(r).at(-1) === T.VEI_FRAMME || M.kall(L.S, 'luftlinje') < 15); // går hun den korte stien selv, er hun framme når hun er der
+});
+test('finn start eller mål: bare luftlinje, og sporet går videre som før', () => {
+  const L = løper({ feil: 2 }); L.løp(gaa(BORT, 3)); const før = L.hent('antall'); M.kall(L.S, 'finn', T.MOT_START); assert.equal(M.kall(L.S, 'viser'), true); assert.equal(L.hent('maal'), -1); assert.deepEqual(L.sikte(25), [0, 0]); const [x0, y0, x1, y1] = M.kall(L.S, 'boks'); assert.ok(x0 < -350 && x1 === 0 && y0 === 0 && y1 > 2900);
+  assert.equal(M.kall(L.S, 'tilstand').at(-1), 1); const r = L.følg(gaa([[-40, 300], [0, 0]], 2)); assert.deepEqual(hvaSkjedde(r), [T.VEI_FRAMME]); assert.ok(avstand(r.find(q => q.svar === T.VEI_FRAMME).p, [0, 0]) < 22); assert.ok(L.hent('antall') > før); assert.equal(M.kall(L.S, 'viser'), false);
+  M.kall(L.S, 'finn', 4); assert.deepEqual(M.kall(L.S, 'dit'), [600, 600]); L.vis([T.MOT_START, 0, 0]); assert.equal(L.hent('rett'), false);
+});
+test('pulssonen: nummeret og hvor langt inne i den, og ingenting når klokka ikke har soner', () => {
+  const S = M.liste('Number', [106, 127, 148, 169, 190, 211]), sone = v => M.kall('Tider', 'sone', v, S); assert.equal(M.kall('Tider', 'sone', 150, null), null);
+  for (const [slag, nr, del] of [[60, 0, 0], [106, 0, 0], [127, 0, 1], [128, 1, .05], [162, 2, .67], [175, 3, .29], [211, 4, 1], [230, 4, 1]]) { const [n, d] = sone(slag); assert.equal(n, nr, `${slag}`); assert.ok(Math.abs(d - del) < .02, `${slag}: ${d}`); }
+});

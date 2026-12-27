@@ -154,7 +154,7 @@ module Visning {
     //! Alt innenfor en firkant i desimeter, med nord opp
     function rundtAlt(d as Dictionary, q as Array<Float>, skjerm as Number) as Utsnitt {
         var r = Regning.avstand(q[0], q[1], q[2], q[3]) / 20.0;
-        var skala = minst(skjerm / 2.0 * 0.72 / (r + 10.0), NAERMEST);
+        var skala = minst(skjerm / 2.0 * 0.62 / (r + 10.0), NAERMEST); // så både løperen og stedet er godt innenfor stripene øverst og nederst
         return new Utsnitt((q[0] + q[2]) / 2.0, (q[1] + q[3]) / 2.0, 0.0, skala, bilde(d, skala, 0.375), skjerm);
     }
 

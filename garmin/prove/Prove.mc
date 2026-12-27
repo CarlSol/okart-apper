@@ -77,6 +77,10 @@ module Prove {
         return true;
     }
 
+    function puls() as Number? {
+        return 120 + System.getTimer() / 1000 % 80;
+    }
+
     function lopSelv() as Boolean {
         return _spor != null && (_spor as Array).size() > 0;
     }

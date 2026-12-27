@@ -7,9 +7,9 @@ Den er laget for Forerunner 965 og 265. Den bygges også for 165, 255, 265S, 570
 ## Slik brukes den
 1. Klokka viser fire sifre. Løperen skriver dem på løypesiden på telefonen, og løypa og kartet kommer over.
 2. «Se deg for» sier hva som er farlig, om kartet er synfart, og hvem som har laget det. Etterpå trengs verken telefon eller dekning.
-3. Start begynner løpet når GPS-en er klar. Opp og ned bytter mellom strekket, posten, hele løypa, bare tall og fire sider med tider.
-4. Klokka rister og piper ved riktig post, ved feil post, i mål og når GPS-en er borte, også når skjermen er av. Riktig og feil post gjentas til løperen trykker på en knapp eller er på vei videre, men høyst i ti sekunder.
-5. Start under løpet gir «Jeg er ved posten», «Se på kartet», «Her er jeg», «Vis veien tilbake», «Hopp over posten» og «Avslutt». Trykk på skjermen gjør ingenting under løpet, unntatt i «Se på kartet». Back avslutter aldri. Rett etter «Jeg er ved posten» står også «Angre». Resultatet viser hvilke poster som er tatt med knappen, og hvor langt unna klokka mente løperen var når det var over 60 meter. Runden i Garmin-filen har feltet `med_knapp`.
+3. Start begynner løpet når GPS-en er klar. Opp og ned bytter mellom strekket, posten, hele løypa, den neste posten og tre sider med tall.
+4. Klokka rister og piper ved riktig post, ved feil post, i mål og når GPS-en er borte, også når skjermen er av. Varselet ved riktig post er ferdig innen 15 meter, og kommer én gang til bare når løperen fortsatt står der.
+5. Start under løpet gir «Jeg er ved posten», «Se på kartet», «Her er jeg», «Vis veien tilbake», «Finn start eller mål», «Hopp over posten» og «Avslutt». Trykk på skjermen gjør ingenting under løpet, unntatt i «Se på kartet». Back avslutter aldri. Rett etter «Jeg er ved posten» står også «Angre». Resultatet viser hvilke poster som er tatt med knappen, og hvor langt unna klokka mente løperen var når det var over 60 meter. Runden i Garmin-filen har feltet `med_knapp`.
 6. Etterpå kommer tid per strekk, og turen kan lagres som en løpeøkt med én runde per post.
 
 ### Varslene
@@ -17,15 +17,21 @@ Mønstrene står i `felles/lyd/varsler.md`. De er kraftige som standard. Under �
 
 **Ingen app kan lage lyd eller riste når det er slått av i klokka.** Appen sier fra før start når lyd eller vibrasjon er av, og når «Ikke forstyrr» er på.
 
-### Tidene
+### Sidene under løpet
+Opp og ned blar. Hver side har fem tall: ett stort øverst, og fire under.
+
 | Side | Hva den viser |
 |---|---|
-| Tid | Tiden fra start, tiden på strekket, klokkeslettet, meter løpt og puls |
-| Snitt | Tid per kilometer for hele løpet, for strekket og nå, og tid per post |
-| Mål | Omtrent når løperen er i mål, og hvor mange poster og meter som er igjen. Kommer når to poster er tatt |
-| Strekk | De siste strekkene, og om det siste tok mye lenger tid enn vanlig |
+| Løp | Tid, kilometer, minutter per kilometer nå, puls med pulssone, og meter til posten |
+| Strekk | Tiden på strekket, forrige strekk, anslått måltid, minutter per kilometer på strekket, og hvor mange strekk som er igjen |
+| Klokke | Klokkeslett, batteri, stigning, høyde over havet og snittpuls |
+| Kart | Strekket, posten eller hele løypa |
 
-Reglene står i `felles/tider/les-meg.md`, og er like i alle appene. Under «Innstillinger», «Sider under løpet», velger løperen hvilke sider hun vil ha. Pulsen kommer fra klokka uten noen ny tillatelse, og vises bare.
+- **Vet ikke klokka tallet, står det en strek**, aldri 0. Farten blir en strek når løperen står stille. Anslått måltid kommer når to poster er tatt.
+- **Meter til posten vises bare når «Her er jeg» er lov** (`her`). Ellers står det hvilken post det er, og hvor mange det er i alt.
+- Pulssonen står som tall, som farge, og som en spiss på buen øverst. Sonene er de løperen har på klokka. Pulsen vises bare, og sendes ikke noe sted.
+
+Reglene står i `felles/tider/les-meg.md`. Under «Innstillinger», «Sider under løpet», velger løperen hvilke sider hun vil ha.
 
 ### Se på kartet
 Hold inne Opp, eller velg «Se på kartet». Tegnene i kanten viser hva knappene gjør.
@@ -40,14 +46,17 @@ Hold inne Opp, eller velg «Se på kartet». Tegnene i kanten viser hva knappene
 Løpet, varslene og GPS-en går som før. Kartet viser ikke hvor løperen er, for det er «Her er jeg» til for. Derfra virker Opp og Ned også som zoom, og da er løperen med på kartet. Rører ingen klokka på halvannet minutt, kommer strekket tilbake.
 
 ### Vis veien tilbake
-Klokka viser den samme veien tilbake som løperen kom: til siste post, til det stedet hun sist var ved streken, eller til start. Pila viser hvilken vei, og tallet hvor langt det er. Ned bytter til kartet med veien som en rød stripe. Klokka rister når hun går feil vei, igjen når hun har snudd, og når hun er framme.
+Klokka viser den samme veien tilbake som løperen kom: til siste post, til det stedet hun sist var ved streken, eller til start. Pila viser hvilken vei, og tallene hvor langt det er i sporet og i luftlinje. Start bytter mellom pila og kartet, og klokka husker valget. På kartet er sporet en rød stripe, og løperen en blå prikk med en spiss som viser hvor hun er på vei. Opp og Ned er større og mindre, og fingeren flytter kartet. Back gir valgene: kortere vei, flytt kartet, slutt, og menyen for løpet. Klokka rister når hun går feil vei, igjen når hun har snudd, og når hun er framme.
 
 - Den virker uten nett og telefon, og også etter løpet: fra «Lagre turen», og fra menyen til neste løp begynner eller det er gått et døgn.
 - **Klokka tar aldri en snarvei av seg selv.** To deler av sporet kan ligge tett på kartet med et stup mellom. Den viser bare det løperen selv har gått.
-- Har løperen gått inn i en blindvei eller i ring, står det «Start: Kortere vei» når hun er der hun har vært før. Da spør klokka om hun vil hoppe over runden, og ber henne se på kartet først.
+- Har løperen gått inn i en blindvei eller i ring, står det «Back: Kortere vei» når hun er der hun har vært før. Da spør klokka om hun vil hoppe over runden, og ber henne se på kartet først.
 - Har GPS-en vært borte, sier klokka «Klokka vet ikke veien her». Da er det prikker på kartet, og løperen må se seg for selv.
 - Klokka vet ikke hvor stup, vann og private tomter er. De er tegnet på kartet, men pakken har dem ikke som steder. Løperen får beskjed om å se opp for dem.
 - Resultatet viser at løperen fikk hjelp.
+
+### Finn start eller mål
+For den som bryter, og vil slippe den lange veien tilbake i sporet. Klokka viser retningen og luftlinja, som prikker på kartet, og sporet i blått. **Luftlinja er ikke en vei.** Klokka vet ikke hvor stup og vann er, så løperen velger veien selv.
 
 Den som lager løypa, kan slå av «Se på kartet» og «Her er jeg» (`se` og `her` i `felles/pakke/format.md`). «Vis veien tilbake» kan aldri slås av.
 
@@ -69,7 +78,7 @@ Stopper appen midt i løpet, går det videre når den åpnes igjen. Er det gått
 | `prov/regler.test.mjs`, `fotspor.test.mjs`, `monkeyc.mjs`, `navn.mjs` | Reglene, veien tilbake og sperrene prøvd i Node |
 | `bygg.mjs` | Bygger alt |
 
-Appen ber om tre tillatelser: posisjon, nett gjennom telefonen, og å lagre turen. Posisjonen, sporet og tidene blir på klokka. Lagrer løperen turen, ligger den hos Garmin. Sporet til «Vis veien tilbake» blir liggende på klokka til neste løp, og aldri mer enn et døgn, også når løperen velger «Ikke lagre».
+Appen ber om fem tillatelser: posisjon, nett gjennom telefonen, å lagre turen, å merke runder som er tatt med knappen, og brukerprofilen. Fra profilen leser den bare pulssonene. Posisjonen, sporet og tidene blir på klokka. Lagrer løperen turen, ligger den hos Garmin. Sporet til «Vis veien tilbake» blir liggende på klokka til neste løp, og aldri mer enn et døgn, også når løperen velger «Ikke lagre».
 
 ## Bygge
 Du trenger Garmins SDK Manager med Connect IQ SDK og filene for klokkene, Java 11 eller nyere, Node 22 og en signeringsnøkkel. **Nøkkelen og Garmins program skal aldri inn i prosjektet.** Ta kopi av nøkkelen på to trygge steder: mister du den, kan appen aldri oppdateres.

@@ -71,6 +71,9 @@ class Fotspor {
     var loypa as Array<Number> = [] as Array<Number>; // sist løperen var ved streken: strekket, plassen i sporet og meter fra start. Tom når hun aldri har vært der
     var mot as Number = MOT_START;
     var maal as Number = -1; // plassen i sporet klokka viser veien til. -1 når den ikke viser vei
+    var rett as Boolean = false; // løperen velger veien selv, og klokka viser bare retningen og luftlinja til stedet mot
+    var rettX as Float = 0.0;
+    var rettY as Float = 0.0;
     var feilVei as Boolean = false;
     var gjetter as Boolean = false; // mellom løperen og sporet er det et stykke klokka ikke så henne gå
     var runde as Number = 0; // så mange meter kortere blir veien om løperen hopper over runden hun står i begynnelsen av. 0 når det ikke er noen
@@ -308,6 +311,7 @@ class Fotspor {
 
     //! Begynner å vise veien til et av stedene
     function vis(sted as Array<Number>) as Void {
+        rett = false;
         mot = sted[0];
         maal = sted[1];
         _maalMeter = sted[2];
@@ -320,8 +324,38 @@ class Fotspor {
         _minst = igjen();
     }
 
+    //! Bare retningen og luftlinja til et sted på løypa. Sporet går videre som før
+    function finn(sted as Number) as Void {
+        slutt();
+        var i = sted == MOT_START ? 0 : sted;
+        mot = sted;
+        rett = true;
+        rettX = _p.x[i];
+        rettY = _p.y[i];
+    }
+
+    //! Viser klokka vei, langs sporet eller rett mot et sted?
+    function viser() as Boolean {
+        return maal >= 0 || rett;
+    }
+
+    //! Der løperen skal
+    function dit() as Array<Float> {
+        if (rett) {
+            return [rettX, rettY] as Array<Float>;
+        }
+        return [px(maal), py(maal)] as Array<Float>;
+    }
+
+    //! Luftlinja dit. Mellom løperen og stedet kan det være stup eller vann
+    function luftlinje() as Float {
+        var q = dit();
+        return Regning.avstand(x, y, q[0], q[1]);
+    }
+
     function slutt() as Void {
         maal = -1;
+        rett = false;
         feilVei = false;
         runde = 0;
     }
@@ -329,14 +363,18 @@ class Fotspor {
     //! Meter igjen langs sporet
     function igjen() as Float {
         var m = til(antall - 1, x, y) + lengde - _maalMeter;
-        var rett = til(maal < 0 ? 0 : maal, x, y);
-        return m > rett ? m : rett;
+        var luft = til(maal < 0 ? 0 : maal, x, y);
+        return m > luft ? m : luft;
     }
 
     //! En måling mens klokka viser vei. feil er meter GPS-en kan bomme. Svarer med en av VEI-ene
     function folg(ax as Float, ay as Float, feil as Float, tid as Number) as Number {
         if (maal < 0) { // framme, eller aldri begynt
             gaatt(ax, ay, tid);
+            if (rett && luftlinje() <= 15.0) {
+                slutt();
+                return VEI_FRAMME;
+            }
             return VEI_OK;
         }
         var t = tror(ax, ay, tid);
@@ -524,6 +562,9 @@ class Fotspor {
         var y0 = y;
         var x1 = x;
         var y1 = y;
+        if (rett) { // sporet kan gå langt bort, og her er det bare veien videre som teller
+            return [(x < rettX ? x : rettX) * 10.0, (y < rettY ? y : rettY) * 10.0, (x > rettX ? x : rettX) * 10.0, (y > rettY ? y : rettY) * 10.0] as Array<Float>;
+        }
         var hopp = 1 + (antall - maal) / 300;
         for (var k = antall - 1; k >= maal && k >= 0; k -= hopp) {
             var a = px(k);
@@ -538,6 +579,9 @@ class Fotspor {
 
     //! Stedet så mange meter fram på veien tilbake. Dit peker pila. Aldri forbi et stykke klokka ikke så løperen gå
     function sikte(meter as Float) as Array<Float> {
+        if (rett) {
+            return dit();
+        }
         var k = antall - 1;
         var d = til(k, x, y);
         while (d < meter && k > maal && k > 0 && !(hull(k) && d > 12.0)) {
@@ -550,7 +594,7 @@ class Fotspor {
     // ---------- når appen stopper midt i ----------
     //! Det som må lagres i tillegg til delene
     function tilstand() as Array {
-        return [antall, lengde, poster, loypa, mot, maal, _maalMeter, _steg, _ved, x, y, gjetter, lopt, _telX, _telY];
+        return [antall, lengde, poster, loypa, mot, maal, _maalMeter, _steg, _ved, x, y, gjetter, lopt, _telX, _telY, rett ? 1 : 0];
     }
 
     function fortsett(t as Array, stedene as Array<Array<Number>>) as Void {
@@ -569,6 +613,9 @@ class Fotspor {
         lopt = t[12] as Float;
         _telX = t[13] as Float;
         _telY = t[14] as Float;
+        if (t.size() > 15 && t[15] == 1) { // de første utgavene hadde ikke denne
+            finn(mot);
+        }
         deler = stedene;
         skitten = deler.size();
         _lavest = antall - 1;

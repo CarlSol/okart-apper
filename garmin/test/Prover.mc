@@ -293,6 +293,7 @@ function sporet(logg as Test.Logger) as Boolean {
 //! «Vis veien tilbake» fra start til slutt, med knappene, og uten nett
 (:test)
 function tilbake(logg as Test.Logger) as Boolean {
+    Storage.deleteValue("veikart");
     var k = Prover.iGang({"se" => 0, "her" => 0});
     var f = k.fot as Fotspor;
     var x = (k.pakke as Pakke).x[0];
@@ -313,10 +314,16 @@ function tilbake(logg as Test.Logger) as Boolean {
     ok = ok && k.skjerm == S_BEKREFT && !k.viserVei();
     k.knapp(K_START);
     ok = ok && k.skjerm == S_VEI && k.viserVei() && (k.lop as Postlop).vei.size() == 1;
+    ok = ok && !k.veiKart && k.utsnitt() == null;
+    k.knapp(K_START); // kartet, med løperen og sporet
+    ok = ok && k.veiKart && true.equals(Storage.getValue("veikart")) && k.utsnitt() != null;
+    var foer = (k.utsnitt() as Utsnitt).skala;
+    k.knapp(K_OPP);
+    ok = ok && (k.utsnitt() as Utsnitt).skala > foer;
     k.knapp(K_NED);
-    ok = ok && k.veiVis == 1 && k.utsnitt() != null;
-    k.knapp(K_TILBAKE); // spør først
-    ok = ok && k.skjerm == S_BEKREFT && k.viserVei();
+    k.knapp(K_TILBAKE); // valgene. Ingenting slutter uten å spørre
+    ok = ok && k.skjerm == S_VEIVALG && k.viserVei();
+    logg.debug(Prover.linjene(k));
     k.knapp(K_TILBAKE);
     ok = ok && k.skjerm == S_VEI;
     for (var i = 58; i >= 0 && f.maal >= 0; i--) {
@@ -325,6 +332,12 @@ function tilbake(logg as Test.Logger) as Boolean {
     ok = ok && !k.viserVei();
     k.videre();
     ok = ok && k.skjerm == S_LOP && k.iGang();
+    f.finn(MOT_START); // bare retningen og luftlinja
+    ok = ok && k.viserVei() && f.maal < 0 && f.luftlinje() > 150.0;
+    k.videre();
+    ok = ok && k.skjerm == S_VEI;
+    f.slutt();
+    Storage.deleteValue("veikart");
     Prover.rydd(k);
     return ok;
 }

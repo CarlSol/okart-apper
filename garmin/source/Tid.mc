@@ -41,6 +41,11 @@ module Prove {
         return false;
     }
 
+    //! En oppdiktet puls, for simulatoren har ingen. Bare i prøveutgaven
+    function puls() as Number? {
+        return null;
+    }
+
     //! Kommer posisjonen fra et oppdiktet spor? Bare i prøveutgaven
     function lopSelv() as Boolean {
         return false;

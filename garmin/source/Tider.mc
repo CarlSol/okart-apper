@@ -99,6 +99,21 @@ module Tider {
         return (fort > sent ? fort : sent).toNumber();
     }
 
+    //! Pulssonen løperen er i, 0 til 4, og hvor langt inne i den, 0 til 1. soner er seks grenser. null når klokka ikke har dem
+    function sone(slag as Number, soner as Array<Number>?) as Array<Numeric>? {
+        if (soner == null || soner.size() < 6) {
+            return null;
+        }
+        for (var i = 0; i < 5; i++) {
+            if (slag <= soner[i + 1] || i == 4) {
+                var bredde = soner[i + 1] - soner[i];
+                var del = bredde <= 0 ? 0.0 : (slag - soner[i]) / bredde.toFloat();
+                return [i, del < 0.0 ? 0.0 : (del > 1.0 ? 1.0 : del)] as Array<Numeric>;
+            }
+        }
+        return null;
+    }
+
     function minutter(ms as Number) as Number {
         return (ms + 30000) / 60000;
     }

@@ -41,7 +41,9 @@ enum {
     S_SPILLER = 26, // lydene eller ristingene etter hverandre
     S_SIDER = 27, // sidene løperen vil ha under løpet
     S_PROVRIST = 28, // «Prøv ristingen»
-    S_KJENN = 29 // hvert varsel slik det er i løpet
+    S_KJENN = 29, // hvert varsel slik det er i løpet
+    S_FINN = 30, // «Finn start eller mål»: hvilken av dem?
+    S_VEIVALG = 31 // valgene mens klokka viser vei
 }
 
 //! Det løperen kan se på under løpet
@@ -50,11 +52,10 @@ enum {
     V_POST = 1,
     V_HELE = 2,
     V_TALL = 3,
-    V_TID = 4,
-    V_SNITT = 5,
-    V_MAAL = 6,
-    V_FORRIGE = 7,
-    VISNINGER = 8
+    V_LOPET = 4,
+    V_STREKKET = 5,
+    V_KLOKKA = 6,
+    VISNINGER = 7
 }
 
 //! Knappene
@@ -125,7 +126,6 @@ class Klokke {
     var stedTid as Number = 0;
     var rader as Array<Array<Number>> = [] as Array<Array<Number>>; // tid per strekk
     var strekkene as Array<Array<Numeric>> = [] as Array<Array<Numeric>>; // det samme under løpet, se Tider.strekk
-    var forsinket as Number = 0;
     var strekkMeter as Float = 0.0; // så langt var hun løpt da forrige post ble tatt
     private var _nyeste as Array<Array<Numeric>> = [] as Array<Array<Numeric>>; // [tid, meter] hvert femte sekund det siste halve minuttet, til farten nå
     private var _uten as Number = 0; // sidene løperen har tatt bort, én bit hver
@@ -150,7 +150,8 @@ class Klokke {
 
     // veien tilbake
     var fot as Fotspor? = null;
-    var veiVis as Number = 0; // 0 pila, 1 kartet rundt løperen, 2 hele veien
+    var veiKart as Boolean = false; // kartet, og ikke pila, på veien tilbake. Klokka husker det løperen valgte sist
+    var veiZoom as Number = 0; // 0 er hele veien, og hvert hakk er rundt løperen og større
     var retning as Float? = null; // dit løperen er på vei, eller dit klokka peker når hun står stille. Fra nord, i radianer
     var steder as Array<Array<Number>> = [] as Array<Array<Number>>;
     private var _nord as Float = 0.0; // nord på kartet er dit kompassnåla peker. Dette er hvor mye det er til siden for det GPS-en kaller nord
@@ -183,6 +184,7 @@ class Klokke {
 
     const SPOR = 4000; // ms mellom hver gang klokka spør om løypa er kommet
     const VENT = 30000; // så lenge en liste står åpen under løpet, så ingen løper videre uten kart
+    const VEI_ZOOM = 4; // så mange hakk nærmere enn hele veien
     const SE_VENT = 90000; // og kartet, når ingen rører det
     const ETTER = 600000; // så lenge er GPS-en på etter mål, mens resultatet vises
     const SPERRE = 700; // så lenge «Avslutt» og «Slett» er sperret, så et dobbelt trykk ikke avgjør noe
@@ -193,7 +195,7 @@ class Klokke {
         kart = new Kart(self);
         Storage.deleteValue("eldre13"); // de første utgavene spurte om alder og husket svaret
         Lager.ryddSpor();
-        var uten = Storage.getValue("uten");
+        var uten = Storage.getValue("uten2");
         _uten = uten instanceof Number ? uten : 0;
         if (!fortsett()) {
             meny();
@@ -212,7 +214,7 @@ class Klokke {
         if (s == S_RESULTAT) {
             rader = (lop as Postlop).resultat();
         }
-        gps(s == S_FAATT || s == S_HENTER || s == S_SEDEG || s == S_KLAR || s == S_HVOR || s == S_FRAMME || iGang() || viserVei() || (s == S_RESULTAT || s == S_LAGRE) && fra - _sporTil < 0 || s == S_BEKREFT && _gps);
+        gps(s == S_FAATT || s == S_HENTER || s == S_SEDEG || s == S_KLAR || s == S_HVOR || s == S_FINN || s == S_FRAMME || iGang() || viserVei() || (s == S_RESULTAT || s == S_LAGRE) && fra - _sporTil < 0 || s == S_BEKREFT && _gps);
         kart.klargjor(); // tegner neste strekk mens «Post 3» står
         Prove.si("skjerm " + s);
         WatchUi.requestUpdate();
@@ -526,7 +528,10 @@ class Klokke {
             } else if (s == S_SE) {
                 flyttKartet(ned);
             } else if (s == S_VEI) {
-                veiVis = (veiVis + ned + 3) % 3;
+                if (veiKart) {
+                    veiZoom -= ned;
+                    veiZoom = veiZoom < 0 ? 0 : (veiZoom > VEI_ZOOM ? VEI_ZOOM : veiZoom);
+                }
                 _veikart = null;
                 nyttVeikart();
             } else if (s == S_HER && her != null && (pakke as Pakke).seKart) { // «Her er jeg», og så se seg om
@@ -608,13 +613,11 @@ class Klokke {
                 WatchUi.requestUpdate();
                 break;
             case S_VEI:
-                if ((fot as Fotspor).runde > 0) {
-                    sporOm("Hoppe over en runde?", "Du har vært her før. Da blir det " + langt((fot as Fotspor).runde.toFloat()) + " kortere. Se på kartet først: er det stup eller vann imellom, sier du nei.", :hopp_runde, 0, 0);
-                } else if (iGang()) {
-                    gaa(S_VALG);
-                } else {
-                    sporSlutt();
-                }
+                veiKart = !veiKart;
+                Storage.setValue("veikart", veiKart);
+                _veikart = null;
+                nyttVeikart();
+                WatchUi.requestUpdate();
                 break;
             case S_BEKREFT:
                 if (Tid.ms() - fra >= _sperre) {
@@ -675,8 +678,10 @@ class Klokke {
                 videre();
                 break;
             case S_VEI:
-                sporSlutt();
+                gaa(S_VEIVALG);
                 break;
+            case S_VEIVALG:
+            case S_FINN:
             case S_HVOR:
             case S_BEKREFT:
                 if (iGang() || viserVei()) {
@@ -724,7 +729,7 @@ class Klokke {
             return ut;
         }
         if (s == S_SIDER) {
-            var navn = ["", "Kart: posten", "Kart: hele løypa", "Neste post", "Tid", "Snitt", "Mål", "Strekk"] as Array<String>;
+            var navn = ["", "Kart: posten", "Kart: hele løypa", "Neste post", "Løp", "Strekk", "Klokke"] as Array<String>;
             for (var v = 1; v < VISNINGER; v++) {
                 ut.add(new Valg(navn[v], (_uten & (1 << v)) == 0 ? "er med" : "er tatt bort", :side, v));
             }
@@ -766,7 +771,8 @@ class Klokke {
             if ((pakke as Pakke).seMeg) {
                 ut.add(new Valg("Her er jeg", "", :spor_her, 0));
             }
-            ut.add(new Valg("Vis veien tilbake", "", :vei, 0)); // nødhjelp. Kan aldri slås av
+            ut.add(new Valg("Vis veien tilbake", "i sporet ditt", :vei, 0)); // nødhjelp. Kan aldri slås av
+            ut.add(new Valg("Finn start eller mål", "luftlinje på kartet", :finn, 0));
             if (slag == SLAG_POST) {
                 ut.add(new Valg("Hopp over posten", "", :spor_hopp, n));
             }
@@ -791,6 +797,28 @@ class Klokke {
             }
             return ut;
         }
+        if (s == S_FINN) {
+            var p = pakke as Pakke;
+            var her = fersk();
+            for (var i = 0; i < p.slag.size(); i++) {
+                if (p.slag[i] != SLAG_POST) {
+                    ut.add(new Valg(p.slag[i] == SLAG_START ? "Til start" : "Til mål", her == null ? "" : langt(Regning.avstand(her[0], her[1], p.x[i], p.y[i])) + " luftlinje", :spor_finn, i == 0 ? MOT_START : i));
+                }
+            }
+            return ut;
+        }
+        if (s == S_VEIVALG) {
+            var f = fot as Fotspor;
+            if (f.runde > 0) {
+                ut.add(new Valg("Kortere vei", "hopp over " + langt(f.runde.toFloat()), :spor_runde, 0));
+            }
+            ut.add(new Valg("Flytt kartet", "", :flytt_vei, 0));
+            ut.add(new Valg("Slutt å vise veien", "", :spor_slutt_vei, 0));
+            if (iGang()) {
+                ut.add(new Valg("Løpet", "poster, og avslutt", :lopsvalg, 0));
+            }
+            return ut;
+        }
         if (s == S_HVOR) {
             var f = fot as Fotspor;
             steder = f.steder();
@@ -804,7 +832,8 @@ class Klokke {
             ut.add(new Valg("Lagre turen", "i Garmin Connect", :lagre, 0));
             ut.add(new Valg("Ikke lagre", "", :spor_slett, 0));
             if (fot != null && (fot as Fotspor).antall > 0) {
-                ut.add(new Valg("Vis veien tilbake", "", :vei, 0));
+                ut.add(new Valg("Vis veien tilbake", "i sporet ditt", :vei, 0));
+                ut.add(new Valg("Finn start eller mål", "luftlinje på kartet", :finn, 0));
             }
             return ut;
         }
@@ -826,7 +855,7 @@ class Klokke {
             gaa(S_SIDER);
         } else if (hva == :side) {
             _uten = _uten ^ (1 << n);
-            Storage.setValue("uten", _uten);
+            Storage.setValue("uten2", _uten);
             valg = linjer(S_SIDER);
         } else if (hva == :rolig) {
             Varsel.settRolig(!Varsel.rolig());
@@ -870,6 +899,25 @@ class Klokke {
             sporOm("Vise veien til " + stedsnavn(steder[n][0]) + "?", "Gå bare der du gikk før. Se opp for stup, vann og private tomter." + (iGang() ? " Resultatet viser at du fikk hjelp." : ""), :vis_vei, n, 0);
         } else if (hva == :vis_vei) {
             visVei(n);
+        } else if (hva == :finn) {
+            gaa(S_FINN);
+        } else if (hva == :spor_finn) {
+            sporOm("Finne " + stedsnavn(n) + "?", "Du får se retningen og luftlinja. Klokka kjenner ikke stup og vann. Velg vei selv." + (iGang() ? " Resultatet viser at du fikk hjelp." : ""), :finn_sted, n, 0);
+        } else if (hva == :finn_sted) {
+            if (fot != null) {
+                (fot as Fotspor).finn(n);
+                begynnVei();
+            }
+        } else if (hva == :spor_runde) {
+            sporOm("Hoppe over en runde?", "Du har vært her før. Da blir det " + langt((fot as Fotspor).runde.toFloat()) + " kortere. Se på kartet først: er det stup eller vann imellom, sier du nei.", :hopp_runde, 0, 0);
+        } else if (hva == :spor_slutt_vei) {
+            sporSlutt();
+        } else if (hva == :lopsvalg) {
+            gaa(S_VALG);
+        } else if (hva == :flytt_vei) {
+            var f = fot as Fotspor;
+            var v = _veikart;
+            seInn(v == null ? Visning.rundtAlt(d as Dictionary, f.boks(), bredde) : v, true);
         } else if (hva == :hopp_runde) {
             (fot as Fotspor).hopp();
             _veikart = null;
@@ -957,6 +1005,9 @@ class Klokke {
 
     //! Fingeren på skjermen: 0 når den kommer, 1 mens den flyttes og 2 når den slipper
     function dra(slag as Number, x as Number, y as Number) as Void {
+        if (skjerm == S_VEI && veiKart && slag == 0 && _veikart != null) { // fingeren kan også flytte på kartet når klokka viser vei
+            seInn(_veikart as Utsnitt, true);
+        }
         if (skjerm != S_SE) {
             return;
         }
@@ -985,7 +1036,7 @@ class Klokke {
     // ---------- veien tilbake ----------
     function viserVei() as Boolean {
         var f = fot;
-        return f != null && f.maal >= 0;
+        return f != null && f.viser();
     }
 
     //! Virker under løpet, etterpå, og når appen er åpnet på nytt
@@ -1020,13 +1071,19 @@ class Klokke {
 
     private function visVei(n as Number) as Void {
         (fot as Fotspor).vis(steder[n]);
+        begynnVei();
+    }
+
+    private function begynnVei() as Void {
         var l = lop;
         if (l != null && iGang()) {
             l.vei.add(naa());
         }
         lagre();
-        veiVis = 0;
+        veiKart = true.equals(Storage.getValue("veikart"));
+        veiZoom = 0;
         _veikart = null;
+        nyttVeikart();
         gaa(S_VEI);
     }
 
@@ -1040,7 +1097,7 @@ class Klokke {
         if (f == null) {
             return;
         }
-        if (f.maal < 0) {
+        if (!f.viser()) {
             f.gaatt(x, y, t);
             return;
         }
@@ -1064,29 +1121,36 @@ class Klokke {
     //! Kartet følger løperen, men tegnes bare på nytt når hun er kommet et stykke, eller veien svinger
     private function nyttVeikart() as Void {
         var f = fot;
-        if (f == null || f.maal < 0 || veiVis == 0) {
+        if (f == null || !f.viser() || !veiKart) {
             return;
         }
         var v = _veikart;
         var q = d as Dictionary;
-        if (veiVis == 2) {
-            if (v == null || Regning.avstand(f.x * 10.0, f.y * 10.0, v.x, v.y) / 10.0 > v.radius() * 0.8) {
-                _veikart = Visning.rundtAlt(q, f.boks(), bredde);
+        var fx = f.x * 10.0;
+        var fy = f.y * 10.0;
+        if (v != null && Regning.avstand(fx, fy, v.x, v.y) / 10.0 < v.radius() * (veiZoom == 0 ? 0.76 : 0.45)) {
+            var ny = veiZoom == 0 ? Visning.rundtAlt(q, f.boks(), bredde) : v;
+            if (ny.skala < v.skala * 1.35) {
+                return;
             }
-        } else {
-            var s = f.sikte(60.0);
-            var vinkel = Math.atan2(s[0] - f.x, f.y - s[1]).toFloat();
-            if (v != null) {
-                var c = v.punkt(f.x * 10.0, f.y * 10.0);
-                if (Regning.avstand(c[0], c[1], bredde * 0.5, bredde * 0.62) < bredde * 0.2 && Math.cos(vinkel - v.vinkel) > 0.5) {
-                    return;
-                }
-            }
-            _veikart = Visning.veien(q, f.x * 10.0, f.y * 10.0, vinkel, bredde);
         }
+        var u = Visning.rundtAlt(q, f.boks(), bredde);
+        if (veiZoom > 0) { // rundt løperen, så hun kan se seg om
+            u = new Utsnitt(fx, fy, 0.0, u.skala, u.bilde, bredde);
+            for (var i = 0; i < veiZoom; i++) {
+                u = Visning.zoom(q, u, true);
+            }
+        }
+        _veikart = u;
         if (skjerm == S_VEI) {
             kart.klargjor();
         }
+    }
+
+    //! Dit løperen er på vei, på kartet med nord opp. null når klokka ikke vet det
+    function kurs() as Float? {
+        var r = retning;
+        return r == null || !brukbar() ? null : r + _nord;
     }
 
     //! Dit pila skal peke, fra rett opp på skjermen og med klokka. null når klokka ikke vet hvilken vei løperen er vendt
@@ -1101,7 +1165,7 @@ class Klokke {
     }
 
     function stedsnavn(mot as Number) as String {
-        return mot == MOT_START ? "start" : (mot == MOT_LOYPA ? "løypa" : ((pakke as Pakke).rekke ? "post~" + mot : "post~" + (pakke as Pakke).kode[mot]));
+        return mot == MOT_START ? "start" : (mot == MOT_LOYPA ? "løypa" : ((pakke as Pakke).slag[mot] == SLAG_MAAL ? "mål" : (pakke as Pakke).rekke ? "post~" + mot : "post~" + (pakke as Pakke).kode[mot]));
     }
 
     //! «mellom 3 og 4», eller «ved 42» i postplukk
@@ -1406,7 +1470,7 @@ class Klokke {
             }
         }
         if (iGang() || viserVei()) {
-            if ((skjerm == S_VALG || skjerm == S_BEKREFT || skjerm == S_HVILKEN || skjerm == S_HVOR) && t - fra > VENT || skjerm == S_SE && !drar && t - fra > SE_VENT) {
+            if ((skjerm == S_VALG || skjerm == S_BEKREFT || skjerm == S_HVILKEN || skjerm == S_HVOR || skjerm == S_FINN || skjerm == S_VEIVALG) && t - fra > VENT || skjerm == S_SE && !drar && t - fra > SE_VENT) {
                 videre();
             }
         }
@@ -1494,7 +1558,6 @@ class Klokke {
         }
     }
 
-    //! Regnes ut når en post er tatt, og ikke hvert sekund
     //! Hvordan posten ble tatt, med de samme ordene som på nettsiden. "" når GPS-en så løperen der
     function merke(i as Number) as String {
         var l = lop as Postlop;
@@ -1505,14 +1568,17 @@ class Klokke {
         return "med knappen" + (m < 0 ? ", ukjent sted" : (m > 60 ? ", " + langt(((m + 5) / 10 * 10).toFloat()) + " unna" : ""));
     }
 
+    //! Regnes ut når en post er tatt, og ikke hvert sekund
     private function nyeStrekk() as Void {
         strekkene = Tider.strekk(pakke as Pakke, lop as Postlop);
-        forsinket = Tider.forsinket(strekkene);
         _nyeste = [] as Array<Array<Numeric>>;
     }
 
     //! Millisekunder per kilometer akkurat nå, eller -1
     function snittNaa() as Number {
+        if (!brukbar() || _fart.naa() < 0.6) { // står løperen stille, finnes det ingen fart
+            return -1;
+        }
         var n = _nyeste.size();
         if (n < 4) {
             return -1;
@@ -1670,7 +1736,7 @@ class Klokke {
             return her;
         }
         if (viserVei()) {
-            return veiVis == 0 ? null : _veikart;
+            return veiKart ? _veikart : null;
         }
         if (lop == null || skjerm == S_RESULTAT || skjerm == S_LAGRE || visning >= V_TALL) {
             return null;
