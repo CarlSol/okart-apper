@@ -386,6 +386,12 @@ final class KlokkeTests: XCTestCase {
         l.feil = 60 // en måling som er for dårlig, hjelper ikke
         l.staa(30)
         XCTAssertTrue(k.gpsBorte)
+        XCTAssertEqual(l.verden.varsler, [.start, .borte]) // høyst én gang i minuttet
+        l.feil = 5
+        l.staa(40)
+        XCTAssertFalse(k.gpsBorte)
+        l.feil = 60
+        l.staa(30)
         XCTAssertEqual(l.verden.varsler, [.start, .borte, .borte])
         l.feil = -1 // slik klokka sier at den ikke vet
         l.staa(3)
