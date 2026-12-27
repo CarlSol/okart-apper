@@ -6,7 +6,9 @@
     <!-- Liksom-tjeneren i prøvene ligger på maskinen emulatoren går på, uten kryptering -->
     <application android:networkSecurityConfig="@xml/prove_nett">
         <!-- Lenken til Trygg trening. Resten av lenkene står i src/main -->
-        <activity android:name=".Skall">
+        <activity
+            android:name=".Skall"
+            android:exported="true">
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
