@@ -24,7 +24,7 @@ function skjerm() {
 }
 const staar = ord => skjerm().find(q => q.tekst.startsWith(ord));
 async function til(hva, f, sekunder = 30) { for (let i = 0; i < sekunder * 2; i++) { const s = await f(); if (s) return s; await vent(500); } throw new Error(`Ventet ${sekunder} s på: ${hva}`); }
-const skjermAv = async () => { sh('input keyevent 223'); await vent(1500); }, skjermPaa = async () => { sh('input keyevent 224'); await vent(1000); prov('wm dismiss-keyguard'); await vent(1500); };
+const skjermAv = async () => { sh('input keyevent 223'); await vent(1500); }, skjermPaa = async () => { sh('input keyevent 224'); await vent(1000); prov('wm dismiss-keyguard'); await vent(1500); const henger = skjerm(), vent_ = henger.some(q => /^System UI isn/.test(q.tekst)) && henger.find(q => q.tekst === 'Wait'); if (vent_) { si('System UI i emulatoren hang'); sh(`input tap ${vent_.x} ${vent_.y}`); await vent(2000); } };
 const nett = async paa => { sh(`cmd connectivity airplane-mode ${paa ? 'disable' : 'enable'}`); si(paa ? 'nettet er på' : 'flymodus'); await vent(3000); };
 const pid = navn => prov(`pidof ${navn}`).split(' ')[0], trygg = () => pid(`${ID}:trygg`);
 const filer = () => prov(`ls ${MAPPE}/trygg ${MAPPE}/trygg/ko`).split('\n').map(l => l.trim()).filter(l => l && !l.endsWith(':') && l !== 'ko' && !l.startsWith('ls'));
@@ -200,20 +200,23 @@ await del('Hjelp på kartet mens løperen passerer en post', async () => {
   adb('logcat', '-c');
   await js(`document.querySelector('#start').click()`);
   await til('løpet går', () => jsEller(`document.title === 'går'`));
+  // Knappen finnes mens løperen står ved start. Det kan ta lang tid, for klokka på siden går hele tiden
+  await js(`document.querySelector('#hold').scrollIntoView({ block: 'center' })`);
+  const k = await til('knappen på siden', () => skjerm().find(q => /^hold som hjelp$/i.test(q.tekst)));
   barn.gaar = true;
   await ved(27);
   await js(`stille(2000)`);
   await vent(1000);
   const signaler = () => logg().filter(l => l.includes('signal ')).map(l => l.split('signal ')[1]);
   skal('et varsel som spilles, stopper når noen trenger hjelp', signaler().some(l => /^post spilt=true.*slutt=hjelp/.test(l)), signaler().join(' | '));
-  await js(`document.querySelector('#hold').scrollIntoView({ block: 'center' })`);
-  const k = await til('knappen på siden', () => skjerm().find(q => /^hold som hjelp$/i.test(q.tekst)));
   await ved(49);
+  const holdtFra = barn.nr;
   sh(`input swipe ${k.x} ${k.y} ${k.x + 4} ${k.y + 4} 9500`);
+  const holdtTil = barn.nr;
   await til('løpet er slutt', () => /"slutt":\d/.test(prov(`cat $(ls -t ${MAPPE}/lop/*.tilstand | head -1)`)), 180);
   await vent(12_000);
   const s = signaler(), tatt = Object.values(JSON.parse(prov(`cat $(ls -t ${MAPPE}/lop/*.tilstand | head -1)`)).tilstand.tatt);
-  skal('en post som passeres mens knappen på kartet holdes, tas uten varsel', tatt.length === 4 && tatt.every(q => q.hvordan === 'gps') && s.filter(l => l === 'post dempet=hjelp').length === 1, `${tatt.length} av 4 · ${s.join(' | ')}`);
+  skal('en post som passeres mens knappen på kartet holdes, tas uten varsel', tatt.length === 4 && tatt.every(q => q.hvordan === 'gps') && s.filter(l => l === 'post dempet=hjelp').length === 1, `holdt fra ${holdtFra} til ${holdtTil} s · ${tatt.length} av 4 · ${s.join(' | ')}`);
   skal('varselet som ble holdt tilbake, spilles ikke etterpå, og det neste kommer som vanlig', s.filter(l => /^post spilt=true/.test(l)).length === 2 && s.some(l => /^mål spilt=true/.test(l)));
 });
 
