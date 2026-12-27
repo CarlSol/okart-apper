@@ -30,7 +30,6 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
-import no.stromberg.okart.posisjon.Baand
 import no.stromberg.okart.posisjon.Kjent
 import no.stromberg.okart.posisjon.Rapport
 import no.stromberg.okart.posisjon.Tur
@@ -51,7 +50,7 @@ class Maalskjerm : Activity() {
     private var status: TextView? = null
     private var kamerastatus: TextView? = null
     private var resultatet: List<String>? = null
-    private var deler: File? = null
+    private var valgt: String? = null // turen som vises, når det ikke er den siste
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -157,7 +156,7 @@ class Maalskjerm : Activity() {
             AlertDialog.Builder(this).setTitle("Hvor fort kan du løpe her?").setItems(ord) { _, i -> t.tetthet(s.navn, ord[i]) }.setNegativeButton("Avbryt", null).show()
         }
         val kjente = kjente()
-        if (s.slag == "baand") steinfelt((1..4).map { "${s.navn} $it" })
+        if (s.slag == "baand") steinfelt((1..4).map { "${s.navn} $it" }, t.filnavn)
         if (kjente.isNotEmpty()) knapp("Jeg står her nå …", false) {
             val navn = kjente.map { it.navn }.toTypedArray()
             AlertDialog.Builder(this).setTitle("Hvilket punkt står du helt inntil?").setItems(navn) { _, i -> t.her(navn[i]) }.setNegativeButton("Avbryt", null).show()
@@ -177,24 +176,32 @@ class Maalskjerm : Activity() {
         status = null
         kamerastatus = null
         tekst("Mål nøyaktighet", 28f, true)
-        val fil = filer().firstOrNull { !it.name.endsWith(MaalTjeneste.LOGG) }
+        val alle = filer()
+        val turer = alle.filter { !it.name.endsWith(MaalTjeneste.LOGG) }
+        val fil = turer.firstOrNull { it.name == valgt } ?: turer.firstOrNull()
         if (fil != null) {
-            tekst("Siste tur: ${fil.nameWithoutExtension}", 20f, true)
-            val steiner = Tur.steiner(kjente())
+            tekst((if (fil == turer.first()) "Siste tur: " else "Tur: ") + naar(fil), 20f, true)
+            val steiner = (husk.getString("steiner ${fil.name}", null) ?: "").split('|').filter { it.isNotEmpty() }
             if (steiner.isNotEmpty()) {
                 tekst("Avstandene til steinene, målt med bånd.")
-                steinfelt(steiner)
+                steinfelt(steiner, fil.name)
             }
             knapp("Regn ut resultatet") { regn(fil) }
             resultatet?.forEach { if (it.startsWith("## ")) tekst(it.drop(3), 20f, true) else tekst(it) }
-            filknapper(fil, "turen") {
-                husk.edit().remove("baand").apply()
-                resultatet = null
-            }
+            tekst("Filen viser hvor du har vært. Den blir på telefonen til du selv lagrer eller deler den. Ikke legg den ut åpent.")
+            filknapper(fil, "turen")
         }
-        filer().firstOrNull { it.name.endsWith(MaalTjeneste.LOGG) }?.let {
-            tekst("Siste logg: ${it.name.removeSuffix(MaalTjeneste.LOGG)}, ${it.length() / 1_000_000} MB", 20f, true)
-            filknapper(it, "loggen") {}
+        val andre = alle.filter { it != fil }
+        if (andre.isNotEmpty()) tekst("Andre turer og logger på denne telefonen (${Build.MODEL})", 20f, true)
+        for (f in andre) {
+            val logg = f.name.endsWith(MaalTjeneste.LOGG)
+            tekst("${if (logg) "Logg" else "Tur"}: ${naar(f)}, ${(f.length() + 500_000) / 1_000_000} MB", 18f, true)
+            if (!logg) knapp("Åpne turen", false) {
+                valgt = f.name
+                resultatet = null
+                viser = ""
+            }
+            filknapper(f, if (logg) "loggen" else "turen")
         }
         tekst("Ny tur", 20f, true)
         val valg = RadioGroup(this)
@@ -238,13 +245,20 @@ class Maalskjerm : Activity() {
     /** Punktene som er valgt på kartet, for stedene på turen. */
     private fun kjente(): List<Kjent> = (husk.getString("kjente", "") ?: "").lines().mapNotNull(Kjent::les).filter { it.navn.dropLast(2) in steder() }.sortedBy { steder().indexOf(it.navn.dropLast(2)) }
 
-    private fun filknapper(fil: File, hva: String, slettet: () -> Unit) {
-        tekst("Filen viser hvor du har vært. Den blir på telefonen til du selv lagrer eller deler den. Ikke legg den ut åpent.")
+    /** «2026-12-28 1015» til «28.12.2026 kl. 10.15» */
+    private fun naar(fil: File): String {
+        val n = fil.name
+        return if (n.length < 15) n else "${n.substring(8, 10)}.${n.substring(5, 7)}.${n.substring(0, 4)} kl. ${n.substring(11, 13)}.${n.substring(13, 15)}"
+    }
+
+    /** Appen sletter aldri en tur av seg selv. Bare her, når noen har svart ja. */
+    private fun filknapper(fil: File, hva: String) {
         knapp("Lagre og del $hva", false) { lagre(fil) }
         knapp("Slett $hva", false) {
-            AlertDialog.Builder(this).setMessage("Vil du slette $hva for godt?").setPositiveButton("Slett") { _, _ ->
+            AlertDialog.Builder(this).setMessage("Vil du slette $hva fra ${naar(fil)} for godt? Det som er målt med bånd, blir også borte.").setPositiveButton("Slett") { _, _ ->
                 fil.delete()
-                slettet()
+                husk.edit().remove("baand ${fil.name}").remove("ifilen ${fil.name}").remove("steiner ${fil.name}").apply()
+                resultatet = null
                 viser = ""
             }.setNegativeButton("Behold", null).show()
         }
@@ -278,7 +292,7 @@ class Maalskjerm : Activity() {
         if (mangler.isNotEmpty()) return si("Velg A og B på kartet for ${mangler.joinToString(" og ")} først.")
         if (!lov(::start)) return
         resultatet = null
-        husk.edit().remove("baand").apply()
+        valgt = null
         MaalTjeneste.start(this, Tur.lag(k), k)
     }
 
@@ -328,34 +342,37 @@ class Maalskjerm : Activity() {
     private fun filer() = MaalTjeneste.mappe(this).listFiles().orEmpty().filter { it.name.endsWith(".txt") }.sortedByDescending { it.name }
 
     /** Avstandene til hver stein i egne felter. De tas vare på mens de skrives. */
-    private fun steinfelt(steiner: List<String>) {
+    private fun steinfelt(steiner: List<String>, fil: String) {
         tekst("Høyre og venstre er når du står ved A og ser mot B.")
-        val skrevet = (husk.getString("baand", "") ?: "").lines().map { l -> l.split(';').map { it.trim() } }.filter { it.size == 4 }.associateBy { it[0] }.toMutableMap()
+        val skrevet = (husk.getString("baand $fil", "") ?: "").lines().map { l -> l.split(';').map { it.trim() } }.filter { it.size == 4 }.associateBy { it[0] }.toMutableMap()
         fun lagre(navn: String, plass: Int, t: String) {
             val d = (skrevet[navn] ?: listOf(navn, "", "", "")).toMutableList()
             d[plass] = t
             skrevet[navn] = d
-            husk.edit().putString("baand", skrevet.values.joinToString("\n") { it.joinToString(";") }).apply()
+            husk.edit().putString("baand $fil", skrevet.values.joinToString("\n") { it.joinToString(";") }).apply()
+        }
+        fun felt(navn: String, plass: Int, ord: String) = EditText(this).apply {
+            setText(skrevet[navn]?.get(plass) ?: "")
+            hint = ord
+            contentDescription = "$ord, $navn"
+            textSize = 19f
+            minHeight = dp(56)
+            setTextColor(getColor(R.color.tekst))
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            keyListener = DigitsKeyListener.getInstance("0123456789,.") // norske tastaturer har komma
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                override fun afterTextChanged(s: Editable?) = lagre(navn, plass, s.toString())
+            })
         }
         for (navn in steiner) {
+            val sted = navn.substringBeforeLast(' ')
+            if (navn.endsWith(" 1")) legg(felt("$sted A-B", 1, "Meter mellom A og B" + if (steder().size > 1) " ($sted)" else ""))
             tekst("Stein ${navn.substringAfterLast(' ')}" + if (steder().size > 1) " (${navn.substringBeforeLast(' ')})" else "", 19f, true)
             val rad = LinearLayout(this)
             for ((plass, fra) in listOf(1 to "A", 2 to "B")) {
-                rad.addView(EditText(this).apply {
-                    setText(skrevet[navn]?.get(plass) ?: "")
-                    hint = "Meter fra $fra"
-                    contentDescription = "Meter fra $fra til $navn"
-                    textSize = 19f
-                    minHeight = dp(56)
-                    setTextColor(getColor(R.color.tekst))
-                    inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-                    keyListener = DigitsKeyListener.getInstance("0123456789,.") // norske tastaturer har komma
-                    addTextChangedListener(object : TextWatcher {
-                        override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-                        override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-                        override fun afterTextChanged(s: Editable?) = lagre(navn, plass, s.toString())
-                    })
-                }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                rad.addView(felt(navn, plass, "Meter fra $fra"), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             }
             legg(rad)
             val side = RadioGroup(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -374,11 +391,23 @@ class Maalskjerm : Activity() {
         }
     }
 
+    /** Skriver båndmålene inn i filen til turen, så den har alt. Det siste som står der, gjelder. */
+    private fun baandIFilen(fil: File) {
+        val b = husk.getString("baand ${fil.name}", "") ?: ""
+        if (b.isBlank() || b == husk.getString("ifilen ${fil.name}", null)) return
+        try {
+            fil.appendText(b.lines().joinToString("") { "\nOkart,0,baand," + it.replace(',', '.').replace(';', ',') } + "\n")
+            husk.edit().putString("ifilen ${fil.name}", b).apply()
+        } catch (e: IOException) {
+            return // full telefon. Målene ligger fortsatt i appen, og det prøves igjen neste gang
+        }
+    }
+
     private fun regn(fil: File) {
-        val baand = (husk.getString("baand", "") ?: "").lines().mapNotNull(Baand::les).toMap()
         resultatet = listOf("Regner …")
         thread {
-            val svar = try { fil.useLines { Rapport().les(it).lag(baand) } } catch (e: IOException) { listOf("Filen kan ikke leses.") }
+            baandIFilen(fil)
+            val svar = try { fil.useLines { Rapport().les(it).lag() } } catch (e: IOException) { listOf("Filen kan ikke leses.") }
             hoved.post {
                 resultatet = svar
                 viser = ""
@@ -387,8 +416,8 @@ class Maalskjerm : Activity() {
     }
 
     private fun lagre(fil: File) {
-        deler = fil
-        val i = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/gzip").putExtra(Intent.EXTRA_TITLE, "O-kart måling ${fil.name}.gz")
+        husk.edit().putString("deler", fil.name).apply() // skjermen kan bli lukket mens løperen velger sted
+        val i = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/gzip").putExtra(Intent.EXTRA_TITLE, "O-kart ${Build.MODEL} ${fil.name}.gz")
         @Suppress("DEPRECATION")
         try { startActivityForResult(i, LAGRE) } catch (e: ActivityNotFoundException) { si("Telefonen har ingen app for å lagre filer.") }
     }
@@ -396,9 +425,10 @@ class Maalskjerm : Activity() {
     @Deprecated("Den nye måten krever et bibliotek til")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         val til = data?.data ?: return
-        val fil = deler ?: filer().firstOrNull() ?: return
+        val fil = File(MaalTjeneste.mappe(this), husk.getString("deler", null) ?: return)
         if (requestCode != LAGRE || resultCode != RESULT_OK) return
         thread {
+            baandIFilen(fil)
             val gikk = try { contentResolver.openOutputStream(til)?.use { ut -> GZIPOutputStream(ut).use { z -> fil.inputStream().use { it.copyTo(z) } } } != null } catch (e: IOException) { false }
             hoved.post {
                 if (isFinishing) return@post

@@ -30,7 +30,7 @@ object Tur {
             ut += Steg("gaa", "$s A", "Gå tilbake til $s A", "Trykk når du står helt inntil punktet.", kamera = true)
             ut += Steg("punkt", "$s A", "Stå ved $s A", "Stå stille.", 30, kamera = true)
             ut += Steg("pek", "$s A", "Pek ut steinene med kameraet", "Stå ved $s A, eller gå litt nærmere. Trykk «Pek ut steiner», og pek på stein 1 til 4. Dra dem på plass på kartet etterpå. Trykk her når du er ferdig.")
-            ut += Steg("baand", s, "Mål med bånd og ta bilder ved $s", "Mål vannrett fra $s A og fra $s B til midten av hver stein. Skriv tallene inn under. Ta bilder av steinene med kamera-appen. Trykk når du er ferdig.")
+            ut += Steg("baand", s, "Mål med bånd og ta bilder ved $s", "Mål først fra $s A til $s B. Mål så vannrett fra A og fra B til midten av hver stein. Skriv tallene inn under. Ta bilder av steinene med kamera-appen. Trykk når du er ferdig.")
         }
         // Områdene er bare med på den lange turen
         if (steder.size > 1) for ((navn, stein) in listOf("Steinete 1" to true, "Vanlig 1" to false, "Steinete 2" to true, "Vanlig 2" to false)) {

@@ -91,6 +91,7 @@ data class Baand(val fraA: Double, val fraB: Double, val hoyre: Boolean) {
  *   Okart,tid,plass,id,lengde,bredde,hvordan     der den er nå. hvordan: rettet, en, alle, angret. Forskjellen fra satt viser hvor mye posisjonen bommer
  *   Okart,tid,kart,ms,antall                     så lenge flyttingen tok, for så mange steiner
  *   Okart,tid,tetthet,navn,ord                   hvor fort det går å løpe i et område
+ *   Okart,0,baand,stein,fra A,fra B,side         målt med bånd. side: h eller v. «Gran A-B» har bare avstanden mellom A og B. Den siste linjen for en stein gjelder
  * tid er telefonens egen klokke i ms. Filter er også i EUREF89. Fix er slik telefonen sa det.
  */
 class Rapport(private val aar: Double? = null) {
@@ -111,6 +112,8 @@ class Rapport(private val aar: Double? = null) {
     private val vio = ArrayList<Vio>()
     private val satt = LinkedHashMap<String, Satt>()
     private val kartet = ArrayList<Double>()
+    private val baandet = HashMap<String, Baand>()
+    private val mellom = LinkedHashMap<String, Double>()
     private var raa = 0
     private var fase = 0
     private var brudd = 0
@@ -141,6 +144,7 @@ class Rapport(private val aar: Double? = null) {
                 d[2] == "her" -> her.add(d[1].toLong() to d[3])
                 d[2] == "skritt" -> skritt.add(d[1].toLong())
                 d[2] == "vio" -> vio.add(Vio(d[1].toLong(), d[3].toDouble(), -d[5].toDouble(), d[6] == "1"))
+                d[2] == "baand" -> if (d[3].endsWith(" A-B")) mellom[d[3].dropLast(4)] = d[4].toDouble() else Baand.les(d.subList(3, 7).joinToString(";"))?.let { baandet[it.first] = it.second }
                 d[2] == "satt" -> satt[d[3]] = Satt(d[5], Grader(d[6].toDouble(), d[7].toDouble()), d[12].toLong())
                 d[2] == "plass" -> satt[d[3]]?.plass = Grader(d[4].toDouble(), d[5].toDouble())
                 d[2] == "kart" -> if (d[4].toInt() > 0) kartet.add(d[3].toDouble() / d[4].toInt())
@@ -235,7 +239,12 @@ class Rapport(private val aar: Double? = null) {
             }
         }
 
-        steiner(ut, baand, sann, pl, uten, med, feste)
+        steiner(ut, baandet + baand, sann, pl, uten, med, feste)
+
+        for ((sted, m) in mellom) {
+            val kart = sann["$sted A"]?.let { a -> sann["$sted B"]?.til(a) } ?: continue
+            ut.add("Mellom $sted A og B: ${m(m)} med bånd og ${m(kart)} på kartet." + if (abs(kart - m) > 1) " Minst ett av punktene er dårlig, så feilen til steinene er usikker." else "")
+        }
 
         // Den samme runden to ganger
         val runder = oppgaver.filter { it.slag == "runde" }

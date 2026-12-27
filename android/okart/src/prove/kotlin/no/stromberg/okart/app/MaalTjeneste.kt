@@ -42,6 +42,7 @@ import no.stromberg.okart.posisjon.Sted
 import no.stromberg.okart.posisjon.Steg
 import no.stromberg.okart.posisjon.Stein
 import no.stromberg.okart.posisjon.Steiner
+import no.stromberg.okart.posisjon.Tur
 import no.stromberg.okart.posisjon.gga
 import java.io.File
 import java.io.IOException
@@ -77,6 +78,10 @@ class MaalTjeneste : Service() {
     @Volatile private var frist: Long? = null
     @Volatile private var sist: Location? = null
     @Volatile private var brukt = 0
+
+    /** Filen turen skrives i. */
+    @Volatile var filnavn = ""
+        private set
 
     /** Steinene løperen har pekt ut på turen. Brukes bare på tråden til skjermen. */
     val steiner = Steiner()
@@ -118,9 +123,12 @@ class MaalTjeneste : Service() {
     @SuppressLint("MissingPermission") // skjermen starter ikke målingen før den har lov
     private fun begynn() {
         vekker = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "okart:maal").apply { acquire(5 * 3600_000L) }
-        val fil = File(mappe(this), SimpleDateFormat("yyyy-MM-dd HHmm", Locale.ROOT).format(Date()) + (if (steg.size == 1) LOGG else ".txt"))
+        val fil = File(mappe(this), SimpleDateFormat("yyyy-MM-dd HHmmss", Locale.ROOT).format(Date()) + (if (steg.size == 1) LOGG else ".txt"))
         try {
+            if (!fil.createNewFile()) return avslutt() // en tur skrives aldri over
             ut = fil.bufferedWriter()
+            getSharedPreferences("maal", MODE_PRIVATE).edit().putString("steiner ${fil.name}", Tur.steiner(kjente).joinToString("|")).apply()
+            filnavn = fil.name
         } catch (e: IOException) {
             return avslutt()
         }

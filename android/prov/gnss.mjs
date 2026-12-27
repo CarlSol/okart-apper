@@ -122,7 +122,7 @@ try {
   await vent(2000);
   bilde('5-ferdig');
   // Avstandene i egne felter: A og B til stein 1, og høyre
-  for (const [hint, tall] of [['Meter fra A', '8,5'], ['Meter fra B', '9']]) { await trykk(hint); sh(`input text '${tall}'`); await vent(600); }
+  for (const [hint, tall] of [['Meter mellom A og B', '17'], ['Meter fra A', '8,5'], ['Meter fra B', '9']]) { await trykk(hint); sh(`input text '${tall}'`); await vent(600); }
   await trykk('Høyre');
   bilde('5b-avstander');
   krev('avstandene er tatt vare på', /Gran 1;8,5;9;h/.test(prov(`cat ${mappe}/shared_prefs/maal.xml`)));
@@ -131,6 +131,7 @@ try {
   const tekster = new Set();
   for (let i = 0; i < 8; i++) { for (const q of skjerm()) tekster.add(q.tekst); if (i === 2) bilde('6-resultat'); sh('input swipe 540 1700 540 900 300'); await vent(700); }
   const alt = [...tekster].join('\n');
+  krev('båndmålene er i filen til turen', /^Okart,0,baand,Gran 1,8\.5,9,h$/m.test(prov(`tail -n 12 ${mappe}/files/maal/*.txt`)));
   krev('resultatet kom på skjermen', /Om målingen/.test(alt) && /flyttet [\d,]+ m til rammen/.test(alt));
   krev('Googles navn og lenker står på siden', /Google Play-tjenester for AR/.test(alt) && /Googles personvernregler/.test(alt));
   const fil = sh(`ls ${mappe}/files/maal/`).split('\n')[0], logg = adb('shell', `cat '${mappe}/files/maal/${fil}'`).toString(), tell = r => (logg.match(r) || []).length;
@@ -156,6 +157,16 @@ try {
   prov('wm dismiss-keyguard');
   const loggfil = sh(`ls ${mappe}/files/maal/`).split('\n').find(q => / logg\.txt/.test(q)) ?? '', innhold = loggfil && adb('shell', `cat '${mappe}/files/maal/${loggfil.trim()}'`).toString();
   krev('loggen gikk med skjermen av, og er der etter at appen ble stoppet', (innhold.match(/^Fix,GPS,/gm) ?? []).length >= 8, `${(innhold.match(/^Fix,GPS,/gm) ?? []).length} GPS, ${(innhold.match(/^Raw,/gm) ?? []).length} rå`);
+
+  // En ny logg skriver aldri over eller fjerner det gamle
+  sh(`am start -W -n ${ID}/${KODE}.Maalskjerm`);
+  await vent(2500);
+  krev('turen og loggen vises begge to', sh(`ls ${mappe}/files/maal/`).split('\n').length === 2);
+  await trykk('Lagre og del loggen');
+  await vent(3000);
+  bilde('10b-del');
+  sh('input keyevent 4');
+  await vent(1500);
 
   // Kartet i Norge, og en brettbar telefon lukket og åpen (omtrentlige mål)
   sh(`am start -W -n ${ID}/${KODE}.Maalskjerm`);

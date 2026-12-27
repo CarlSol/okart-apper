@@ -345,6 +345,11 @@ class PosisjonTest {
         assertTrue(tekst, "100 % på L5" in tekst)
         assertTrue(tekst, "runde 2 lå" in tekst)
         assertTrue(tekst, "Gran 1: skriv inn avstandene" in Rapport().les(l.asSequence()).lag().joinToString("\n"))
+        // Båndmålene fra filen. Det siste gjelder, og tomme felt hoppes over
+        val medBaand = l + listOf("Okart,0,baand,Gran 1,1,2,h", "Okart,0,baand,Gran 1,${a.til(stein)},${b.til(stein)},h", "Okart,0,baand,Gran 2,,,", "Okart,0,baand,Gran A-B,17.5,,")
+        val fraFil = Rapport().les(medBaand.asSequence()).lag().joinToString("\n")
+        assertTrue(fraFil, "Pekt ut og flyttet for hånd: 1 av 1 innen 5 m" in fraFil)
+        assertTrue(fraFil, "Mellom Gran A og B: 17,5 m med bånd og 15,0 m på kartet. Minst ett av punktene er dårlig" in fraFil)
         assertNotNull(Rapport().les(emptySequence()).lag().single())
     }
 
