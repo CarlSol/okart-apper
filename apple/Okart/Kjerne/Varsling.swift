@@ -20,7 +20,7 @@ struct Varsling: Equatable {
 
     var ms: Int { runde * runder }
 
-    static func av(_ navn: String, _ styrke: Styrke) -> Varsling? { (styrke == .kraftig ? KRAFTIG : ROLIG)[navn] }
+    static func av(_ navn: String, _ styrke: Styrke) -> Varsling? { HJELP[navn] ?? (styrke == .kraftig ? KRAFTIG : ROLIG)[navn] }
 
     /// Bare én runde, til den som prøver lyden før start.
     var enRunde: Varsling { Varsling(toner: toner, rist: rist, runde: runde, runder: 1, styrke: styrke) }
@@ -54,6 +54,24 @@ struct Varsling: Equatable {
         "mål": Varsling([(1500, 150), (0, 60), (1900, 150), (0, 60), (2300, 150), (0, 60), (3000, 700)], [(0, 200), (450, 200), (900, 800)], runde: 1900, runder: 1, styrke: 0.6),
         "borte": Varsling([], [(0, 800)], runde: 900, runder: 1, styrke: 0.6),
     ]
+
+    /// Hjelpeknappen i Trygg trening, de samme tallene som i felles/lyd/hjelp.json. Rolige varsler gjelder ikke her.
+    ///   hold    hele tiden den holdes inne, i ett: ett pip i sekundet, og to i sekundet til slutt. Slik kommer pipene jevnt også når appen er treg
+    ///   sendt   oppover, når tjeneren har svart
+    ///   ikke    nedover, når ropet ikke kom fram
+    static let HJELP: [String: Varsling] = {
+        let rolig = 7, raskt = 6
+        var pip: [(Double, Int)] = [], stot: [(Int, Int)] = []
+        for i in 0..<rolig + raskt {
+            pip += i < rolig ? [(880, 120), (0, 880)] : [(1320, 120), (0, 380)]
+            stot.append((i < rolig ? i * 1000 : rolig * 1000 + (i - rolig) * 500, 60))
+        }
+        return [
+            "hold": Varsling(pip, stot, runde: Hold.SEKUNDER * 1000, runder: 1, styrke: 0.9),
+            "sendt": Varsling([(660, 150), (990, 150), (1320, 150), (1760, 600)], [(0, 200), (300, 200), (600, 600)], runde: 1200, runder: 1, styrke: 0.9),
+            "ikke": Varsling([(440, 350), (220, 700)], [(0, 600), (800, 600)], runde: 1400, runder: 1, styrke: 0.9),
+        ]
+    }()
 
     // ---------- lyden ----------
     static let TAKT = 44_100.0 // målinger i sekundet

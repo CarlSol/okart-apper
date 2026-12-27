@@ -17,8 +17,8 @@ protocol TryggVerden: AnyObject {
     func leting(_ hva: Leting) -> Bool
     /// Sender teksten til tjeneren uten å vente. Svaret skal til Trygg.svar med det samme nummeret.
     func send(_ nr: Int64, _ sti: String, _ billett: String?, _ tekst: String)
-    /// Rister: «sendt» når tjeneren har hjelpen, og «kommer» når en trener er på vei.
-    func rist(_ navn: String)
+    /// Sier fra om et rop, én gang for hver: «sendt» når tjeneren har det, «ikke» når det ikke kom fram, og «kommer» når en trener er på vei.
+    func siFra(_ navn: String)
     /// Noe barnet skal se, er endret.
     func endret()
 }
@@ -53,6 +53,7 @@ final class Trygg {
         var n: Int64 = 0
         var h: Int64 = 0 // når barnet holdt inne hjelpeknappen, eller 0
         var kvittert = false // tjeneren har svart med det samme tallet
+        var sagtIkke = false // barnet har fått vite at ropet ikke kom fram
         var sistSvar: Int64 = 0
         var hvilFra: Int64 = 0
         var hva: String { svar.ordet("hva") ?? "" }
@@ -100,7 +101,7 @@ final class Trygg {
                 let billett = try o.hentTekst("billett"), svar = try o.hent("svar")
                 guard Trygg.riktig(svar), svar.ordet("hva") != "slutt", case .bool(let kvittert) = try o.hent("kvittert") else { throw UgyldigJson() }
                 try klokke.les(try o.hent("klokke"))
-                okt = Okt(billett: billett, svar: svar, n: try o.hentHeltall("n"), h: try o.hentHeltall("h"), kvittert: kvittert, sistSvar: try o.hentHeltall("sistSvar"), hvilFra: try o.hentHeltall("hvilFra"))
+                okt = Okt(billett: billett, svar: svar, n: try o.hentHeltall("n"), h: try o.hentHeltall("h"), kvittert: kvittert, sagtIkke: o.erSann("sagtIkke"), sistSvar: try o.hentHeltall("sistSvar"), hvilFra: try o.hentHeltall("hvilFra"))
                 ko = lager.koen()
             } catch {
                 okt = nil
@@ -165,6 +166,7 @@ final class Trygg {
         if o.h != 0 { return }
         okt?.h = klokke.naa()
         okt?.kvittert = false
+        okt?.sagtIkke = false
         feilet = false
         haster = true
         lagre()
@@ -336,9 +338,9 @@ final class Trygg {
         if o.h != 0 {
             if let hjelp = d.valgfri("hjelp") {
                 if hjelp["id"]?.somHeltall == o.h {
-                    if !o.kvittert { verden.rist("sendt") }
+                    if !o.kvittert { verden.siFra("sendt") }
                     o.kvittert = true
-                    if Trygg.sett(d), !Trygg.sett(o.svar) { verden.rist("kommer") }
+                    if Trygg.sett(d), !Trygg.sett(o.svar) { verden.siFra("kommer") }
                 }
             } else if o.kvittert { // treneren er ferdig med hjelpen
                 o.h = 0
@@ -434,6 +436,11 @@ final class Trygg {
     }
 
     private func meld() {
+        if let o = okt, !o.sagtIkke, ropet(klokke.naa()) == "ikke" {
+            okt?.sagtIkke = true
+            lagre()
+            verden.siFra("ikke")
+        }
         let t = tilstand(medTall: false).utskrift // tallene endrer seg hele tiden
         if t == vist { return }
         vist = t
@@ -444,7 +451,7 @@ final class Trygg {
     private func lagre() -> Bool {
         guard let o = okt else { return true }
         return (try? lager.skrivOkt(.objekt([
-            .init(navn: "billett", verdi: .tekst(o.billett)), .init(navn: "svar", verdi: o.svar), .init(navn: "n", verdi: .nr(o.n)), .init(navn: "h", verdi: .nr(o.h)), .init(navn: "kvittert", verdi: .bool(o.kvittert)),
+            .init(navn: "billett", verdi: .tekst(o.billett)), .init(navn: "svar", verdi: o.svar), .init(navn: "n", verdi: .nr(o.n)), .init(navn: "h", verdi: .nr(o.h)), .init(navn: "kvittert", verdi: .bool(o.kvittert)), .init(navn: "sagtIkke", verdi: .bool(o.sagtIkke)),
             .init(navn: "sistSvar", verdi: .nr(o.sistSvar)), .init(navn: "hvilFra", verdi: .nr(o.hvilFra)), .init(navn: "klokke", verdi: klokke.lagres),
         ]))) != nil
     }

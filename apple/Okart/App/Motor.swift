@@ -1,3 +1,4 @@
+import AudioToolbox
 import CoreLocation
 import UIKit
 
@@ -27,6 +28,22 @@ final class Motor: NSObject, Verden {
 
     /// Tar imot vinkene til siden. De sendes bare når siden synes.
     var tilSiden: ((String) -> Void)?
+
+    /// Er det vår egen hjelpeskjerm som står der, og ikke siden?
+    var egenSkjerm: (() -> Bool)?
+    private var hjelperTil = 0.0 // så lenge går hjelpen foran varslene fra løpet
+
+    /// Lyden til hjelpeknappen. Et varsel om en post skal ikke avbryte den. Posten er tatt som vanlig.
+    func hjelp(_ navn: String) {
+        varsletVed = nil
+        hjelperTil = ProcessInfo.processInfo.systemUptime + Double(Varsling.HJELP[navn]?.ms ?? 0) / 1000
+        signal.spill(navn, synes: synes)
+    }
+
+    func hjelpSlutt(_ hvorfor: String) {
+        hjelperTil = 0
+        signal.stopp(hvorfor)
+    }
 
     /// Kjøres når appen begynner å følge et løp.
     var begynt: (() -> Void)?
@@ -65,6 +82,11 @@ final class Motor: NSObject, Verden {
         steder.lopet = { [weak self] in self?.sted($0) }
         steder.siden = { [weak self] in self?.stedTilSiden($0) }
         trygg = TryggMotor(steder, varsler, ord)
+        trygg.lyd = { [weak self] navn in
+            guard let self else { return }
+            // Står siden der, spiller den lyden selv, men en nettside kan ikke riste en iPhone
+            if !self.synes || self.egenSkjerm?() == true { self.hjelp(navn) } else { AudioServicesPlaySystemSound(kSystemSoundID_Vibrate) }
+        }
         trygg.tilSiden = { [weak self] in self?.send("trygg.endret", .objekt([])) }
     }
 
@@ -135,8 +157,9 @@ final class Motor: NSObject, Verden {
     }
 
     func signal(_ navn: String, _ lop: Lop, _ i: Int?) {
-        signal.spill(navn, synes: synes)
-        varsletVed = navn == "post" || navn == "feil" ? steder.siste : nil
+        let hjelper = ProcessInfo.processInfo.systemUptime < hjelperTil
+        if !hjelper { signal.spill(navn, synes: synes) }
+        varsletVed = hjelper ? nil : navn == "post" || navn == "feil" ? steder.siste : nil
         if !synes, let v = ord.varsel(navn, lop, i) { vis(v.tittel, v.tekst, signal.nummer, 1) }
     }
 

@@ -85,7 +85,7 @@ Telefonen til et barn sender hvor den er mens en trening går. Avtalen med tjene
 | `Kjerne/Trygg.swift`, `Trygglager.swift` | Hva som sendes og når, køen og klokka. Ingenting fra Apple |
 | `App/TryggMotor.swift` | GPS-en, varslene, batteriet og nettet. Koblet på `mottakere` i `Motor.swift` |
 | `App/Nett.swift` | Det eneste stedet i appen som sender noe selv |
-| `App/Tryggskjerm.swift` | Hjelpeknappen når nettsiden ikke kan hentes |
+| `App/Tryggskjerm.swift`, `Kjerne/Hold.swift` | Hjelpeknappen når nettsiden ikke kan hentes. Den holdes inne i ti sekunder, med pip og nedtelling. Tallene er de samme som i `felles/lyd/hjelp.json` |
 
 - **Den har sin egen kø.** Løpet gir den hver måling og går videre med en gang. Et kall som henger, eller en treg fil, merkes ikke i løpet.
 - **Ingenting starter før tjeneren har godtatt en kode.** Er delen av, er det ingen fil, ingen posisjon og ingen varsler. Appen har ingen egen bryter.
@@ -97,6 +97,8 @@ Telefonen til et barn sender hvor den er mens en trening går. Avtalen med tjene
 - **Står barnet stille**, kommer målingene like ofte, men med mindre nøyaktighet. Appen får ikke velge hvert 20. sekund uten å bli satt på vent.
 - **Stopper telefonen appen**, eller sveiper noen den bort, får barnet «Telefonen stoppet O-kart» etter høyst 90 sekunder. Treneren ser «ikke kontakt». Appen kan ikke sende noe selv før den åpnes.
 - **Slås telefonen av og på**, starter ingen app av seg selv, og ingen får et varsel om det. Køen ligger der, og alt går videre når barnet åpner appen.
+- **Lyden for «Sendt» og «Ikke sendt»** spiller appen på sin egen skjerm og når telefonen er låst. Står nettsiden der, spiller den lyden selv.
+- **Pipene er en del av ett lydspor på ti sekunder**, så de kommer jevnt. En iPhone uten egen risting (Core Haptics) rister grovere.
 - **«Ring treneren»**: iPhone viser nummeret og spør før den ringer.
 - **«Tillat én gang»** gjelder bare til appen er stoppet. Da spør telefonen på nytt når appen åpnes.
 

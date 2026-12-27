@@ -12,6 +12,8 @@ final class TryggMotor: TryggVerden {
     private let steder: Steder, varsler: Varsler, ord: Ord
     /// Sender et vink til siden, når den synes.
     var tilSiden: (() -> Void)?
+    /// Spiller lyden til et rop om hjelp: «sendt» eller «ikke».
+    var lyd: ((String) -> Void)?
     private var viser = false // appen er på skjermen
     // Bare i køen
     private let nett = Nett(Krok.verdi("tryggtjener") ?? VAAR)
@@ -165,10 +167,12 @@ final class TryggMotor: TryggVerden {
         nett.send(sti, billett, tekst, ko) { [weak self] status, svar in self?.trygg.svar(nr, status, svar) }
     }
 
-    func rist(_ navn: String) {
-        skalKjennes = true
-        guard synes else { return } // da er det varselet som rister
-        for i in 0..<(navn == "kommer" ? 2 : 1) { DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.6) { AudioServicesPlaySystemSound(kSystemSoundID_Vibrate) } }
+    func siFra(_ navn: String) {
+        Krok.logg("trygg \(navn)")
+        skalKjennes = true // med telefonen låst rister varselet i tillegg
+        if navn != "kommer" { return DispatchQueue.main.async { self.lyd?(navn) } }
+        guard synes else { return }
+        for i in 0..<2 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.6) { AudioServicesPlaySystemSound(kSystemSoundID_Vibrate) } }
     }
 
     func endret() {

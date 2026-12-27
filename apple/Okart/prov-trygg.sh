@@ -29,6 +29,8 @@ prove test1AvslaattOgGalKode "Avslått, gal kode og uten nett: telefonen blir ik
 skal "Ingenting ligger på telefonen når den ikke er med, og GPS-en er ikke brukt" "[ -z '$(filene)' ] && ! grep -q 'trygg leting' '$UT/logg/test1AvslaattOgGalKode-appen.txt'"
 prove test2LaastOgUtenDekning "Sender med telefonen låst, tar vare på alt uten dekning, og går videre etter at appen er stoppet"
 prove test3Hjelp "Hjelp uten dekning: «Sendt» kommer først når tjeneren har svart"
+echo "Lydene: $(signaler test3Hjelp)"
+skal "Pip mens knappen holdes, og egne lyder for «ikke sendt» og «sendt»" "[ '$(signaler test3Hjelp)' = 'hold hold hold ikke sendt' ]"
 prove test4LopSamtidig "Et løp og Trygg trening går samtidig, også når tjeneren ikke svarer"
 echo "Signalene i løpet: $(signaler test4LopSamtidig)"
 skal "Løpet merket ingenting: alle varslene kom" "[ '$(signaler test4LopSamtidig)' = 'start post post post mål' ]"

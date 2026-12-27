@@ -84,7 +84,7 @@ private final class ProveTelefon: TryggVerden {
         leter = hva
         return true
     }
-    func rist(_ navn: String) { ristet.append(navn) }
+    func siFra(_ navn: String) { ristet.append(navn) }
     func endret() {}
     func send(_ nr: Int64, _ sti: String, _ billett: String?, _ tekst: String) {
         let inn = Json(tekst)!
@@ -428,7 +428,7 @@ final class TryggTests: XCTestCase {
             XCTAssertNil(v.tjener.hjelp, "Den kommer ikke tilbake av seg selv")
         }
         XCTAssertEqual(v.tjener.rop.count, 9)
-        XCTAssertEqual(v.ristet, Array(repeating: ["sendt", "kommer"], count: 9).flatMap { $0 })
+        XCTAssertEqual(v.ristet, Array(repeating: ["ikke", "sendt", "kommer"], count: 9).flatMap { $0 }, "Hver lyd kommer én gang for hvert rop, også når appen har vært stoppet")
     }
 
     func testHjelpenGaarForanDetSomErPaaVeiOgProvesHvertFemteSekundUtenDekning() throws {
@@ -656,34 +656,77 @@ final class TryggTests: XCTestCase {
     }
 
     // ---------- hjelpeknappen ----------
-    /// Holder fingeren nede så lenge. Appen ser etter hvert 30. millisekund, unntatt i oppholdene [fra, til]. Et slipp i et opphold blir først lest 50 ms etter at appen går igjen.
+    /// Holder fingeren nede så lenge. Appen ser etter hvert 30. millisekund, unntatt i oppholdene [fra, til]. Et slipp i et opphold blir først lest 50 ms etter at appen går igjen, med tiden det egentlig skjedde.
     private func holder(_ sekunder: Double, _ opphold: [(Double, Double)] = []) -> Bool {
-        var h = Hold(100), t = 0.0
-        while t < 20 {
+        var t = 0.0, h = Hold(100, 100)
+        while t < 40 {
             t += 0.03
-            var slippet = sekunder
+            var lest = sekunder
             for (fra, til) in opphold {
                 if t > fra, t < til { t = til }
-                if sekunder >= fra, sekunder <= til { slippet = til + 0.05 }
+                if sekunder >= fra, sekunder <= til { lest = til + 0.05 }
             }
-            if t >= slippet { return false }
+            if t >= lest { return h.slapp(100 + sekunder) }
             if h.gaar(100 + t) { return true }
         }
         return false
     }
 
     func testEtKortTrykkErAldriEtRopOmHjelp() {
-        XCTAssertTrue(holder(2.2))
-        XCTAssertFalse(holder(1.9))
-        for slapp in stride(from: 0.05, to: 1.98, by: 0.05) {
+        XCTAssertTrue(holder(10.01))
+        XCTAssertTrue(holder(12))
+        for slapp in stride(from: 0.05, to: 9.99, by: 0.13) {
             XCTAssertFalse(holder(slapp), "\(slapp)")
-            for stille in [0.2, 0.5, 2, 8] {
-                for foer in [0.0, 0.03, 0.1, 0.5] { XCTAssertFalse(holder(slapp, [(max(0, slapp - foer), slapp + stille)]), "Slapp etter \(slapp) s, mens appen sto stille i \(stille) s") }
+            for stille in [0.2, 0.5, 2, 8, 15] {
+                for foer in [0.0, 0.03, 0.1, 0.5, 3] { XCTAssertFalse(holder(slapp, [(max(0, slapp - foer), slapp + stille)]), "Slapp etter \(slapp) s, mens appen sto stille i \(stille) s") }
             }
         }
-        XCTAssertTrue(holder(9, [(0.5, 3)]), "Den som fortsatt holder, får hjelp")
-        XCTAssertTrue(holder(9, [(1.9, 5)]))
+        for opphold in [(0.5, 3.0), (9.9, 12.0), (3.0, 11.0), (0.0, 15.0)] {
+            XCTAssertTrue(holder(20, [opphold]), "Den som fortsatt holder, får hjelp")
+            XCTAssertTrue(holder(10.2, [opphold]), "Et langt nok trykk går aldri tapt")
+        }
     }
+
+    func testNedtellingen() {
+        var h = Hold(100, 100), sett = [h.igjen]
+        for i in 1...399 {
+            XCTAssertFalse(h.gaar(100 + Double(i) * 0.025))
+            if h.igjen != sett.last { sett.append(h.igjen) }
+        }
+        XCTAssertEqual(sett, Array((1...10).reversed()))
+        XCTAssertGreaterThan(h.del, 0.99)
+    }
+
+    /// De samme tallene som på nettsiden og Android.
+    func testHjelpeknappenErSomAvtalt() throws {
+        let j = try felles("lyd/hjelp.json"), hold = try XCTUnwrap(Varsling.HJELP["hold"]), s = { (n: String, f: String) in j[n]?[f]?.somDesimal ?? -1 }
+        XCTAssertEqual([Double(Hold.SEKUNDER), Hold.UTENFOR, Hold.KO * 1000, Hold.STAAR * 1000], ["sekunder", "utenfor", "ko", "staar"].map { j[$0]?.somDesimal ?? -1 })
+        // Pipene, regnet ut fra tallene i filen
+        var ventet: [[Double]] = [], t = 0.0
+        while t < s2(j, "sekunder") * 1000 {
+            let slag = s2(j, "sekunder") * 1000 - t <= s("slutt", "sekunder") * 1000 ? "slutt" : "pip"
+            ventet.append([t] + (j[slag]?["toner"]?.liste.first?.liste.compactMap(\.somDesimal) ?? []))
+            t += s(slag, "hver")
+        }
+        var fikk: [[Double]] = [], ved = 0
+        for q in hold.toner {
+            if q.hz > 0 { fikk.append([Double(ved), q.hz, Double(q.ms)]) }
+            ved += q.ms
+        }
+        XCTAssertEqual(fikk, ventet)
+        XCTAssertEqual(ved, Hold.SEKUNDER * 1000)
+        XCTAssertEqual(hold.rist.map { [Double($0.fra), Double($0.ms)] }, ventet.map { [$0[0], j["pip"]?["rist"]?.liste.first?.somDesimal ?? -1] })
+        for navn in ["sendt", "ikke"] {
+            let v = try XCTUnwrap(Varsling.HJELP[navn]), rist = try XCTUnwrap(j[navn]?["rist"]).liste.compactMap(\.somDesimal)
+            XCTAssertEqual(v.toner.map { [$0.hz, Double($0.ms)] }, j[navn]?["toner"]?.liste.map { $0.liste.compactMap(\.somDesimal) })
+            XCTAssertEqual(v.rist.map { Double($0.ms) }, stride(from: 0, to: rist.count, by: 2).map { rist[$0] })
+            XCTAssertEqual(v.rist.map { Double($0.fra) }, stride(from: 0, to: rist.count, by: 2).map { rist[..<$0].reduce(0, +) })
+            XCTAssertEqual(v.styrke, j["styrke"]?.somDesimal)
+        }
+        XCTAssertEqual(hold.styrke, j["styrke"]?.somDesimal)
+    }
+
+    private func s2(_ j: Json, _ navn: String) -> Double { j[navn]?.somDesimal ?? -1 }
 
     // ---------- ordene ----------
     /// Orienteringsløpere i Norge bruker ikke fløyte.

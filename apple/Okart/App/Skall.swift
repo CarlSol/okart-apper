@@ -43,6 +43,7 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
         view.backgroundColor = Farge.papir
         lagNettvisning()
         motor.tilSiden = { [weak self] in self?.tilSiden($0) }
+        motor.egenSkjerm = { [weak self] in self?.tryggskjerm != nil }
         motor.begynt = { [weak self] in self?.lavLyd(0) }
         NotificationCenter.default.addObserver(self, selector: #selector(nySkrift), name: UIContentSizeCategory.didChangeNotification, object: nil)
         // Løperen har tatt fram telefonen. Da skal den ikke fortsette å pipe
@@ -260,7 +261,8 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
         if tryggskjerm != nil { return } // noen kan holde inne knappen
         let s = Tryggskjerm(motor.ord, hjelp: { [weak self] in
             self?.motor.trygg.kall("trygg.hjelp", "") { if case .success(let t) = $0 { self?.nyttOmTrygg(t) } }
-        }, ring: { [weak self] in self?.ring($0) })
+        }, ring: { [weak self] in self?.ring($0) }, spor: { [weak self] ja in self?.sporOmHjelp(ja) }, holdes: { [motor] in $0 ? motor.hjelp("hold") : motor.hjelpSlutt("sluppet") })
+        motor.signal.gjorKlar(["hold", "sendt", "ikke"])
         s.vis(t)
         beskjed?.removeFromSuperview()
         beskjed = s
@@ -278,6 +280,15 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
         RunLoop.main.add(k, forMode: .common)
         spor?.invalidate()
         spor = k
+    }
+
+    /// For den som bruker skjermleser eller tastatur: to bevisste valg i stedet for å holde. «Nei» er valgt fra før.
+    private func sporOmHjelp(_ ja: @escaping () -> Void) {
+        let a = UIAlertController(title: motor.ord.gi("trygg_sikker"), message: nil, preferredStyle: .alert), nei = UIAlertAction(title: motor.ord.gi("trygg_sikker_nei"), style: .cancel)
+        a.addAction(nei)
+        a.addAction(UIAlertAction(title: motor.ord.gi("trygg_sikker_ja"), style: .default) { _ in ja() })
+        a.preferredAction = nei
+        vis(a)
     }
 
     private func nyttOmTrygg(_ t: Json?) {

@@ -88,8 +88,8 @@ final class Signal {
     }
 
     /// Lydene lages før løperen trenger dem, så det første pipet ikke kommer for sent.
-    func gjorKlar() {
-        ko.async { [self] in for navn in ["post", "feil", "mål"] { if let v = Varsling.av(navn, Signal.styrke) { _ = fil(navn, v) } } }
+    func gjorKlar(_ navnene: [String] = ["post", "feil", "mål"]) {
+        ko.async { [self] in for navn in navnene { if let v = Varsling.av(navn, Signal.styrke) { _ = fil(navn, v) } } }
     }
 
     /// Lyden for medier, 0 til 100. Med lyden åpen er tallet riktig, og knappene på siden skrur på den og ikke på ringelyden.
