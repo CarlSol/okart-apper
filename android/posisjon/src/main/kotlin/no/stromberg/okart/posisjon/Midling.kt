@@ -11,7 +11,7 @@ data class Samlet(val p: Punkt, val feil: Double, val besok: Int, val uenig: Boo
 
 /** «Mål punkt»: snittet av mange målinger av samme sted. */
 object Midling {
-    private const val VARER = 120.0 // sekunder. To målinger tettere enn dette har nesten samme feil
+    private const val VARER = 300.0 // sekunder. To målinger tettere enn dette har nesten samme feil. Antatt til turen har vist det
     private const val NYTT_BESOK = 30 * 60_000L // etter så lang tid står satellittene et annet sted
 
     fun maal(alle: List<Maaling>): Punktmaal? {

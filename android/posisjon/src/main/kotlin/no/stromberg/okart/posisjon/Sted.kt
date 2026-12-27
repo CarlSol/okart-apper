@@ -108,7 +108,7 @@ data class Kjent(val navn: String, val sted: Grader) {
                     val sone = t[0].toInt()
                     val ost = minOf(t[1], t[2])
                     val nord = maxOf(t[1], t[2])
-                    if (sone.toDouble() != t[0] || sone !in 1..60 || ost !in -200_000.0..1_300_000.0 || nord !in 1_300_000.0..9_400_000.0) null else Kjent(navn, Ramme.fraUtm(sone, ost, nord))
+                    if (sone.toDouble() != t[0] || sone !in 1..60 || ost !in -200_000.0..1_300_000.0 || nord !in 1_000_000.0..9_400_000.0) null else Kjent(navn, Ramme.fraUtm(sone, ost, nord))
                 }
                 else -> null
             }

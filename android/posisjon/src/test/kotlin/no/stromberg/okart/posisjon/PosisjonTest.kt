@@ -179,7 +179,7 @@ class PosisjonTest {
         assertEquals(1, kort.kastet)
         assertTrue(kort.feil > 0.9 * skog)
         val lang = Midling.maal(spor(300, 12) { her })!!
-        assertTrue(lang.feil < 0.8 * skog && lang.feil >= 0.5 * skog)
+        assertTrue(lang.feil < 0.85 * skog && lang.feil >= 0.5 * skog)
         assertNull(Midling.maal(emptyList()))
     }
 
