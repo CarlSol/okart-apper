@@ -30,6 +30,33 @@ echo "::endgroup::"
 APP="$UT/bygg/Build/Products/Debug-watchsimulator/OkartKlokke.app"
 logg() { cat "$(xcrun simctl get_app_container "$SIM" "$ID" data)/Library/Application Support/prove.txt"; }
 
+# Kjører én skjermprøve på en tom klokke, og tar vare på logg og bilder
+skjermprove() { # <prøven> <navn på loggen>
+  rm -rf "$UT/prove.xcresult"
+  xcrun simctl shutdown "$SIM"; xcrun simctl erase "$SIM"; norsk # en tom klokke, for svarene om Helse blir husket selv om appen slettes
+  xcodebuild test-without-building -project Klokke.xcodeproj -scheme OkartKlokke -destination "id=$SIM" -derivedDataPath "$UT/bygg" -resultBundlePath "$UT/prove.xcresult" -parallel-testing-enabled NO -only-testing "Skjermprover/SkjermProver/$1" > "$UT/logg/$2.txt" 2>&1 || feil "$2 gikk galt"
+  echo "== $2"; grep -E 'error:|Test Case|SPØRSMÅL|TJENEREN|HJULET|LAGRET' "$UT/logg/$2.txt" | cut -c1-400 || true
+  xcrun xcresulttool export attachments --path "$UT/prove.xcresult" --output-path "$UT/$2" > /dev/null || true
+  logg > "$UT/logg/$2-app.txt" && grep -v 'gps feil ' "$UT/logg/$2-app.txt" || true
+}
+
+# Tolv korte turer, noen av dem mens Helse svarer sent, feil eller aldri. Hver skal ligge i Trening nøyaktig én gang
+lagring() { # <navn på loggen>
+  skjermprove testLagring "$1"
+  local L="$UT/logg/$1-app.txt" SVAR=""
+  xcrun simctl launch --terminate-running-process "$SIM" "$ID" -tell > /dev/null || true
+  for _ in $(seq 60); do SVAR=$(logg | grep 'til slutt: ' | tail -1 | cut -d' ' -f2-) || true; [ -n "$SVAR" ] && break; sleep 3; done
+  logg > "$L"; echo "$1: $SVAR"
+  [ "$SVAR" = "til slutt: 12 turer, 12 ulike" ] && ! grep -E 'like turer i Trening: ([02-9]|1[0-9])' "$L" || feil "$1: turene ligger ikke i Trening én gang hver ($SVAR)"
+}
+
+if [ -n "${LAGRE_GANGER:-}" ]; then # bare lagringen, mange ganger på rad
+  node prov/tjener.mjs "$SIM" > "$UT/logg/tjener.txt" 2>&1 & TJENER=$!
+  for N in $(seq "$LAGRE_GANGER"); do lagring "testLagring-$N"; done
+  kill $TJENER || true
+  exit $FEIL
+fi
+
 # De samme prøvene som på Linux, men på klokka: hele fasiten, og hele appen uten skjermen
 echo "::group::Reglene og kjernen på klokka"
 for P in Regler:OkartRegler Klokke/Kjerne:KlokkeKjerne; do
@@ -55,17 +82,8 @@ logg > "$UT/logg/skjermer.txt"; cat "$UT/logg/skjermer.txt"
 echo "::group::En hel tur med trykk"
 xcrun simctl uninstall "$SIM" "$ID"
 node prov/tjener.mjs "$SIM" > "$UT/logg/tjener.txt" 2>&1 & TJENER=$!
-for P in testLagring testEnHelTur testUtenHelse testNettetSvikter; do
-  rm -rf "$UT/prove.xcresult"
-  xcrun simctl shutdown "$SIM"; xcrun simctl erase "$SIM"; norsk # en tom klokke, for svarene om Helse blir husket selv om appen slettes
-  xcodebuild test-without-building -project Klokke.xcodeproj -scheme OkartKlokke -destination "id=$SIM" -derivedDataPath "$UT/bygg" -resultBundlePath "$UT/prove.xcresult" -parallel-testing-enabled NO -only-testing "Skjermprover/SkjermProver/$P" > "$UT/logg/$P.txt" 2>&1 || feil "$P gikk galt"
-  echo "== $P"; grep -E 'error:|Test Case|SPØRSMÅL|TJENEREN|HJULET|LAGRET' "$UT/logg/$P.txt" | cut -c1-400 || true
-  xcrun xcresulttool export attachments --path "$UT/prove.xcresult" --output-path "$UT/$P" > /dev/null || true
-  logg > "$UT/logg/$P-app.txt" && grep -v 'gps feil ' "$UT/logg/$P-app.txt" || true
-done
-# Tolv korte turer er lagret, noen av dem mens Helse svarte sent, feil eller aldri. Hver skal ligge i Trening nøyaktig én gang
-L="$UT/logg/testLagring-app.txt"
-[ "$(grep -c 'like turer i Trening: 1,' "$L")" -ge 9 ] && ! grep 'like turer i Trening: ' "$L" | grep -v ': 1,' && grep -q 'fra før i Trening: 1' "$L" && grep 'alle: ' "$L" | tail -1 | grep 'alle: 12$' || feil "Turene ligger ikke i Trening én gang hver"
+lagring testLagring
+for P in testEnHelTur testUtenHelse testNettetSvikter; do skjermprove "$P" "$P"; done
 kill $TJENER || true
 cat "$UT/logg/tjener.txt"
 echo "::endgroup::"

@@ -68,6 +68,14 @@ final class Motor: ObservableObject, Verden {
             Klokke.endring.send()
         }
         #if DEBUG
+        if CommandLine.arguments.contains("-tell") { // prov.sh teller turene til slutt
+            Task {
+                for _ in 0..<20 {
+                    if let n = await okt.alle() { return prove.si("til slutt: \(n.0) turer, \(n.1) ulike") }
+                    prove.si("Helse svarer ikke på tellingen")
+                }
+            }
+        }
         if prove.vis(self) { return }
         #endif
         sekund = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
@@ -200,7 +208,7 @@ final class Motor: ObservableObject, Verden {
             await vent(3000)
             let n = await okt.antall(id)
             let alle = await okt.alle()
-            prove.si("like turer i Trening: \(n.map { "\($0)" } ?? "vet ikke, \(okt.siste)"), alle: \(alle ?? -1)")
+            prove.si("like turer i Trening: \(n.map { "\($0)" } ?? "vet ikke, \(okt.siste)"), alle: \(alle?.0 ?? -1)")
         } }
         #endif
         return svar
@@ -226,7 +234,7 @@ final class Motor: ObservableObject, Verden {
         #if DEBUG
         Task {
             await vent(5000)
-            prove.si("kastet, alle: \(await okt.alle() ?? -1)")
+            prove.si("kastet, alle: \(await okt.alle()?.0 ?? -1)")
         }
         #endif
     }

@@ -239,6 +239,17 @@ final class KlokkeTests: XCTestCase {
         XCTAssertEqual(l.klokke.skjerm, .meny)
     }
 
+    func testKlokkaProverSelvEnGangTilForDenSpor() async throws {
+        let l = try await Proveloper(), k = l.klokke
+        var saa: Set<Skjerm> = []
+        k.endret = { saa.insert(k.skjerm) }
+        l.lopOgLagre("feil1")
+        await venter(l, .lagret)
+        XCTAssertFalse(saa.contains(.ikkeLagret))
+        XCTAssertEqual(l.verden.turer.count, 2)
+        XCTAssertEqual(l.verden.iTrening.count, 1)
+    }
+
     func testHelseSvarerAldri() async throws {
         let l = try await Proveloper(), k = l.klokke
         l.lopOgLagre("aldri")
@@ -296,7 +307,7 @@ final class KlokkeTests: XCTestCase {
         l.verden.helse = "blind"
         k.lagreTuren()
         await venter(l, .ikkeLagret)
-        XCTAssertEqual(l.verden.turer.count, 1)
+        XCTAssertEqual(l.verden.turer.count, 2) // de to fra før klokka mistet svaret
     }
 
     func testHopperLoperenOverErTurenBorteOgNesteTurLagres() async throws {

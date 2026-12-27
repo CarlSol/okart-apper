@@ -121,7 +121,7 @@ public final class Klokke {
 
     static let spoerHvert: Int64 = 4000 // ms mellom hver gang klokka spør om løypa er kommet
     static let liste: Int64 = 30_000 // så lenge en liste står åpen under løpet, så ingen løper videre uten kart
-    static let lagrefrist: Int64 = 12_000 // så lenge venter løperen på Helse før klokka sier at turen ikke er lagret ennå
+    static let lagrefrist: Int64 = 25_000 // så lenge venter løperen på Helse før klokka sier at turen ikke er lagret ennå
     static let sperre: Int64 = 700 // så lenge «Avslutt» og «Slett» er sperret, så et dobbelt trykk ikke avgjør noe
 
     public init(_ verden: Verden, _ lager: Lager, bredde: Double, hoyde: Double) {
@@ -883,7 +883,11 @@ public final class Klokke {
         if skriver == t.id { return }
         skriver = t.id
         Task {
-            let svar = await skriv(t, foer)
+            var svar = await skriv(t, foer)
+            if svar == .feil, tur?.id == t.id { // klokka prøver selv én gang til før den spør løperen
+                await verden.vent(3000)
+                if tur?.id == t.id { svar = await skriv(t, true) }
+            }
             if skriver == t.id { skriver = nil }
             guard tur?.id == t.id, !iTrening else { return } // løperen har hoppet over den
             if svar == .lagret {
