@@ -26,6 +26,12 @@ interface Skjermen {
     fun apneUt(url: String)
 }
 
+/** Så lenge varslene om poster skal være stille. Et helt tall fra 0 til 15000. */
+@Throws(Nei::class)
+internal fun stilleMs(d: JSONObject): Long = d.opt("ms").let { if (it is Int || it is Long) (it as Number).toLong() else -1L }.takeIf { it in 0..STILLE_LENGST } ?: throw Nei("ugyldig")
+
+internal const val STILLE_LENGST = 15_000L
+
 /**
  * Broen: tar imot meldingene fra siden og svarer, slik avtalen i felles/bro/bro.md sier.
  * Hvem som får bruke den, avgjøres i Skall, før noe kommer hit.
@@ -82,8 +88,10 @@ class Bro(private val skall: Skall, private val skjerm: Skjermen, private val fr
     /** Løperen har trykket eller åpnet appen. Da er varselet sett. */
     fun stille() = iKo { try { LopDor.spor(skall, LopDor.STILLE, JSONObject(), fraLopet) } catch (e: Nei) { return@iKo } }
 
-    /** Hjelpeknappen går foran varslene fra løpet, så lenge paa er sann. */
-    fun hjelp(paa: Boolean, hev: Boolean) = iKo { try { LopDor.spor(skall, LopDor.HJELP, JSONObject().put("paa", paa).put("hev", hev), fraLopet) } catch (e: Nei) { return@iKo } }
+    /** Hjelpeknappen på appens egen skjerm går foran varslene fra løpet i så mange ms. */
+    fun hjelp(ms: Long) = iKo { try { rolig(ms, hev = true) } catch (e: Nei) { return@iKo } }
+
+    private fun rolig(ms: Long, hev: Boolean) = LopDor.spor(skall, LopDor.HJELP, JSONObject().put("ms", ms).put("hev", hev), fraLopet)
 
     private fun gjor(hva: String, d: JSONObject): Any? = when (hva) {
         "app.hei" -> {
@@ -120,6 +128,7 @@ class Bro(private val skall: Skall, private val skjerm: Skjermen, private val fr
             hoved.post { skjerm.apneUt(url) }
             null
         }
+        "trygg.stille" -> rolig(stilleMs(d), hev = false) // hjelpeknappen på en side. Den piper selv
         "trygg.bli", "trygg.tilstand", "trygg.hjelp", "trygg.lukk" -> TryggDor.spor(skall, hva, d, fraLopet, skjerm.synes)
         else -> if (hva.startsWith("lop.")) LopDor.spor(skall, hva, d, fraLopet) else throw Nei("ukjent")
     }

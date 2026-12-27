@@ -76,13 +76,13 @@ test('prøveskogen er en hel pakke, og sier hvem som har laget den', () => {
 });
 
 test('Trygg trening: kallene og svarene er forklart, og har de samme feltene overalt', () => {
-  const trygg = JSON.parse(les('trygg/bro.json')), tjener = JSON.parse(les('trygg/tjener.json')), om = les('trygg/les-meg.md'), side = les('bro/prove/trygg.js');
+  const trygg = JSON.parse(les('trygg/bro.json')), tjener = JSON.parse(les('trygg/tjener.json')), om = les('trygg/les-meg.md'), side = les('bro/prove/trygg.js') + les('bro/prove/lop.js');
   const felt = Object.keys(trygg.kall[0].svar.data);
   for (const { hva, send, svar, nei = [] } of trygg.kall) {
     assert.deepEqual([send.hva, send.v, svar.v, svar.id, svar.ok], [hva, 1, 1, send.id, true]);
-    assert.deepEqual(Object.keys(svar.data), felt, hva);
+    if (hva === 'trygg.stille') assert.equal(svar.data, null); else assert.deepEqual(Object.keys(svar.data), felt, hva);
     for (const navn of [hva, ...nei, ...felt]) assert.ok(om.includes(`\`${navn}\``), `${navn} mangler i les-meg.md`);
-    for (const [navn, lov] of Object.entries(trygg.ord)) assert.ok(svar.data[navn] === null || lov.includes(svar.data[navn]), `${hva}: ${navn}`);
+    if (svar.data) for (const [navn, lov] of Object.entries(trygg.ord)) assert.ok(svar.data[navn] === null || lov.includes(svar.data[navn]), `${hva}: ${navn}`);
     assert.ok(side.includes(`'${hva}'`), hva);
   }
   const send = tjener.kall.filter(k => k.kall === 'POST /t/send');

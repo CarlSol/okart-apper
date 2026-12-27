@@ -39,7 +39,7 @@ class LopDor : ContentProvider() {
         }
         if (method == HJELP) {
             val d = JSONObject(hent(ctx, extras) ?: "{}")
-            motor.hjelp(d.getBoolean("paa"), d.getBoolean("hev"))
+            motor.hjelp(d.getLong("ms"), d.getBoolean("hev"))
             legg(ctx, ut, "[null]")
             return ut
         }
@@ -73,7 +73,7 @@ class LopDor : ContentProvider() {
         const val STI = "sti"
         const val PROV = "lyd.prov"
         const val STILLE = "lyd.stille"
-        const val HJELP = "lyd.hjelp"
+        const val HJELP = "trygg.stille"
         private const val SKJERM = "skjerm"
         private const val FEIL = "feil"
         private const val TEKST = "tekst"

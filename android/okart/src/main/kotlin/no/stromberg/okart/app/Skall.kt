@@ -173,11 +173,6 @@ class Skall : Activity(), Skjermen {
     /** Et trykk hvor som helst stopper varselet. */
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
         if (e.actionMasked == MotionEvent.ACTION_DOWN) stilleVarselet()
-        // Hjelpeknappen på nettsiden piper selv. Så lenge en finger er på den siden, er varslene fra løpet stille
-        if (tryggskjerm == null && side?.url?.let(::erTrygg) == true) when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> bro.hjelp(true, hev = false)
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> bro.hjelp(false, hev = false)
-        }
         return super.dispatchTouchEvent(e)
     }
 
@@ -360,7 +355,7 @@ class Skall : Activity(), Skjermen {
         tryggUrl = url
         tryggProvd = SystemClock.elapsedRealtime()
         if (tryggskjerm != null) return // noen kan holde inne knappen
-        val s = Tryggskjerm(this, ord, { paa -> bro.hjelp(paa, hev = true) }, { bro.trygg("trygg.hjelp") { if (it != null) nyttOmTrygg(it) } }, ::ring)
+        val s = Tryggskjerm(this, ord, { paa -> bro.hjelp(if (paa) STILLE_LENGST else 0) }, { bro.trygg("trygg.hjelp") { if (it != null) nyttOmTrygg(it) } }, ::ring)
         s.vis(t)
         tryggskjerm = s
         visSist = null

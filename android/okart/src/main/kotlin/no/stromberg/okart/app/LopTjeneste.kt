@@ -132,16 +132,17 @@ class Motor private constructor(private val ctx: Context) : Verden {
         }
     }
 
-    /** Hjelpeknappen går foran varslene fra løpet. hev: løft alarmen til et vanlig volum. Slutter av seg selv hvis skjermen blir borte. */
-    fun hjelp(paa: Boolean, hev: Boolean) {
+    /** Hjelpeknappen går foran varslene fra løpet i så mange ms, og 0 slutter. Det siste kallet gjelder. hev: løft alarmen til et vanlig volum imens. Tiden går ut av seg selv, så en skjerm som blir borte, aldri gjør løpet stille for godt. */
+    fun hjelp(ms: Long, hev: Boolean) {
         haand.post {
             haand.removeCallbacks(hjelpSlutt)
-            if (!paa) return@post hjelpSlutt.run()
+            if (ms <= 0 || !hev) hjelpSlutt.run()
+            if (ms <= 0) return@post
             hjelper = true
             varsletVed = null
             signal.stopp("hjelp")
             if (hev) lyd.post { signal.hevTilVanlig() }
-            haand.postDelayed(hjelpSlutt, 20_000)
+            haand.postDelayed(hjelpSlutt, ms)
         }
     }
 

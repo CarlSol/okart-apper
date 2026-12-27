@@ -15,7 +15,7 @@
   {
    "hva": "trygg.tilstand",
    "send": {"v": 1, "id": 4720003, "hva": "trygg.tilstand", "data": {}},
-   "svar": {"v": 1, "id": 4720003, "ok": true, "data": {"hva": "slutt", "grunn": "ferdig", "navn": null, "barn": null, "folger": 0, "ser": [], "hjelp": null, "telefon": "+47 000 00", "kart": false, "kontakt": false, "svarFor": null, "nytt": false, "gps": null, "venter": 0, "billett": null}}
+   "svar": {"v": 1, "id": 4720003, "ok": true, "data": {"hva": "slutt", "grunn": "ferdig", "navn": null, "barn": null, "folger": 0, "ser": [], "hjelp": null, "telefon": null, "kart": false, "kontakt": false, "svarFor": null, "nytt": false, "gps": null, "venter": 0, "billett": null}}
   },
   {
    "hva": "trygg.hjelp",
@@ -27,6 +27,12 @@
    "hva": "trygg.lukk",
    "send": {"v": 1, "id": 4720005, "hva": "trygg.lukk", "data": {}},
    "svar": {"v": 1, "id": 4720005, "ok": true, "data": {"hva": "kode", "grunn": null, "navn": null, "barn": null, "folger": 0, "ser": [], "hjelp": null, "telefon": null, "kart": false, "kontakt": false, "svarFor": null, "nytt": false, "gps": null, "venter": 0, "billett": null}}
+  },
+  {
+   "hva": "trygg.stille",
+   "nei": ["ugyldig"],
+   "send": {"v": 1, "id": 4720006, "hva": "trygg.stille", "data": {"ms": 12100}},
+   "svar": {"v": 1, "id": 4720006, "ok": true, "data": null}
   }
  ],
  "fra": [

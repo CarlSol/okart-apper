@@ -185,6 +185,38 @@ await del('Et løp samtidig', async () => {
   skal('Trygg trening går uten hull mens løpet går, og etterpå', sekHull() <= 10 && fremst(), `${tjener.steder.size} steder, lengst ${sekHull()} s`);
 });
 
+await del('Hjelp på kartet mens løperen passerer en post', async () => {
+  // I prøvesporet er postene 23, 55 og 85 sekunder etter start
+  const ved = async nr => { while (barn.nr < nr) await vent(200); };
+  await skjermPaa();
+  barn.gaar = false; barn.nr = 0;
+  apne();
+  await side(`${VAAR}/vis?prove=1&hav=1`);
+  const svar = await js(`Promise.all([-1, 15001, 1.5, '5', null, 0].map(ms => stille(ms).then(v => String(v), e => e.message))).then(l => l.join(' '))`);
+  skal('trygg.stille svarer når ingen løper, og sier nei til det som er galt', svar === 'ugyldig ugyldig ugyldig ugyldig ugyldig null', svar);
+  if (await js(`document.title === 'slutt'`)) await js(`document.querySelector('#igjen').click()`);
+  await til('Start kan trykkes', () => jsEller(`!document.querySelector('#start').hidden && !document.querySelector('#start').disabled`), 60);
+  await vent(3000);
+  adb('logcat', '-c');
+  await js(`document.querySelector('#start').click()`);
+  await til('løpet går', () => jsEller(`document.title === 'går'`));
+  barn.gaar = true;
+  await ved(27);
+  await js(`stille(2000)`);
+  await vent(1000);
+  const signaler = () => logg().filter(l => l.includes('signal ')).map(l => l.split('signal ')[1]);
+  skal('et varsel som spilles, stopper når noen trenger hjelp', signaler().some(l => /^post spilt=true.*slutt=hjelp/.test(l)), signaler().join(' | '));
+  await js(`document.querySelector('#hold').scrollIntoView({ block: 'center' })`);
+  const k = await til('knappen på siden', () => skjerm().find(q => /^hold som hjelp$/i.test(q.tekst)));
+  await ved(49);
+  sh(`input swipe ${k.x} ${k.y} ${k.x + 4} ${k.y + 4} 9500`);
+  await til('løpet er slutt', () => /"slutt":\d/.test(prov(`cat $(ls -t ${MAPPE}/lop/*.tilstand | head -1)`)), 180);
+  await vent(12_000);
+  const s = signaler(), tatt = Object.values(JSON.parse(prov(`cat $(ls -t ${MAPPE}/lop/*.tilstand | head -1)`)).tilstand.tatt);
+  skal('en post som passeres mens knappen på kartet holdes, tas uten varsel', tatt.length === 4 && tatt.every(q => q.hvordan === 'gps') && s.filter(l => l === 'post dempet=hjelp').length === 1, `${tatt.length} av 4 · ${s.join(' | ')}`);
+  skal('varselet som ble holdt tilbake, spilles ikke etterpå, og det neste kommer som vanlig', s.filter(l => /^post spilt=true/.test(l)).length === 2 && s.some(l => /^mål spilt=true/.test(l)));
+});
+
 await del('Klokka stilles', async () => {
   prov('settings put global auto_time 0'); prov('cmd time_detector set_auto_detection_enabled false');
   await vent(21_000);
