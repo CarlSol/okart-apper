@@ -108,7 +108,7 @@ I `lop.start` følger dessuten `pakke` med løypa, se `felles/pakke/format.md`, 
 **Det nettsiden må ha.** Siden bruker det en vanlig nettleser har, og vet ikke om appen mangler det. Appen må derfor gi: `<a download>` med en `blob:`, også når lenken ikke står på siden, `print()` med `afterprint`, `navigator.share`, `navigator.clipboard.writeText`, `navigator.wakeLock`, spørsmål med `confirm()`, `beforeunload`, og `target="_blank"` som en ny fane oppå siden, for siden under kan holde på med et kart som ikke er lagret. På Android gjør `android.js` og `Tillegg.kt` dette. På iPhone har WKWebView noe av det selv.
 
 ### «Samle inn»: sporet med skjermen av
-Gruppen `logg`. Eksemplene står i `logg.json` til nettsiden bruker dem, og flyttes så inn i `bro.json`. Når `kan` har `logg`, skal siden aldri holde skjermen på, og aldri åpne innsamlingen i nettleseren.
+Gruppen `logg`. Eksemplene står i `bro.json`. Når `kan` har `logg`, skal siden aldri holde skjermen på, og aldri åpne innsamlingen i nettleseren.
 
 | Kall | Hva appen gjør | Svar |
 |---|---|---|
