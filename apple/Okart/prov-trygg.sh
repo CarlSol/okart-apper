@@ -26,6 +26,9 @@ filene() { (cd "$(mappe)/Library/Application Support" && find trygg -type f 2> /
 
 ro
 prove test1AvslaattOgGalKode "Avslått, gal kode og uten nett: telefonen blir ikke med, og ingenting sendes"
+xcrun simctl launch --terminate-running-process "$SIM" "$ID" -nullstill -side /bro/prove/trygg.html -js "const c = new AudioContext(); for (let i = 0; i < 50 && c.state !== 'running'; i++) await new Promise(ok => setTimeout(ok, 100)); return 'lyd ' + c.state + ' ' + (navigator.audioSession?.type ?? 'finnes ikke')" > /dev/null
+til 'js ' 40 || true; cp "$(krok)" "$UT/logg/lyd-paa-siden-appen.txt"
+skal "Nettsiden får spille lyd uten et trykk, også når telefonen står på lydløs" "grep -q 'js lyd running playback' '$UT/logg/lyd-paa-siden-appen.txt'"
 skal "Ingenting ligger på telefonen når den ikke er med, og GPS-en er ikke brukt" "[ -z '$(filene)' ] && ! grep -q 'trygg leting' '$UT/logg/test1AvslaattOgGalKode-appen.txt'"
 prove test2LaastOgUtenDekning "Sender med telefonen låst, tar vare på alt uten dekning, og går videre etter at appen er stoppet"
 prove test3Hjelp "Hjelp uten dekning: «Sendt» kommer først når tjeneren har svart"

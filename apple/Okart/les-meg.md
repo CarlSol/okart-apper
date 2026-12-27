@@ -22,7 +22,8 @@ Prøveutgaven heter «O-kart prøve» og kommer i TestFlight, slik det står i `
 4. Blir postene tatt i tett skog?
 5. Stå stille i fem minutter midt i løpet, og gå så til neste post. Blir den tatt som vanlig? (Se «Strøm».)
 6. Trygg trening: en time låst i lomma. Kommer det steder hele tiden, også når barnet står stille, og hvor mye batteri går med?
-7. Sveip bort appen midt i et løp. Kommer «Telefonen stoppet O-kart», og går løpet videre når du åpner den?
+7. Hjelpeknappen på nettsiden og på vår egen skjerm (flymodus): hører du pipene med bryteren på lydløs, og kommer spørsmålet «Trenger du hjelp?» med VoiceOver?
+8. Sveip bort appen midt i et løp. Kommer «Telefonen stoppet O-kart», og går løpet videre når du åpner den?
 
 ## Lyd og risting
 | | Kraftig (vanlig) | Rolig |
@@ -97,7 +98,7 @@ Telefonen til et barn sender hvor den er mens en trening går. Avtalen med tjene
 - **Står barnet stille**, kommer målingene like ofte, men med mindre nøyaktighet. Appen får ikke velge hvert 20. sekund uten å bli satt på vent.
 - **Stopper telefonen appen**, eller sveiper noen den bort, får barnet «Telefonen stoppet O-kart» etter høyst 90 sekunder. Treneren ser «ikke kontakt». Appen kan ikke sende noe selv før den åpnes.
 - **Slås telefonen av og på**, starter ingen app av seg selv, og ingen får et varsel om det. Køen ligger der, og alt går videre når barnet åpner appen.
-- **Lyden for «Sendt» og «Ikke sendt»** spiller appen på sin egen skjerm og når telefonen er låst. Står nettsiden der, spiller den lyden selv.
+- **Lyden for «Sendt» og «Ikke sendt»** spiller appen på sin egen skjerm og når telefonen er låst. Står nettsiden der, spiller den lyden selv. Appen lar den spille uten et trykk, og fra iOS 17 også når bryteren står på lydløs. En nettside kan ikke riste en iPhone, så på siden rister det ikke mens knappen holdes, bare når svaret kommer.
 - **Pipene er en del av ett lydspor på ti sekunder**, så de kommer jevnt. En iPhone uten egen risting (Core Haptics) rister grovere.
 - **«Ring treneren»**: iPhone viser nummeret og spør før den ringer.
 - **«Tillat én gang»** gjelder bare til appen er stoppet. Da spør telefonen på nytt når appen åpnes.

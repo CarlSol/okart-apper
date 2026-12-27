@@ -64,6 +64,7 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
     // ---------- nettvisningen ----------
     private func lagNettvisning() {
         let c = WKWebViewConfiguration()
+        c.mediaTypesRequiringUserActionForPlayback = [] // «Sendt» og «Ikke sendt» kommer lenge etter at barnet slapp hjelpeknappen
         c.limitsNavigationsToAppBoundDomains = true // låsen, og det som lar siden virke uten nett: bare slike nettvisninger har service worker
         c.userContentController.add(Mottar(self), name: "okartApp")
         c.userContentController.addUserScript(WKUserScript(source: skriftkode, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -89,10 +90,11 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
         ])
     }
 
-    /// Skriften på siden følger telefonen, opp til halvannen gang så stor. Større enn det får ikke kartet og knappene plass.
+    /// Kjøres i hver side. Skriften på siden følger telefonen, opp til halvannen gang så stor. Større enn det får ikke kartet og knappene plass.
     private var skriftkode: String {
         let prosent = Int(min(150, max(100, UIFontMetrics.default.scaledValue(for: 100, compatibleWith: traitCollection))))
-        return "document.documentElement.style.webkitTextSizeAdjust='\(prosent)%';0"
+        // Pipene fra hjelpeknappen på siden skal høres også når bryteren på telefonen står på lydløs (fra iOS 17)
+        return "document.documentElement.style.webkitTextSizeAdjust='\(prosent)%';try{navigator.audioSession.type='playback'}catch{}0"
     }
 
     @objc private func nySkrift() {
