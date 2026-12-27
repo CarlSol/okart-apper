@@ -235,6 +235,18 @@ await del('Hjelp uten dekning', async () => {
   skal('hjelpen går foran varselet om en post', logg().some(l => /signal post dempet=hjelp/.test(l)) && !logg().some(l => /signal post spilt/.test(l)), logg().filter(l => /post/.test(l)).map(l => l.split('): ')[1]).join(' | '));
   skal('sluppet etter åtte sekunder er ikke hjelp', hjelpen() === 0 && /^sluppet holdt=[78]\d{3}$/.test(knappen()), knappen());
   await til('knappen er som før', () => staar('Jeg trenger hjelp'), 15);
+  // Varsellisten legger seg over mens knappen holdes
+  const k2 = staar('Jeg trenger hjelp'), avbrutt = new Promise(ja => { execFile('adb', ['-s', 'emulator-5554', 'shell', `input swipe ${k2.x} ${k2.y} ${k2.x} ${k2.y} 6000`], ja); });
+  await vent(3000);
+  prov('cmd statusbar expand-notifications'); await avbrutt; prov('cmd statusbar collapse'); await vent(1000);
+  skal('noe legger seg over: «Telefonen avbrøt», og ingen hjelp', hjelpen() === 0 && /^avbrutt/.test(knappen()) && !!staar('Telefonen avbrøt'), knappen());
+  await til('knappen er som før', () => staar('Jeg trenger hjelp'), 15);
+  // Tastatur, som er det samme som skjermleser gjør: et spørsmål først, og «Nei» er valgt
+  for (let i = 0; i < 6 && !staar('Trenger du hjelp?'); i++) { sh('input keyevent 61'); await vent(300); sh('input keyevent 66'); await vent(1200); }
+  bilde('03d-sporsmaalet');
+  const spurt = !!staar('Trenger du hjelp?') && !!staar('Ja, jeg trenger hjelp');
+  sh('input keyevent 66'); await vent(1500);
+  skal('uten å holde kommer spørsmålet, og «Nei» er valgt fra før', spurt && !staar('Trenger du hjelp?') && hjelpen() === 0, `h ${hjelpen()}`);
   prov(`echo '8500 4000' > ${travel}; chmod 644 ${travel}`);
   await tregt(8.7);
   const holdt = Number(/holdt=(\d+)/.exec(knappen())?.[1]);
