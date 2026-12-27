@@ -161,13 +161,11 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
     private struct Klar { let b: HKWorkoutBuilder; let runder: Int; let levende: Bool }
 
     private func avslutt(_ gammel: HKWorkoutSession, _ b: HKLiveWorkoutBuilder, _ tur: Tur) async throws -> Klar {
-        steg("stopper økten")
-        if gammel.state == .running || gammel.state == .paused {
-            gammel.stopActivity(with: Date())
-            for _ in 0..<30 where gammel.state != .stopped && gammel.state != .ended { try? await Task.sleep(for: .milliseconds(100)) }
-        }
+        steg("avslutter økten, som er i \(gammel.state.rawValue)")
+        if gammel.state != .ended { gammel.end() }
+        for _ in 0..<40 where gammel.state != .ended { try? await Task.sleep(for: .milliseconds(100)) }
         steg("økten er i \(gammel.state.rawValue)")
-        guard gammel.state == .stopped || gammel.state == .ended else { throw Treg() } // lagres den før den har stoppet, svarer Helse aldri
+        guard gammel.state == .ended else { throw Treg() } // lagres den før den er avsluttet, svarer Helse av og til aldri
         return try await innen(Okt.kort) { try await self.fyll(b, tur, true) }
     }
 
@@ -212,7 +210,9 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
         return true
     }
 
-    nonisolated func workoutSession(_ s: HKWorkoutSession, didChangeTo ny: HKWorkoutSessionState, from foer: HKWorkoutSessionState, date: Date) {}
+    nonisolated func workoutSession(_ s: HKWorkoutSession, didChangeTo ny: HKWorkoutSessionState, from foer: HKWorkoutSessionState, date: Date) {
+        Task { @MainActor in steg("økten går fra \(foer.rawValue) til \(ny.rawValue)") }
+    }
     nonisolated func workoutSession(_ s: HKWorkoutSession, didFailWithError error: Error) { // for eksempel fordi en annen treningsapp tok over
         Task { @MainActor in
             guard s === okt else { return }
