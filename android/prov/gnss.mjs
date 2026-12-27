@@ -89,9 +89,9 @@ try {
       sh(`input swipe ${x} ${y} ${x + 200} ${y - 200} 800`);
       await vent(1000);
       bilde('8-flyttet');
-      await trykk('Ny stein her'); // den skal være rettet likt
+      await trykk('Ny stein her'); // den er lagt for hånd, og skal ikke rettes
       await vent(500);
-      bilde('9-rettet');
+      bilde('9-to');
       await trykk('Ferdig');
       await vent(1500);
       continue;
@@ -113,7 +113,7 @@ try {
   fs.writeFileSync(path.join(ut, 'logg.txt'), logg);
   krev('GPS, filter og satellitter er logget', tell(/^Fix,GPS,/gm) > 20 && tell(/^Okart,\d+,filter,/gm) > 20 && tell(/^Okart,\d+,sat,/gm) > 5, `${tell(/^Fix,GPS,/gm)} GPS, ${tell(/^Fix,FLP,/gm)} fused, ${tell(/^Raw,/gm)} rå, ${tell(/^Okart,\d+,gga,/gm)} gga`);
   krev('«her» er skrevet ved de kjente punktene', tell(/^Okart,\d+,her,Hav A$/gm) >= 4 && tell(/^Okart,\d+,her,Hav B$/gm) >= 2);
-  krev('steinen ble satt, dratt, og den neste rettet likt', tell(/^Okart,\d+,satt,/gm) === 2 && tell(/^Okart,\d+,plass,\d+,[-\d.E]+,[-\d.E]+,alle$/gm) >= 1 && tell(/,rettet$/gm) === 1 && tell(/^Okart,\d+,kart,/gm) === 1);
+  krev('steinen ble satt og dratt, og den neste ligger der den ble lagt', tell(/^Okart,\d+,satt,/gm) === 2 && tell(/^Okart,\d+,plass,\d+,[-\d.E]+,[-\d.E]+,alle$/gm) >= 1 && tell(/,rettet$/gm) === 0 && tell(/^Okart,\d+,kart,/gm) === 1);
   krev('alle stegene er i loggen', tell(/^Okart,\d+,oppgave,/gm) === av);
   const raa = logg.split('\n').find(l => l.startsWith('Raw,')), hode = logg.split('\n').find(l => l.startsWith('# Raw,'));
   if (raa) krev('råmålingene har like mange felt som overskriften', raa.split(',').length === hode.split(',').length, `${raa.split(',').length}`);

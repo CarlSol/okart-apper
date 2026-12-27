@@ -95,7 +95,7 @@ class Steinkart : Activity() {
         }
         for (b in listOf(knapp("Ny stein her") {
             // Midt på kartet. For telefoner uten ARCore, og når kameraet ikke får det til
-            val s = t.steiner.sett(HAAND, "Stein ${t.steiner.liste.size + 1}", k.midten(), her.feil, null, SystemClock.elapsedRealtime())
+            val s = t.steiner.sett(HAAND, "Stein ${t.steiner.liste.size + 1}", k.midten(), her.feil, null, SystemClock.elapsedRealtime(), forHaand = true)
             t.satt(s, 0)
             k.invalidate()
         }, angre, glem)) rad.addView(b, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))

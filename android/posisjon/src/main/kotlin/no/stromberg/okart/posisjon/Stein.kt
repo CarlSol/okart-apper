@@ -89,8 +89,9 @@ class Steiner {
     /** Rettingen som gjelder her og nå, eller null. */
     fun gjelder(sted: Punkt, tid: Long): Punkt? = retting?.takeIf { it.sted.til(sted) <= NAERT && tid - it.tid <= LENGE }?.d
 
-    fun sett(gruppe: Int, navn: String, satt: Punkt, feil: Double, funn: Funn?, tid: Long): Stein {
-        val r = gjelder(satt, tid)
+    /** forHaand: løperen har selv lagt den på kartet. Da ligger den der den skal, og rettes ikke. */
+    fun sett(gruppe: Int, navn: String, satt: Punkt, feil: Double, funn: Funn?, tid: Long, forHaand: Boolean = false): Stein {
+        val r = if (forHaand) null else gjelder(satt, tid)
         val s = Stein(neste++, gruppe, navn, satt, if (r == null) satt else Punkt(satt.x + r.x, satt.y + r.y), feil, funn?.hoyde, funn?.avstand, funn?.sikker ?: false)
         alle[s.id] = s
         return s

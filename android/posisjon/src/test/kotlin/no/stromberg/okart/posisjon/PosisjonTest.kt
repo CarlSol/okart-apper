@@ -389,6 +389,7 @@ class PosisjonTest {
         assertEquals(Punkt(15.0, 3.0), s.liste[0].sted)
         assertEquals("der telefonen satte den, blir stående", Punkt(10.0, 0.0), s.liste[0].satt)
         assertEquals(Punkt(24.0, 23.0), s.sett(2, "3", Punkt(20.0, 20.0), 6.0, null, 60_000).sted)
+        assertEquals("lagt på kartet for hånd", Punkt(20.0, 20.0), s.sett(0, "h", Punkt(20.0, 20.0), 6.0, null, 60_000, forHaand = true).sted)
         assertEquals("for langt unna", Punkt(500.0, 0.0), s.sett(3, "4", Punkt(500.0, 0.0), 6.0, null, 60_000).sted)
         assertEquals("for lenge siden", Punkt(20.0, 0.0), s.sett(3, "5", Punkt(20.0, 0.0), 6.0, null, 3_600_000).sted)
         assertEquals(2, s.angre().size)

@@ -107,10 +107,15 @@ class Maalskjerm : Activity() {
         }
         if (n == null) return
         // Hvert femte sekund til det er ti igjen. Da slipper skjermen å tegnes hele tiden
-        tida?.text = n.igjen?.let { ((it + 999) / 1000).let { s -> if (s > 10) (s + 4) / 5 * 5 else s } }?.let { "%d:%02d igjen".format(it / 60, it % 60) } ?: ""
+        tida?.si(n.igjen?.let { ((it + 999) / 1000).let { s -> if (s > 10) (s + 4) / 5 * 5 else s } }?.let { "%d:%02d igjen".format(it / 60, it % 60) } ?: "")
         val alder = n.alder
-        status?.text = if (n.feil == null || alder == null) "Leter etter posisjonen …" else if (alder > 5000) "Ingen ny posisjon på ${alder / 1000} sekunder." else "Telefonen sier ± ${Math.round(n.feil)} m, med ${n.satellitter} satellitter."
-        kamerastatus?.text = kamera?.status ?: ""
+        status?.si(if (n.feil == null || alder == null) "Leter etter posisjonen …" else if (alder > 5000) "Ingen ny posisjon på ${alder / 1000} sekunder." else "Telefonen sier ± ${Math.round(n.feil)} m, med ${n.satellitter} satellitter.")
+        kamerastatus?.si(kamera?.status ?: "")
+    }
+
+    /** Bare når noe er nytt, så skjermen og skjermleseren får være i ro. */
+    private fun TextView.si(t: String) {
+        if (text.toString() != t) text = t
     }
 
     private fun tegnSteg(t: MaalTjeneste, n: MaalTjeneste.Naa) {
