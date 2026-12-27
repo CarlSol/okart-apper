@@ -691,7 +691,8 @@ class TryggTest {
         assertEquals("Ikke kontakt", tittel())
         v.trygg.hjelp()
         svarene()
-        assertEquals("Ikke sendt" to "Bli der du er, og blås i fløyta.", tittel() to tekst())
+        assertEquals("Ikke sendt" to "Bli der du er. Ring treneren.", tittel() to tekst())
+        assertEquals("Uten et nummer er det ikke noe å ringe", "Bli der du er.", ord.trygg(v.trygg.tilstand().put("telefon", JSONObject.NULL)).second)
         v.nett = "ja"
         gaa(6)
         assertEquals("Sendt" to "Bli der du er.", tittel() to tekst())

@@ -95,6 +95,6 @@ test('Trygg trening: kallene og svarene er forklart, og har de samme feltene ove
 
 test('Trygg trening: tekstene sier aldri at det går bra med et barn, og «Sendt» står bare ett sted', () => {
   const tekster = Object.entries(JSON.parse(les('tekster/nb.json'))).filter(([navn]) => navn.startsWith('trygg_'));
-  for (const [navn, tekst] of tekster) assert.doesNotMatch(tekst, /\bok(ay|ei)?\b|alt bra|postflagg|år gammel|alder/i, navn);
+  for (const [navn, tekst] of tekster) assert.doesNotMatch(tekst, /\bok(ay|ei)?\b|alt bra|postflagg|fløyt|år gammel|alder/i, navn);
   assert.deepEqual(tekster.filter(([, tekst]) => tekst.startsWith('Sendt')).map(([navn]) => navn), ['trygg_hjelp_sendt']);
 });

@@ -472,7 +472,7 @@ fun Ord.trygg(t: JSONObject, navnene: Boolean = false): Pair<String, String> {
     val hjelp = t.tekst("hjelp")
     return when {
         t.getString("hva") == "slutt" -> t.getString("grunn").let { g -> if (g == "nei" || g == "fjernet") gi("trygg_$g") to gi("trygg_${g}_tekst") else gi("trygg_ferdig") to gi("trygg_ferdig_tekst") }
-        hjelp != null -> gi("trygg_hjelp_$hjelp") to gi(if (hjelp == "ikke") "trygg_blas" else "trygg_bli")
+        hjelp != null -> gi("trygg_hjelp_$hjelp") to gi(if (hjelp == "ikke" && t.tekst("telefon") != null) "trygg_bli_ring" else "trygg_bli") // uten et nummer kan ikke barnet ringe
         t.getString("hva") == "hvil" -> gi("trygg_inne") to gi("trygg_inne_tekst")
         t.getString("hva") == "vent" -> gi("trygg_navn", "navn" to t.tekst("navn").orEmpty()) to gi(if (t.getString("gps") == "av") "trygg_av" else if (t.getBoolean("kontakt")) "trygg_navn_tekst" else "trygg_vent_borte")
         !t.getBoolean("kontakt") -> gi("trygg_borte") to gi("trygg_ser_ikke")

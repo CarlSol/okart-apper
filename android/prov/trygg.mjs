@@ -209,7 +209,7 @@ await del('Hjelp uten dekning', async () => {
   await holdInne(2600);
   await til('«Ikke sendt»', () => staar('Ikke sendt'), 15);
   bilde('04-ikke-sendt');
-  skal('uten dekning står det «Ikke sendt», hva barnet skal gjøre, og «Ring treneren»', !!staar('Bli der du er, og blås i fløyta.') && !!staar('Ring treneren') && !staar('Sendt') && varselet().some(v => v.startsWith('Ikke sendt')), skjerm().map(q => q.tekst).filter(Boolean).join(' | '));
+  skal('uten dekning står det «Ikke sendt», hva barnet skal gjøre, og «Ring treneren»', !!staar('Bli der du er. Ring treneren.') && !!staar('Telefonen prøver igjen hele tiden.') && !!staar('Ring treneren') && !staar('Sendt') && varselet().some(v => v.startsWith('Ikke sendt')), skjerm().map(q => q.tekst).filter(Boolean).join(' | '));
   const ring = staar('Ring treneren'); sh(`input tap ${ring.x} ${ring.y}`); await vent(4000); bilde('05-ring');
   const oppe = prov('dumpsys activity activities').match(/(?:topResumedActivity|mResumedActivity)[^\n]*/)?.[0] ?? '';
   skal('«Ring treneren» åpner telefonappen, og ringer ikke selv', /dial/i.test(oppe) && !/mCallState=[12]/.test(prov('dumpsys telephony.registry')), oppe.match(/u0 (\S+)/)?.[1]);
