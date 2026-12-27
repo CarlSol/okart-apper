@@ -118,7 +118,7 @@ class MaalTjeneste : Service() {
     @SuppressLint("MissingPermission") // skjermen starter ikke målingen før den har lov
     private fun begynn() {
         vekker = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "okart:maal").apply { acquire(5 * 3600_000L) }
-        val fil = File(mappe(this), SimpleDateFormat("yyyy-MM-dd HHmm", Locale.ROOT).format(Date()) + ".txt")
+        val fil = File(mappe(this), SimpleDateFormat("yyyy-MM-dd HHmm", Locale.ROOT).format(Date()) + (if (steg.size == 1) LOGG else ".txt"))
         try {
             ut = fil.bufferedWriter()
         } catch (e: IOException) {
@@ -178,7 +178,7 @@ class MaalTjeneste : Service() {
 
     private val tida = Runnable {
         getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createOneShot(400, VibrationEffect.DEFAULT_AMPLITUDE))
-        ga(nr + 1)
+        if (steg.getOrNull(nr)?.videre != false) ga(nr + 1)
     }
 
     fun neste() = haand.post { ga(nr + 1) }
@@ -386,6 +386,9 @@ class MaalTjeneste : Service() {
             venter = steg to kjente
             ctx.startForegroundService(Intent(ctx, MaalTjeneste::class.java))
         }
+
+        /** Slutten på navnet til en logg uten tur. */
+        const val LOGG = " logg.txt"
 
         fun mappe(ctx: Context) = File(ctx.filesDir, "maal").apply { mkdirs() }
 

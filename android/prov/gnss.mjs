@@ -62,7 +62,7 @@ try {
   await trykk('Her er B');
   krev('B oppå A blir ikke godtatt', skjerm().some(q => /for nær A/.test(q.tekst)));
   await trykk('Greit');
-  sh('input swipe 540 1000 600 1000 800');
+  sh('input swipe 540 1000 640 1000 800');
   await vent(1000);
   await trykk('Her er B');
   bilde('1c-valgt');
@@ -143,6 +143,47 @@ try {
   if (raa) krev('råmålingene har like mange felt som overskriften', raa.split(',').length === hode.split(',').length, `${raa.split(',').length}`);
   else si('emulatoren gir ingen råmålinger. Det må prøves på en telefon');
   krev('tjenesten er borte etterpå', !/MaalTjeneste/.test(prov(`dumpsys activity services ${ID}`)));
+  // Loggen: skal ligge der selv om appen stoppes midt i, og ikke forveksles med turen
+  await trykk('Stå stille og logg');
+  await trykk('Et sted jeg ikke vet nøyaktig');
+  await vent(4000);
+  bilde('10-logg');
+  sh('input keyevent 223');
+  await vent(12_000);
+  sh(`am force-stop ${ID}`);
+  sh('input keyevent 224');
+  await vent(1000);
+  prov('wm dismiss-keyguard');
+  const loggfil = sh(`ls ${mappe}/files/maal/`).split('\n').find(q => / logg\.txt/.test(q)) ?? '', innhold = loggfil && adb('shell', `cat '${mappe}/files/maal/${loggfil.trim()}'`).toString();
+  krev('loggen gikk med skjermen av, og er der etter at appen ble stoppet', (innhold.match(/^Fix,GPS,/gm) ?? []).length >= 8, `${(innhold.match(/^Fix,GPS,/gm) ?? []).length} GPS, ${(innhold.match(/^Raw,/gm) ?? []).length} rå`);
+
+  // Kartet i Norge, og en brettbar telefon lukket og åpen (omtrentlige mål)
+  sh(`am start -W -n ${ID}/${KODE}.Maalskjerm`);
+  await vent(2500);
+  await trykk('Velg A og B på nytt (Gran)');
+  await trykk('Søk');
+  sh("input text 'Galdhopiggen'");
+  await vent(800);
+  await trykk('Søk');
+  await vent(6000);
+  const treff = skjerm().find(q => /^Galdhøpiggen/.test(q.tekst));
+  krev('søket fant stedet', !!treff);
+  if (treff) sh(`input tap ${treff.x} ${treff.y}`);
+  await vent(10_000);
+  bilde('11-kart-norge');
+  for (const [navn, maal, tett] of [['lukket', '1080x2520', 440], ['apen', '1968x2184', 374]]) {
+    sh(`wm size ${maal}`);
+    sh(`wm density ${tett}`);
+    await vent(8000);
+    bilde(`12-kart-${navn}`);
+    krev(`kartet er med når telefonen er ${navn}`, skjerm().some(q => q.tekst === 'Her er A'));
+  }
+  sh(`am start -W -n ${ID}/${KODE}.Maalskjerm`);
+  sh('input keyevent 4');
+  await vent(3000);
+  bilde('13-forside-apen');
+  sh('wm size reset');
+  sh('wm density reset');
 } finally {
   clearInterval(gps);
   fs.writeFileSync(path.join(ut, 'logcat.txt'), adb('logcat', '-d').toString().split('\n').filter(l => /AndroidRuntime|okart/i.test(l)).slice(-2000).join('\n'));

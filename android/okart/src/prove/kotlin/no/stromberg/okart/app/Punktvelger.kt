@@ -63,6 +63,7 @@ class Punktvelger : Activity() {
     private val husk by lazy { getSharedPreferences("maal", Context.MODE_PRIVATE) }
     private val telefon by lazy { Telefon(this) }
     private val sted by lazy { intent.getStringExtra(STED) ?: "Gran" }
+    private val ett by lazy { intent.getBooleanExtra(ETT, false) }
     private lateinit var kart: Velgkart
     private lateinit var om: TextView
     private lateinit var velg: Button
@@ -120,7 +121,7 @@ class Punktvelger : Activity() {
         setContentView(alt)
         lyseIkoner(resources)
         val sist = husk.getString("kartsted", null)?.split(' ')?.mapNotNull { it.toDoubleOrNull() }
-        if (sist?.size == 2) kart.vis(Grader(sist[0], sist[1]), 17.0) else {
+        if (sist?.size == 2) kart.vis(Grader(sist[0], sist[1]), 18.0) else {
             kart.vis(Grader(11.0, 61.0), 6.0)
             folger = true
         }
@@ -149,7 +150,7 @@ class Punktvelger : Activity() {
             kart.meg = g to l.accuracy.toDouble()
             if (!folger) return
             folger = false
-            kart.vis(g, 18.0)
+            kart.vis(g, NAER)
         }
 
         override fun onProviderDisabled(provider: String) = Unit
@@ -165,7 +166,10 @@ class Punktvelger : Activity() {
         val (fa, fb) = a to b
         if (fa == null) {
             om.text = "$sted: Dra kartet til et sikkert punkt ligger under krysset. Et smalt stikryss eller en stor stein er bra."
-            velg.text = "Her er A"
+            velg.text = if (ett) "Her ligger telefonen" else "Her er A"
+        } else if (ett) {
+            om.text = "$sted: Punktet er valgt."
+            velg.text = "Lagre punktet"
         } else if (fb == null) {
             om.text = "$sted: Dra kartet til et annet sikkert punkt, 10 til 20 meter fra A."
             velg.text = "Her er B"
@@ -177,8 +181,8 @@ class Punktvelger : Activity() {
 
     private fun velg() {
         val fa = a
-        if (fa != null && b != null) return lagre()
-        if (kart.nivaa < 17) return si("Zoom inn først, så punktet blir nøyaktig.")
+        if (fa != null && (b != null || ett)) return lagre()
+        if (kart.nivaa < 17.5) return si("Zoom inn først, så punktet blir nøyaktig.")
         val her = kart.midten()
         if (fa == null) {
             a = her
@@ -197,10 +201,12 @@ class Punktvelger : Activity() {
     }
 
     private fun lagre() {
-        val (fa, fb) = (a ?: return) to (b ?: return)
-        val andre = (husk.getString("kjente", "") ?: "").lines().filter { it.isNotBlank() && it.substringBefore(';').trim() !in listOf("$sted A", "$sted B") }
-        val nye = listOf("A" to fa, "B" to fb).map { (n, g) -> String.format(Locale.ROOT, "%s %s; %.8f; %.8f", sted, n, g.lat, g.lon) }
-        husk.edit().putString("kjente", (andre + nye).joinToString("\n")).putString("kartsted", "${fa.lon} ${fa.lat}").apply()
+        val fa = a ?: return
+        val nye = (if (ett) listOf(sted to fa) else listOf("$sted A" to fa, "$sted B" to (b ?: return))).associate { it }
+        val andre = (husk.getString("kjente", "") ?: "").lines().filter { it.isNotBlank() && it.substringBefore(';').trim() !in nye }
+        val linjer = nye.map { (n, g) -> String.format(Locale.ROOT, "%s; %.8f; %.8f", n, g.lat, g.lon) }
+        husk.edit().putString("kjente", (andre + linjer).joinToString("\n")).putString("kartsted", "${fa.lon} ${fa.lat}").apply()
+        if (ett) return finish()
         velg.isEnabled = false
         om.text = "Lagrer terrenget til turen …"
         thread {
@@ -216,7 +222,7 @@ class Punktvelger : Activity() {
     private fun hitJegEr() {
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 1)
         val m = kart.meg
-        if (m != null) return kart.vis(m.first, 18.0)
+        if (m != null) return kart.vis(m.first, NAER)
         folger = true
         si("Telefonen leter etter posisjonen. Kartet flytter seg når den er funnet.")
     }
@@ -277,8 +283,11 @@ class Punktvelger : Activity() {
 
     companion object {
         private const val STED = "sted"
+        private const val ETT = "ett"
+        private const val NAER = 19.0
 
-        fun aapne(ctx: Context, sted: String) = Intent(ctx, Punktvelger::class.java).putExtra(STED, sted)
+        /** ett: bare ett punkt skal velges, og det heter det samme som stedet. */
+        fun aapne(ctx: Context, sted: String, ett: Boolean = false) = Intent(ctx, Punktvelger::class.java).putExtra(STED, sted).putExtra(ETT, ett)
     }
 }
 
@@ -465,7 +474,7 @@ class Velgkart(ctx: Context) : View(ctx) {
     }
 
     private fun hent(lag: String, z: Int, x: Int, y: Int, fil: File): Bitmap? {
-        if (fil.exists()) BitmapFactory.decodeFile(fil.path)?.let { return it }
+        if (fil.exists()) BitmapFactory.decodeFile(fil.path)?.let { return paaHvitt(it) }
         val url = if (lag == "t") "https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/$z/$y/$x.png"
         else "https://wms.geonorge.no/skwms1/wms.hoyde-dtm-nhm-25833?service=WMS&version=1.3.0&request=GetMap&layers=NHM_DTM_25833:skyggerelieff&styles=&crs=EPSG:3857&format=image/png&width=256&height=256&bbox=" + Merkator.kanter(z, x, y).joinToString(",") { String.format(Locale.ROOT, "%.4f", it) }
         val b = hentBytes(url, "image/png") ?: return null
@@ -475,7 +484,18 @@ class Velgkart(ctx: Context) : View(ctx) {
         } catch (e: IOException) {
             fil.delete() // full telefon. Bildet kan fortsatt vises
         }
-        return bilde
+        return paaHvitt(bilde)
+    }
+
+    /** Utenfor dekningen er flisene gjennomsiktige. Uten hvitt under blir de svarte når kartet legges over terrenget. */
+    private fun paaHvitt(b: Bitmap): Bitmap {
+        if (!b.hasAlpha()) return b
+        val ut = Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888)
+        Canvas(ut).apply {
+            drawColor(Color.WHITE)
+            drawBitmap(b, 0f, 0f, null)
+        }
+        return ut
     }
 
     @SuppressLint("ClickableViewAccessibility") // et kart som dras i. Zoom, søk og posisjon er vanlige knapper

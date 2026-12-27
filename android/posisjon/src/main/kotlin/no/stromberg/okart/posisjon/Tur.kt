@@ -1,7 +1,7 @@
 package no.stromberg.okart.posisjon
 
-/** Ett steg på turen. sekunder er hvor lenge det varer av seg selv, eller null når løperen selv sier fra. full: «full måling» på. kamera: kameraet kan være framme. */
-data class Steg(val slag: String, val navn: String, val tittel: String, val tekst: String, val sekunder: Int? = null, val full: Boolean = true, val kamera: Boolean = false)
+/** Ett steg på turen. sekunder er hvor lenge det varer av seg selv, eller null når løperen selv sier fra. full: «full måling» på. kamera: kameraet kan være framme. videre: går til neste steg når tiden er ute. */
+data class Steg(val slag: String, val navn: String, val tittel: String, val tekst: String, val sekunder: Int? = null, val full: Boolean = true, val kamera: Boolean = false, val videre: Boolean = true)
 
 /** Den felles turen: kjente punkter, steiner og en runde to ganger. Appen viser ett steg om gangen. */
 object Tur {
@@ -40,6 +40,9 @@ object Tur {
         for (n in 1..2) ut += Steg("runde", "runde $n", "Gå runden, gang $n av 2", if (n == 1) "Gå fra $s A, forbi steinene og $s B, og tilbake. Husk hvor du går. Trykk når du er tilbake." else "Gå nøyaktig den samme veien. Trykk når du er tilbake.")
         return ut
     }
+
+    /** Telefonen ligger i ro og logger til noen trykker stopp. Tjue minutter er nok til å regne ut stedet på nytt etterpå. */
+    fun logg(navn: String): List<Steg> = listOf(Steg("staa", navn, "La telefonen ligge i ro", "Legg den fritt, med skjermen opp, og gå et stykke unna. Skjermen kan være av. Stopp når tiden er ute, eller la den gå lenger.", 1200, videre = false))
 
     /** Så lenge stegene varer til sammen når det går greit å gå mellom dem, i minutter. */
     fun minutter(l: List<Steg>): Int = l.sumOf { it.sekunder ?: when (it.slag) { "runde" -> 240; "baand" -> 840; "pek" -> 240; "omraade" -> 150; else -> 60 } } / 60

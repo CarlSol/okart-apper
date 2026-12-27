@@ -112,7 +112,7 @@ class Maalskjerm : Activity() {
         }
         if (n == null) return
         // Hvert femte sekund til det er ti igjen. Da slipper skjermen å tegnes hele tiden
-        tida?.si(n.igjen?.let { ((it + 999) / 1000).let { s -> if (s > 10) (s + 4) / 5 * 5 else s } }?.let { "%d:%02d igjen".format(it / 60, it % 60) } ?: "")
+        tida?.si(if (n.igjen == 0L) "Tiden er ute" else n.igjen?.let { ((it + 999) / 1000).let { s -> if (s > 10) (s + 4) / 5 * 5 else s } }?.let { "%d:%02d igjen".format(it / 60, it % 60) } ?: "")
         val alder = n.alder
         status?.si(if (n.feil == null || alder == null) "Leter etter posisjonen …" else if (alder > 5000) "Ingen ny posisjon på ${alder / 1000} sekunder." else "Telefonen sier ± ${Math.round(n.feil)} m, med ${n.satellitter} satellitter.")
         kamerastatus?.si(kamera?.status ?: "")
@@ -129,12 +129,16 @@ class Maalskjerm : Activity() {
             tekst("Starter …", 26f, true)
             return
         }
-        tekst("Steg ${n.nr} av ${n.av}")
+        if (n.av > 1) tekst("Steg ${n.nr} av ${n.av}")
         tekst("Nå: ${s.tittel.replaceFirstChar { it.lowercase() }}", 30f, true)
         tekst(s.tekst, 20f)
         tida = tekst("", 40f, true)
         status = tekst("")
         val nr = n.nr
+        if (!s.videre) {
+            knapp("Stopp og lagre") { AlertDialog.Builder(this).setMessage("Vil du stoppe målingen?").setPositiveButton("Stopp") { _, _ -> t.slutt() }.setNegativeButton("Fortsett", null).show() }
+            return
+        }
         if (s.sekunder == null) knapp("Jeg er der. Neste") { videre(t, nr) } else knapp("Hopp over dette steget", false) { videre(t, nr) }
         if (kamera != null) {
             kamerastatus = tekst("")
@@ -173,7 +177,7 @@ class Maalskjerm : Activity() {
         status = null
         kamerastatus = null
         tekst("Mål nøyaktighet", 28f, true)
-        val fil = filer().firstOrNull()
+        val fil = filer().firstOrNull { !it.name.endsWith(MaalTjeneste.LOGG) }
         if (fil != null) {
             tekst("Siste tur: ${fil.nameWithoutExtension}", 20f, true)
             val steiner = Tur.steiner(kjente())
@@ -183,16 +187,14 @@ class Maalskjerm : Activity() {
             }
             knapp("Regn ut resultatet") { regn(fil) }
             resultatet?.forEach { if (it.startsWith("## ")) tekst(it.drop(3), 20f, true) else tekst(it) }
-            tekst("Filen viser hvor du har gått. Den blir på telefonen til du selv lagrer eller deler den. Ikke legg den ut åpent.")
-            knapp("Lagre og del filen", false) { lagre(fil) }
-            knapp("Slett turen", false) {
-                AlertDialog.Builder(this).setMessage("Vil du slette denne turen for godt?").setPositiveButton("Slett") { _, _ ->
-                    fil.delete()
-                    husk.edit().remove("baand").apply()
-                    resultatet = null
-                    viser = ""
-                }.setNegativeButton("Behold", null).show()
+            filknapper(fil, "turen") {
+                husk.edit().remove("baand").apply()
+                resultatet = null
             }
+        }
+        filer().firstOrNull { it.name.endsWith(MaalTjeneste.LOGG) }?.let {
+            tekst("Siste logg: ${it.name.removeSuffix(MaalTjeneste.LOGG)}, ${it.length() / 1_000_000} MB", 20f, true)
+            filknapper(it, "loggen") {}
         }
         tekst("Ny tur", 20f, true)
         val valg = RadioGroup(this)
@@ -218,6 +220,9 @@ class Maalskjerm : Activity() {
             knapp(if (klar) "Velg A og B på nytt ($s)" else "Velg A og B på kartet ($s)", !klar) { startActivity(Punktvelger.aapne(this, s)) }
         }
         knapp("Start turen") { start() }
+        tekst("Logg til etterregning", 20f, true)
+        tekst("Telefonen ligger i ro og logger alt GPS-en ser, helst i 20 minutter. Stedet kan regnes ut på nytt etterpå. En telefon til kan ligge på et kjent punkt i åpent lende samtidig, som målestasjon.")
+        knapp("Stå stille og logg", false, ::startLogg)
         tekst("Om", 20f, true)
         tekst("Hver tur logges i en fil på telefonen: posisjonen, satellittene, skritt og lufttrykk. Kameraet brukes bare når du selv slår det på, og ingen bilder lagres. Når du ser på kartet eller søker, får Kartverket vite hvilket område det gjelder. Kart og terreng: © Kartverket, CC BY 4.0.")
         tekst("Denne appen bruker Google Play-tjenester for AR (ARCore), som leveres av Google og er underlagt Googles personvernregler og vilkår.")
@@ -233,15 +238,45 @@ class Maalskjerm : Activity() {
     /** Punktene som er valgt på kartet, for stedene på turen. */
     private fun kjente(): List<Kjent> = (husk.getString("kjente", "") ?: "").lines().mapNotNull(Kjent::les).filter { it.navn.dropLast(2) in steder() }.sortedBy { steder().indexOf(it.navn.dropLast(2)) }
 
+    private fun filknapper(fil: File, hva: String, slettet: () -> Unit) {
+        tekst("Filen viser hvor du har vært. Den blir på telefonen til du selv lagrer eller deler den. Ikke legg den ut åpent.")
+        knapp("Lagre og del $hva", false) { lagre(fil) }
+        knapp("Slett $hva", false) {
+            AlertDialog.Builder(this).setMessage("Vil du slette $hva for godt?").setPositiveButton("Slett") { _, _ ->
+                fil.delete()
+                slettet()
+                viser = ""
+            }.setNegativeButton("Behold", null).show()
+        }
+    }
+
+    /** Alle punktene som er valgt, også for andre steder enn dem på turen. */
+    private fun startLogg() {
+        if (!lov(::startLogg)) return
+        val alle = (husk.getString("kjente", "") ?: "").lines().mapNotNull(Kjent::les)
+        val valg = alle.map { it.navn } + listOf("Velg et punkt på kartet", "Et sted jeg ikke vet nøyaktig")
+        AlertDialog.Builder(this).setTitle("Hvor ligger telefonen?").setItems(valg.toTypedArray()) { _, i ->
+            if (i == alle.size) startActivity(Punktvelger.aapne(this, "Målestasjon", ett = true)) else MaalTjeneste.start(this, Tur.logg(alle.getOrNull(i)?.navn ?: "ukjent sted"), listOfNotNull(alle.getOrNull(i)))
+        }.setNegativeButton("Avbryt", null).show()
+    }
+
+    private var etterLov: () -> Unit = {}
+
+    /** Har appen lovene den trenger? Ellers spørres det, og gjor kjøres når svaret er ja. */
+    private fun lov(gjor: () -> Unit): Boolean {
+        val vil = listOfNotNull(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACTIVITY_RECOGNITION.takeIf { Build.VERSION.SDK_INT >= 29 }, Manifest.permission.POST_NOTIFICATIONS.takeIf { Build.VERSION.SDK_INT >= 33 })
+        if (har(Manifest.permission.ACCESS_FINE_LOCATION) && (vil.all(::har) || husk.getBoolean("spurt", false))) return true
+        husk.edit().putBoolean("spurt", true).apply()
+        etterLov = gjor
+        requestPermissions(vil.toTypedArray(), LOV)
+        return false
+    }
+
     private fun start() {
         val k = kjente()
         val mangler = steder().filter { s -> k.count { it.navn.dropLast(2) == s } < 2 }
         if (mangler.isNotEmpty()) return si("Velg A og B på kartet for ${mangler.joinToString(" og ")} først.")
-        val vil = listOfNotNull(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACTIVITY_RECOGNITION.takeIf { Build.VERSION.SDK_INT >= 29 }, Manifest.permission.POST_NOTIFICATIONS.takeIf { Build.VERSION.SDK_INT >= 33 })
-        if (!har(Manifest.permission.ACCESS_FINE_LOCATION) || vil.any { !har(it) && !husk.getBoolean("spurt", false) }) {
-            husk.edit().putBoolean("spurt", true).apply()
-            return requestPermissions(vil.toTypedArray(), LOV)
-        }
+        if (!lov(::start)) return
         resultatet = null
         husk.edit().remove("baand").apply()
         MaalTjeneste.start(this, Tur.lag(k), k)
@@ -253,7 +288,7 @@ class Maalskjerm : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (permissions.isEmpty()) return // spørsmålet ble avbrutt
         if (requestCode == LOV) {
-            if (har(Manifest.permission.ACCESS_FINE_LOCATION)) start() else si("Appen trenger nøyaktig posisjon for å måle. Gi den lov i innstillingene til telefonen.")
+            if (har(Manifest.permission.ACCESS_FINE_LOCATION)) etterLov() else si("Appen trenger nøyaktig posisjon for å måle. Gi den lov i innstillingene til telefonen.")
         } else if (requestCode == LOV_KAMERA) {
             if (har(Manifest.permission.CAMERA)) startKamera(true) else si("Turen går fint uten kamera.")
         }

@@ -33,7 +33,7 @@
         <!-- «Mål nøyaktighet», med sitt eget ikon -->
         <activity
             android:name=".Maalskjerm"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density"
             android:exported="true"
             android:label="O-kart mål nøyaktighet"
             android:launchMode="singleTask"
@@ -46,20 +46,20 @@
         </activity>
         <activity
             android:name=".Punktvelger"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density"
             android:exported="false"
             android:label="Velg A og B på kartet"
             android:taskAffinity=".maal" />
         <activity
             android:name=".Steinkamera"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density"
             android:exported="false"
             android:label="Pek ut steiner"
             android:screenOrientation="portrait"
             android:taskAffinity=".maal" />
         <activity
             android:name=".Steinkart"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density"
             android:exported="false"
             android:label="Steinene på kartet"
             android:taskAffinity=".maal" />
