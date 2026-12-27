@@ -242,11 +242,11 @@ await del('Hjelp uten dekning', async () => {
   skal('noe legger seg over: «Telefonen avbrøt», og ingen hjelp', hjelpen() === 0 && /^avbrutt/.test(knappen()) && !!staar('Telefonen avbrøt'), knappen());
   await til('knappen er som før', () => staar('Jeg trenger hjelp'), 15);
   // Tastatur, som er det samme som skjermleser gjør: et spørsmål først, og «Nei» er valgt
-  const valgt = ord => { skjerm(); return new RegExp(`text="${ord}[^>]*? focused="true"`).test(prov('cat /sdcard/skjerm.xml')); };
+  const valgt = ord => { skjerm(); return new RegExp(`text="${ord}[^>]*? focused="true"`, 'i').test(prov('cat /sdcard/skjerm.xml')); };
   for (let i = 0; i < 8 && !valgt('Jeg trenger hjelp'); i++) { sh('input keyevent 61'); await vent(400); } // «Ring treneren» kan komme først
   sh('input keyevent 66'); await vent(1500);
   bilde('03d-sporsmaalet');
-  const spurt = valgt('Nei') && !!staar('Trenger du hjelp?') && !!staar('Ja, jeg trenger hjelp');
+  const spurt = valgt('Nei') && !!staar('Trenger du hjelp?') && skjerm().some(q => /^ja, jeg trenger hjelp$/i.test(q.tekst)); // Android kan vise knappene med store bokstaver
   sh('input keyevent 66'); await vent(1500);
   skal('uten å holde kommer spørsmålet, og «Nei» er valgt fra før', spurt && !staar('Trenger du hjelp?') && hjelpen() === 0, `${spurt ? '' : skjerm().map(q => q.tekst).filter(Boolean).join(' | ')} h ${hjelpen()}`);
   prov(`echo '8500 4000' > ${travel}; chmod 644 ${travel}`);
