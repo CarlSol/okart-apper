@@ -17,7 +17,9 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
     var maaSpoerre: Bool { return HKHealthStore.isHealthDataAvailable() && status == .notDetermined }
     var nei: Bool { return !HKHealthStore.isHealthDataAvailable() || status == .sharingDenied || spurt && status == .notDetermined }
     private var spurt = false // lukker løperen spørsmålet uten å svare, er det et nei for denne gang
-    var gaar: Bool { return okt?.state == .running }
+    private var tilstand: [ObjectIdentifier: HKWorkoutSessionState] = [:] // det øktene har meldt. Å spørre en økt som henger, låser appen
+    private var starter = false
+    var gaar: Bool { return okt.map { tilstand[ObjectIdentifier($0)] == .running } ?? false }
 
     func spoer() async {
         guard maaSpoerre else { return }
@@ -33,7 +35,7 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
     }
 
     var puls: Int? {
-        guard let q = bygger?.statistics(for: HKQuantityType(.heartRate))?.mostRecentQuantity() else { return nil }
+        guard gaar, hel, let q = bygger?.statistics(for: HKQuantityType(.heartRate))?.mostRecentQuantity() else { return nil }
         return Int(q.doubleValue(for: .count().unitDivided(by: .minute())).rounded())
     }
 
@@ -44,37 +46,62 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
         return o
     }
 
+    /// Kall som venter på Helse, gjøres aldri på hovedtråden. Henger ett av dem, skal løperen ikke merke det.
+    private static func ute<T>(_ sekunder: Double, _ gjor: @escaping @Sendable () throws -> T) async throws -> T {
+        return try await innen(sekunder) {
+            try await withCheckedThrowingContinuation { (c: CheckedContinuation<T, any Error>) in
+                DispatchQueue.global(qos: .userInitiated).async { c.resume(with: Result { try gjor() }) }
+            }
+        }
+    }
+
     /// Svarer false når klokka ikke lar appen ha en økt.
     func start(_ tur: String, _ fra: Int64, videre: Bool) async -> Bool {
-        guard HKHealthStore.isHealthDataAvailable(), !gaar else { return gaar }
-        if videre, okt == nil, let gammel = try? await innen(8, { try await self.helse.recoverActiveWorkoutSession() }) { // appen krasjet, men klokka holdt økten i gang
-            okt = gammel
-            bygger = gammel.associatedWorkoutBuilder()
-            hel = abs((bygger?.startDate?.timeIntervalSince1970 ?? 0) - Double(fra) / 1000) < 5
-            gammel.delegate = self
-            bygger?.dataSource = HKLiveWorkoutDataSource(healthStore: helse, workoutConfiguration: gammel.workoutConfiguration)
-            if gammel.state == .running { return true }
+        guard HKHealthStore.isHealthDataAvailable(), !gaar, !starter else { return gaar }
+        starter = true
+        defer { starter = false }
+        let helse = helse, oppsett = oppsett
+        if videre, okt == nil, let gammel = try? await innen(8, { try await helse.recoverActiveWorkoutSession() }) { // appen krasjet, men klokka holdt økten i gang
+            let q = try? await Okt.ute(4) { () -> (HKLiveWorkoutBuilder, HKWorkoutSessionState, Date?) in
+                let b = gammel.associatedWorkoutBuilder()
+                gammel.delegate = self
+                b.dataSource = HKLiveWorkoutDataSource(healthStore: helse, workoutConfiguration: gammel.workoutConfiguration)
+                return (b, gammel.state, b.startDate)
+            }
+            if let q {
+                okt = gammel
+                bygger = q.0
+                tilstand[ObjectIdentifier(gammel)] = q.1
+                hel = abs((q.2?.timeIntervalSince1970 ?? 0) - Double(fra) / 1000) < 5
+                if q.1 == .running { return true }
+            }
         }
         kast()
+        let forSent = Flagg()
         do {
-            let ny = try HKWorkoutSession(healthStore: helse, configuration: oppsett)
-            let b = ny.associatedWorkoutBuilder()
-            b.dataSource = HKLiveWorkoutDataSource(healthStore: helse, workoutConfiguration: oppsett)
-            ny.delegate = self
+            let start = Date()
+            let (ny, b) = try await Okt.ute(8) { () -> (HKWorkoutSession, HKLiveWorkoutBuilder) in
+                let ny = try HKWorkoutSession(healthStore: helse, configuration: oppsett)
+                let b = ny.associatedWorkoutBuilder()
+                b.dataSource = HKLiveWorkoutDataSource(healthStore: helse, workoutConfiguration: oppsett)
+                ny.delegate = self
+                ny.startActivity(with: start)
+                if forSent.paa { Okt.slipp(ny, b) } // ingen venter på den lenger
+                return (ny, b)
+            }
             okt = ny
             bygger = b
-            let start = Date()
-            ny.startActivity(with: start)
             do {
                 try await innen(8) {
                     try await b.beginCollection(at: start)
                     try await b.addMetadata(Okt.merket(tur))
                 }
                 if okt === ny { hel = !videre }
-            } catch is Treg { siste = "treg start" } // økten går likevel. Turen lages da av det appen selv vet
+            } catch is Treg { siste = "treg start" } // turen lages da av det appen selv vet
             for _ in 0..<30 where !gaar && okt === ny { try? await Task.sleep(for: .milliseconds(100)) }
             return gaar // kom økten aldri i gang, må posisjonen holde appen våken med armen nede
         } catch {
+            forSent.paa = true
             siste = "\(error)"
             kast()
             return false
@@ -82,9 +109,9 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
     }
 
     func kast() {
-        okt?.delegate = nil
         if okt != nil || bygger != nil { steg("kaster økten") }
         Okt.slipp(okt, bygger)
+        if let okt { tilstand[ObjectIdentifier(okt)] = nil }
         okt = nil
         bygger = nil
         hel = false
@@ -97,6 +124,7 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
             #if DEBUG
             if Prove.henger { Thread.sleep(forTimeInterval: 90) }
             #endif
+            if b != nil { o?.delegate = nil }
             b?.discardWorkout() // før økten avsluttes, ellers kan klokka lagre den selv
             o?.end()
         }
@@ -129,12 +157,16 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
     /// Lagrer turen med én runde per post, og sporet når løperen har sagt ja til det også.
     /// Merket er det samme hver gang. Kommer to forsøk fram, beholder Helse bare det ene.
     func skriv(_ tur: Tur) async -> Lagresvar {
-        guard status == .sharingAuthorized else { siste = "ikke lov"; return .ikkeLov }
+        let helse = helse
+        steg("spør om lov")
+        guard let lov = try? await Okt.ute(Okt.kort, { helse.authorizationStatus(for: HKObjectType.workoutType()) }) else { siste = "svarer ikke"; return .feil }
+        guard lov == .sharingAuthorized else { siste = "ikke lov"; return .ikkeLov }
         let levende = hel ? bygger : nil, gammel = okt
         if levende == nil { kast() } // økten ble avbrutt, for eksempel fordi klokka gikk tom. Da lages turen av det appen selv vet
         okt = nil
         bygger = nil
         hel = false
+        defer { if let gammel { tilstand[ObjectIdentifier(gammel)] = nil } }
         var ferdig: Klar?
         if let levende, let gammel {
             do {
@@ -142,11 +174,9 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
             } catch { // økten henger av og til her. Ingenting er skrevet ennå, så turen lages på nytt av det appen selv vet
                 siste = "\(error)"
                 steg("økten henger: \(error)")
-                gammel.delegate = nil
                 Okt.slipp(gammel, levende)
             }
         }
-        defer { if ferdig?.levende == true { gammel?.delegate = nil } }
         do {
             let q: Klar
             if let ferdig { q = ferdig } else { q = try await lagSelv(tur) }
@@ -173,14 +203,15 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
     private struct Klar { let b: HKWorkoutBuilder; let runder: Int; let levende: Bool }
 
     private func avslutt(_ gammel: HKWorkoutSession, _ b: HKLiveWorkoutBuilder, _ tur: Tur) async throws -> Klar {
-        steg("avslutter økten, som er i \(gammel.state.rawValue)")
+        let hvem = ObjectIdentifier(gammel)
+        steg("avslutter økten, som er i \(tilstand[hvem]?.rawValue ?? -1)")
         #if DEBUG
         if Prove.henger, !Prove.hengt { Prove.hengt = true; throw Treg() }
         #endif
-        if gammel.state != .ended { Okt.slipp(gammel, nil) }
-        for _ in 0..<40 where gammel.state != .ended { try? await Task.sleep(for: .milliseconds(100)) }
-        steg("økten er i \(gammel.state.rawValue)")
-        guard gammel.state == .ended else { throw Treg() } // lagres den før den er avsluttet, svarer Helse av og til aldri
+        if tilstand[hvem] != .ended { Okt.slipp(gammel, nil) }
+        for _ in 0..<40 where tilstand[hvem] != .ended { try? await Task.sleep(for: .milliseconds(100)) }
+        steg("økten er i \(tilstand[hvem]?.rawValue ?? -1)")
+        guard tilstand[hvem] == .ended else { throw Treg() } // lagres den før den er avsluttet, svarer Helse av og til aldri
         return try await innen(Okt.kort) { try await self.fyll(b, tur, true) }
     }
 
@@ -226,7 +257,11 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
     }
 
     nonisolated func workoutSession(_ s: HKWorkoutSession, didChangeTo ny: HKWorkoutSessionState, from foer: HKWorkoutSessionState, date: Date) {
-        Task { @MainActor in steg("økten går fra \(foer.rawValue) til \(ny.rawValue)") }
+        let hvem = ObjectIdentifier(s)
+        Task { @MainActor in
+            tilstand[hvem] = ny
+            steg("økten går fra \(foer.rawValue) til \(ny.rawValue)")
+        }
     }
     nonisolated func workoutSession(_ s: HKWorkoutSession, didFailWithError error: Error) { // for eksempel fordi en annen treningsapp tok over
         Task { @MainActor in
@@ -239,4 +274,8 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
 
 extension Date {
     init(ms: Int64) { self.init(timeIntervalSince1970: Double(ms) / 1000) }
+}
+
+private final class Flagg: @unchecked Sendable {
+    var paa = false
 }
