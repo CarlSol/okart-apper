@@ -49,7 +49,7 @@ try {
   sh(`am start -W -n ${ID}/${KODE}.Maalskjerm`);
   await vent(2000);
   bilde('1-forside');
-  await trykk('Start turen');
+  for (let i = 0; i < 3 && !skjerm().some(q => q.tekst === 'Greit'); i++) await trykk('Start turen'); // like etter oppstart kan systemet ta det første trykket
   krev('uten punkter sier appen hva som mangler', skjerm().some(q => /Velg A og B på kartet for Gran først/.test(q.tekst)));
   await trykk('Greit');
   await trykk('Velg A og B på kartet (Gran)');
@@ -178,10 +178,11 @@ try {
     bilde(`12-kart-${navn}`);
     krev(`kartet er med når telefonen er ${navn}`, skjerm().some(q => q.tekst === 'Her er A'));
   }
+  sh(`am force-stop ${ID}`);
   sh(`am start -W -n ${ID}/${KODE}.Maalskjerm`);
-  sh('input keyevent 4');
-  await vent(3000);
+  await vent(4000);
   bilde('13-forside-apen');
+  krev('forsiden virker når telefonen er åpen', skjerm().some(q => q.tekst === 'Mål nøyaktighet'));
   sh('wm size reset');
   sh('wm density reset');
 } finally {
