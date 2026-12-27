@@ -273,6 +273,14 @@ class Fotspor {
         }
     }
 
+    //! Løperen angret den siste posten
+    function angre(i as Number) as Void {
+        var n = poster.size() - 3;
+        if (n >= 0 && poster[n] == i) {
+            poster = poster.slice(0, n) as Array<Number>;
+        }
+    }
+
     // ---------- veien tilbake ----------
     //! Stedene det går an å gå tilbake til: [mot, plassen i sporet, meter fra start], det nærmeste først. Steder løperen alt er ved, er ikke med, bare starten
     function steder() as Array<Array<Number>> {

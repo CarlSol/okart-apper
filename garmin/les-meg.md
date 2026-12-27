@@ -9,7 +9,7 @@ Den er laget for Forerunner 965 og 265. Den bygges også for 165, 255, 265S, 570
 2. «Se deg for» sier hva som er farlig, om kartet er synfart, og hvem som har laget det. Etterpå trengs verken telefon eller dekning.
 3. Start begynner løpet når GPS-en er klar. Opp og ned bytter mellom strekket, posten, hele løypa, bare tall og fire sider med tider.
 4. Klokka rister og piper ved riktig post, ved feil post, i mål og når GPS-en er borte, også når skjermen er av. Riktig og feil post gjentas til løperen trykker på en knapp eller er på vei videre, men høyst i ti sekunder.
-5. Start under løpet gir «Jeg er ved posten», «Se på kartet», «Her er jeg», «Vis veien tilbake», «Hopp over posten» og «Avslutt». Trykk på skjermen gjør ingenting under løpet, unntatt i «Se på kartet». Back avslutter aldri.
+5. Start under løpet gir «Jeg er ved posten», «Se på kartet», «Her er jeg», «Vis veien tilbake», «Hopp over posten» og «Avslutt». Trykk på skjermen gjør ingenting under løpet, unntatt i «Se på kartet». Back avslutter aldri. Rett etter «Jeg er ved posten» står også «Angre». Resultatet viser hvilke poster som er tatt med knappen, og hvor langt unna klokka mente løperen var når det var over 60 meter. Runden i Garmin-filen har feltet `med_knapp`.
 6. Etterpå kommer tid per strekk, og turen kan lagres som en løpeøkt med én runde per post.
 
 ### Varslene
@@ -138,6 +138,7 @@ Tallene tar med den oppdiktede løperen i prøveutgaven, som bruker opptil 20 kB
 ## Det vi ikke vet før den er prøvd på en klokke
 - Hvor lang tid det tar å hente kartet, og om Garmins tjener lar de 14 fargene være i fred.
 - Hvor god GPS-en er på armen i skogen. 8 meter for «god» og 18 for «brukbar» er gjetninger.
+- Om Garmin Connect viser «Med knappen» på runden. Feltet ligger i filen, men Garmin viser slike felt trolig bare for apper fra butikken.
 - Hvilken av de fire ristingene som er sterkest, om lyden gjør ristingen svakere, og om et nytt mønster tar over for det som går eller må vente.
 - Om kartet er leselig i sol.
 - Hvor mye batteri den bruker.

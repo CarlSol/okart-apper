@@ -41,6 +41,19 @@ test('regler som fasiten ikke merker om blir borte', () => {
   const naer = () => M.ny('Naer', M.ny('Regler', M.inn(REGLER))), legg = (N, x, feil, s) => M.kall(N, 'legg', M.F(x), M.F(400), M.F(feil), s * 1000), T = M.tall, A = naer(); [5, 24, 5, 24, 24].forEach((f, i) => legg(A, 100, f, i)); assert.equal(M.kall(A, 'ring', M.F(1000)), 24.5); assert.equal(M.kall(A, 'ring', M.F(12)), 12); // den midterste feilen teller
   const B = naer(); for (let s = 0; s < 5; s++) legg(B, 100, 5, s); assert.deepEqual([[400, 10], [400, 26], [401, 27]].map(([x, s]) => legg(B, x, 5, s)), [T.MAALING_HOPP, T.MAALING_HOPP, T.MAALING_OK]); // et nytt sted trenger tre målinger, ikke bare 15 sekunder
 });
+test('to poster 30 til 40 m fra hverandre blir tatt hver for seg, og ikke før løperen er der', () => {
+  for (const m of [30, 35, 40]) for (const feil of [3, 5, 12, 20]) { // løperen går 2 m i sekundet forbi den første, og til den andre
+    const loype = { rekke: 1, p: [[0, 0, 1000, 4000], [1, 31, 3000, 4000], [1, 32, 3000 + m * 10, 4000]] }, punkter = Array.from({ length: 160 }, (_, s) => [(s + 1) * 1000, Math.min(2000 + (s + 1) * 20, 3000 + m * 10), 4000, feil]), { svar } = spill(M, { loype, punkter }), sted = ms => punkter[ms / 1000 - 1][1] / 10;
+    assert.deepEqual(svar.map(q => [q[1], q[2]]), [['post', 1], ['post', 2]], `${m} m, feil ${feil}`); for (const [ms, , i] of svar) assert.ok(Math.abs(sted(ms) - loype.p[i][2] / 10) <= m / 2, `post ${i} ble tatt ${Math.abs(sted(ms) - loype.p[i][2] / 10)} m unna`);
+    assert.deepEqual(spill(M, { loype, punkter: punkter.map(([ms, x, y, f]) => [ms, Math.min(x, 3000), y, f]) }).svar.map(q => q[2]), [1]); // den som stopper ved den første, får ikke den andre
+  }
+});
+test('en post tatt med knappen kan angres, men bare den siste', () => {
+  const L = begynn(M, LOYPE), T = M.tall, p = M.liste('Float', [380, 338, 5].map(M.F)); assert.equal(M.kall(L, 'kanAngre'), -1); M.kall(L, 'knapp', 1, 60_000, null); M.kall(L, 'knapp', 2, 90_000, p); assert.equal(M.kall(L, 'kanAngre'), 2);
+  M.kall(L, 'angre', 2); assert.equal(M.kall(L, 'neste'), 2); assert.equal(M.hent(L, 'avstand')[2], -1); assert.equal(M.kall(L, 'kanAngre'), 1); assert.equal(M.hent(L, '_fra'), 60_000);
+  for (let s = 100; s < 120; s++) M.kall(L, 'maaling', ...punkt(M, 3800, 3380, 5), s * 1000); assert.equal(M.hent(L, 'maate')[2], T.TATT_GPS); assert.equal(M.kall(L, 'kanAngre'), -1); // GPS-en så løperen ved post 2, så post 1 står
+  M.kall(L, 'knapp', 3, 200_000, null); M.kall(L, 'avslutt', 230_000); assert.equal(M.kall(L, 'kanAngre'), -1);
+});
 test('tvil før «Jeg er ved posten»', () => { const L = begynn(M, LOYPE), T = M.tall, spør = p => M.kall(L, 'tviler', 1, p && M.liste('Float', p.map(M.F))); assert.equal(spør(null), T.TVIL_UTEN); assert.equal(spør([380, 400, 30]), T.TVIL_UTEN); assert.equal(spør([380, 430, 8]), T.TVIL_NEI); assert.equal(spør([380, 445, 8]), T.TVIL_LANGT); });
 test('pakker klokka ikke kan bruke, blir sagt fra om før løpet', () => {
   const hel = pakke(LOYPE), sjekk = d => M.kall('Pakke', 'sjekk', M.inn(d)), T = M.tall; assert.equal(sjekk(hel), T.PAKKE_OK); assert.equal(sjekk({ ...hel, v: 2 }), T.PAKKE_NY); for (const d of [null, 'nei', [], { venter: 1 }, { ...hel, p: [] }, { ...hel, p: [[0, 0, 1, 2], [1, 31, 'x', 2]] }, { ...hel, g: hel.g.slice(1) }, { ...hel, id: 7 }]) assert.equal(sjekk(d), T.PAKKE_FEIL, JSON.stringify(d));

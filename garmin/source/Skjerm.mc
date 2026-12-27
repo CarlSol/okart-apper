@@ -120,7 +120,12 @@ class Skjerm extends WatchUi.View {
 
     //! Én linje på midten, så stor som det er plass til i den høyden, men aldri større enn s
     private function ett(t as String, y as Numeric, s as Float, farge as Number, tykk as Boolean) as Void {
-        var f = Skrift.font(s, tykk);
+        var f = Skrift.storeTall(dc(), t, s, Skrift.smalest(_b, y - s * 0.4, y + s * 0.4));
+        if (f != null) {
+            skriv(t, _b / 2, y, f, farge, Graphics.TEXT_JUSTIFY_CENTER);
+            return;
+        }
+        f = Skrift.font(s, tykk);
         for (var i = 0; i < 4; i++) {
             var w = dc().getTextWidthInPixels(t, f);
             var plass = Skrift.smalest(_b, y - s * 0.4, y + s * 0.4);
@@ -129,6 +134,10 @@ class Skjerm extends WatchUi.View {
             }
             s *= Visning.minst(0.95, plass / w);
             f = Skrift.font(s, tykk);
+        }
+        var bred = Skrift.smalest(_b, y - s * 0.4, y + s * 0.4) + _b * 0.04;
+        while (Skrift._faste && t.length() > 4 && dc().getTextWidthInPixels(t, f) > bred) { // skriften kan ikke bli mindre
+            t = t.substring(0, t.length() - 2) + "…";
         }
         skriv(t, _b / 2, y, f, farge, Graphics.TEXT_JUSTIFY_CENTER);
     }
@@ -294,7 +303,7 @@ class Skjerm extends WatchUi.View {
             skriv(alle[fra + i], b / 2, b * 0.19 + (i + 0.5) * lh, f, HVIT, Graphics.TEXT_JUSTIFY_CENTER);
         }
         piler(_app.rull, maks);
-        start("Start: Jeg har lest det", 0.87);
+        start(Skrift._faste ? "Start: Har lest" : "Start: Jeg har lest det", 0.87);
     }
 
     private function klar(d as Dictionary) as Void {
@@ -310,7 +319,11 @@ class Skjerm extends WatchUi.View {
         var stille = Varsel.stille(); // ingen app kan slå på det som er slått av i klokka
         avsnitt(stille.length() > 0 ? stille : hva, b * 0.455, b * (stille.length() > 0 ? 0.068 : 0.074), stille.length() > 0 ? GUL : HVIT);
         ett(a.mangler() > 0 ? (a.kartStopp.length() > 0 ? "Kartet mangler noe" : "Kartet: " + a.antallHentet + " av " + a.antallRuter) : (d["synfart"] == 1 ? "" : "Ikke synfart"), b * 0.63, b * 0.066, GUL, true);
-        ett(kreditering(d), b * 0.735, b * 0.052, SVAK, false);
+        if (Skrift._faste) { // den minste skriften er for bred til én linje, og krediteringen skal aldri kuttes
+            avsnitt(kreditering(d), b * 0.735, b * 0.06, SVAK);
+        } else {
+            ett(kreditering(d), b * 0.735, b * 0.052, SVAK, false);
+        }
         start(s == null ? "" : "Start: Løp", 0.86);
     }
 
@@ -469,15 +482,15 @@ class Skjerm extends WatchUi.View {
             ett(maal ? "I mål!" : "Avsluttet", b * 0.19, b * 0.11, GRONN, true);
             ett(Regning.klokke(l.slutt as Number), b * 0.42, b * 0.26, HVIT, true);
             ett(a.tatte() + " av " + Skrift.rent(Klokke.poster(a.antallPoster())), b * 0.62, b * 0.1, HVIT, true);
-            var knapp = false;
+            var knapp = 0;
             for (var i = 0; i < l.maate.size(); i++) {
-                knapp = knapp || l.maate[i] == TATT_KNAPP;
+                knapp += l.maate[i] == TATT_KNAPP ? 1 : 0;
             }
-            if (knapp) {
-                ett("* med knappen", b * 0.71, b * 0.055, SVAK, false);
+            if (knapp > 0) {
+                ett(knapp + " med knappen", b * 0.71, b * 0.055, SVAK, false);
             }
             if (l.hjelp.size() > 0 || l.vei.size() > 0) {
-                ett(l.vei.size() == 0 ? "Du så hvor du var" : (l.hjelp.size() == 0 ? "Du fikk vist veien" : "Du så hvor du var, og fikk vist veien"), b * (knapp ? 0.77 : 0.71), b * 0.055, SVAK, false);
+                ett(l.vei.size() == 0 ? "Du så hvor du var" : (l.hjelp.size() == 0 ? "Du fikk vist veien" : "Du så hvor du var, og fikk vist veien"), b * (knapp > 0 ? 0.77 : 0.71), b * 0.055, SVAK, false);
             }
         } else {
             ett("Tid per strekk", b * 0.11, b * 0.065, SVAK, false);
@@ -486,7 +499,8 @@ class Skjerm extends WatchUi.View {
                 var y = b * (0.24 + i * 0.155);
                 var uten = rad[1] < 0;
                 skriv(p.slag[rad[0]] == SLAG_MAAL ? "Mål" : (p.rekke ? rad[0] : p.kode[rad[0]]).toString(), b * 0.36, y, Skrift.font(b * 0.095, true), LYS, Graphics.TEXT_JUSTIFY_RIGHT);
-                skriv(uten ? (l.maate[rad[0]] == TATT_HOPPET ? "hoppet over" : "mangler") : Regning.klokke(rad[1]) + (l.maate[rad[0]] == TATT_KNAPP ? " *" : ""), b * 0.44, y, Skrift.font(b * (uten ? 0.07 : 0.095), false), uten ? SVAK : HVIT, Graphics.TEXT_JUSTIFY_LEFT);
+                skriv(uten ? (l.maate[rad[0]] == TATT_HOPPET ? "hoppet over" : "mangler") : Regning.klokke(rad[1]), b * 0.44, y, Skrift.font(b * (uten ? 0.07 : 0.095), false), uten ? SVAK : HVIT, Graphics.TEXT_JUSTIFY_LEFT);
+                ett(a.merke(rad[0]), y + b * 0.074, b * 0.048, GUL, false);
             }
         }
         piler(a.rull, a.rullMaks);

@@ -516,6 +516,27 @@ class Postlop {
         return ta(i, naa, TATT_KNAPP, p);
     }
 
+    //! Posten som ble tatt sist, når det var med knappen. Bare den kan angres: en post GPS-en så, har løperen vært ved
+    function kanAngre() as Number {
+        var sist = INGEN_POST;
+        for (var i = 0; i < maate.size(); i++) {
+            if (tatt(i) && (sist == INGEN_POST || tid[i] >= tid[sist])) {
+                sist = i;
+            }
+        }
+        return sist != INGEN_POST && iGang() && maate[sist] == TATT_KNAPP ? sist : INGEN_POST;
+    }
+
+    //! Posten er ikke tatt likevel, og løperen skal til den igjen
+    function angre(i as Number) as Void {
+        maate[i] = TATT_IKKE;
+        tid[i] = 0;
+        avstand[i] = -1;
+        feil[i] = -1;
+        _sagt = INGEN_POST;
+        finnFra();
+    }
+
     //! Løperen gir opp å finne posten som er den neste
     function hoppOver(i as Number, naa as Number) as Void {
         maate[i] = TATT_HOPPET;
@@ -589,6 +610,11 @@ class Postlop {
         if (t.size() > 8) { // de første utgavene hadde ikke denne
             vei = t[8] as Array<Number>;
         }
+        finnFra();
+    }
+
+    //! Da den siste posten ble tatt, eller starten
+    private function finnFra() as Void {
         var s = start;
         _fra = s == null ? 0 : s;
         for (var i = 0; i < maate.size(); i++) {

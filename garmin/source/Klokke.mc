@@ -162,6 +162,7 @@ class Klokke {
     private var _igjenX as Float = 0.0;
     private var _igjenY as Float = 0.0;
     var spiller as Number = 0; // den som prøves nå
+    private var _forStrekk as Float = 0.0; // strekkMeter før den siste posten, til den angres
     var spillRist as Boolean = false; // ristingen, ikke lyden
     private var _sporTil as Number = 0; // sporet går litt til etter mål, for den som går seg bort på vei hjem
     private var _ja as Symbol = :ingenting;
@@ -750,6 +751,10 @@ class Klokke {
             var n = (lop as Postlop).neste();
             var slag = n == INGEN_POST ? -1 : (pakke as Pakke).slag[n];
             ut.add(new Valg(slag == SLAG_MAAL ? "Jeg er i mål" : (slag == -1 ? "Jeg er ved en post" : "Jeg er ved posten"), "", :ved, 0));
+            var angre = (lop as Postlop).kanAngre();
+            if (angre != INGEN_POST) {
+                ut.add(new Valg("Angre " + postnavn(angre), "tatt med knappen", :spor_angre, angre));
+            }
             if ((pakke as Pakke).seKart) {
                 ut.add(new Valg("Se på kartet", "", :se, 0));
             }
@@ -872,6 +877,8 @@ class Klokke {
             sporOm("Vise hvor du er?", "Resultatet viser at du så det.", :her, 0, 0);
         } else if (hva == :spor_hopp) {
             sporOm("Hoppe over " + postnavn(n) + "?", "Resultatet viser at du mangler posten.", :hopp, n, 0);
+        } else if (hva == :spor_angre) {
+            sporOm("Angre " + postnavn(n) + "?", "Da er posten ikke tatt, og du må dit igjen.", :angre, n, 0);
         } else if (hva == :spor_slutt) {
             sporOm("Avslutte løpet?", "Du har tatt " + tatte() + " av " + poster(antallPoster()) + ".", :slutt, 0, SPERRE);
         } else if (hva == :spor_slett) {
@@ -895,6 +902,18 @@ class Klokke {
             l.hjelp.add(naa());
             lagre();
             visMeg();
+        } else if (l != null && hva == :angre) {
+            if (l.kanAngre() == n) { // GPS-en kan ha tatt en ny post mens spørsmålet sto der
+                l.angre(n);
+                if (fot != null) {
+                    (fot as Fotspor).angre(n);
+                }
+                strekkMeter = _forStrekk;
+                nyeStrekk();
+                lagre();
+                visning = foersteVisning();
+            }
+            videre();
         } else if (l != null && hva == :hopp) {
             l.hoppOver(n, naa());
             lagre();
@@ -902,6 +921,7 @@ class Klokke {
             videre();
         } else if (l != null && hva == :slutt) {
             l.avslutt(naa());
+            okt.merk(false);
             ferdig();
             if (viserVei()) { // den som gir seg, skal fortsatt få vist veien
                 gaa(S_VEI);
@@ -1399,6 +1419,16 @@ class Klokke {
     }
 
     //! Regnes ut når en post er tatt, og ikke hvert sekund
+    //! Hvordan posten ble tatt, med de samme ordene som på nettsiden. "" når GPS-en så løperen der
+    function merke(i as Number) as String {
+        var l = lop as Postlop;
+        if (l.maate[i] != TATT_KNAPP) {
+            return "";
+        }
+        var m = l.avstand[i];
+        return "med knappen" + (m < 0 ? ", ukjent sted" : (m > 60 ? ", " + langt(((m + 5) / 10 * 10).toFloat()) + " unna" : ""));
+    }
+
     private function nyeStrekk() as Void {
         strekkene = Tider.strekk(pakke as Pakke, lop as Postlop);
         forsinket = Tider.forsinket(strekkene);
@@ -1437,9 +1467,14 @@ class Klokke {
             }
         }
         strekktid = l.tid[i] - forrige;
+        _forStrekk = strekkMeter;
         strekkMeter = fot == null ? 0.0 : (fot as Fotspor).lopt;
         nyeStrekk();
-        okt.runde();
+        if (hva == HENDT_POST) {
+            okt.runde(l.maate[i] == TATT_KNAPP);
+        } else {
+            okt.merk(l.maate[i] == TATT_KNAPP);
+        }
         if (fot != null && hva == HENDT_POST) {
             (fot as Fotspor).tatt(i);
         }

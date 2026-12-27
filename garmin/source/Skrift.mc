@@ -7,6 +7,7 @@ module Skrift {
     const TYKK = ["RobotoCondensedBold", "RobotoBold", "RobotoMedium", "RobotoBlack"] as Array<String>;
     const TYNN = ["RobotoCondensedRegular", "RobotoCondensed", "RobotoRegular"] as Array<String>;
     var _husk as Dictionary = {};
+    var _faste as Boolean = false; // klokka har bare sine egne størrelser, som Forerunner 255
 
     //! Skrift der bokstavene er s punkter fra topp til bunn, omtrent som på nettsiden
     function font(s as Numeric, tykk as Boolean) as Graphics.FontType {
@@ -21,11 +22,33 @@ module Skrift {
                 f = Graphics.getVectorFont({:face => tykk ? TYKK : TYNN, :size => n});
             }
             if (f == null) {
+                _faste = true;
                 f = innebygd(n);
             }
             _husk[navn] = f;
         }
         return f as Graphics.FontType;
+    }
+
+    //! Klokkas egne store tall, når teksten bare er tall og kolon. De vanlige bokstavene er for små til å leses i fart. null når de ikke trengs
+    function storeTall(dc as Graphics.Dc, t as String, s as Numeric, plass as Numeric) as Graphics.FontType? {
+        font(s, true);
+        if (!_faste || t.length() == 0) {
+            return null;
+        }
+        var tegn = t.toCharArray();
+        for (var i = 0; i < tegn.size(); i++) {
+            if ("0123456789:".find(tegn[i].toString()) == null) {
+                return null;
+            }
+        }
+        var alle = [Graphics.FONT_NUMBER_THAI_HOT, Graphics.FONT_NUMBER_HOT, Graphics.FONT_NUMBER_MEDIUM, Graphics.FONT_NUMBER_MILD] as Array<Graphics.FontDefinition>;
+        for (var i = 0; i < alle.size(); i++) {
+            if (Graphics.getFontAscent(alle[i]) - Graphics.getFontDescent(alle[i]) <= s * 1.05 && dc.getTextWidthInPixels(t, alle[i]) <= plass) {
+                return alle[i];
+            }
+        }
+        return null;
     }
 
     //! Den største av klokkas egne som får plass
