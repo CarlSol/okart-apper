@@ -465,14 +465,14 @@ class Trygg(private val lager: TryggLager, private val klokke: Klokke, private v
     }
 }
 
-/** Tittel og tekst til varselet og skjermen. navnene: navnene på foresatte er med. De skal ikke stå på en låst skjerm. */
-fun Ord.trygg(t: JSONObject, navnene: Boolean = false): Pair<String, String> {
+/** Tittel og tekst til varselet og skjermen. skjermen: med navnene på foresatte, som ikke skal stå på en låst telefon, og med det som hører til knappene. */
+fun Ord.trygg(t: JSONObject, skjermen: Boolean = false): Pair<String, String> {
     val ser = t.getJSONArray("ser").let { a -> (0 until a.length()).map { a.getString(it) } }
-    val hvem = if (ser.isEmpty()) null else if (!navnene) gi("trygg_foresatte") else if (ser.size == 1) ser[0] else "${ser.dropLast(1).joinToString(", ")} og ${ser.last()}"
+    val hvem = if (ser.isEmpty()) null else if (!skjermen) gi("trygg_foresatte") else if (ser.size == 1) ser[0] else "${ser.dropLast(1).joinToString(", ")} og ${ser.last()}"
     val hjelp = t.tekst("hjelp")
     return when {
         t.getString("hva") == "slutt" -> t.getString("grunn").let { g -> if (g == "nei" || g == "fjernet") gi("trygg_$g") to gi("trygg_${g}_tekst") else gi("trygg_ferdig") to gi("trygg_ferdig_tekst") }
-        hjelp != null -> gi("trygg_hjelp_$hjelp") to gi(if (hjelp == "ikke" && t.tekst("telefon") != null) "trygg_bli_ring" else "trygg_bli") // uten et nummer kan ikke barnet ringe
+        hjelp != null -> gi("trygg_hjelp_$hjelp") to gi(if (hjelp == "ikke" && skjermen && t.tekst("telefon") != null) "trygg_ikke_tekst" else "trygg_bli") // «Ring treneren» står bare der knappen er
         t.getString("hva") == "hvil" -> gi("trygg_inne") to gi("trygg_inne_tekst")
         t.getString("hva") == "vent" -> gi("trygg_navn", "navn" to t.tekst("navn").orEmpty()) to gi(if (t.getString("gps") == "av") "trygg_av" else if (t.getBoolean("kontakt")) "trygg_navn_tekst" else "trygg_vent_borte")
         !t.getBoolean("kontakt") -> gi("trygg_borte") to gi("trygg_ser_ikke")

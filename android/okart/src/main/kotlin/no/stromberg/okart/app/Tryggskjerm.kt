@@ -114,7 +114,7 @@ class Tryggskjerm(ctx: Context, private val ord: Ord, private val hjelp: () -> U
     }
 
     fun vis(t: JSONObject) {
-        val (a, b) = ord.trygg(t, navnene = true)
+        val (a, b) = ord.trygg(t, skjermen = true)
         val hva = t.getString("hva")
         val rop = t.tekst("hjelp")
         val vet = !t.getBoolean("kontakt") || !t.getBoolean("nytt") || t.getInt("folger") == 0
