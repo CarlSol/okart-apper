@@ -198,7 +198,7 @@ try {
   sh('wm density reset');
 } finally {
   clearInterval(gps);
-  fs.writeFileSync(path.join(ut, 'logcat.txt'), adb('logcat', '-d').toString().split('\n').filter(l => /AndroidRuntime|okart/i.test(l)).slice(-2000).join('\n'));
+  fs.writeFileSync(path.join(ut, 'logcat.txt'), adb('logcat', '-d').toString().split('\n').filter(l => /AndroidRuntime|okart|Watchdog|ANR in|GnssHal|gnss.*(fail|died)/i.test(l)).slice(-2000).join('\n'));
 }
 krev('ingen krasj', !/FATAL EXCEPTION/.test(fs.readFileSync(path.join(ut, 'logcat.txt'), 'utf8')));
 if (feil.length) { console.log(`Feil: ${feil.join(', ')}`); process.exit(1); }

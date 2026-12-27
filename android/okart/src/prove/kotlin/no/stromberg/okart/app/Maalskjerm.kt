@@ -126,6 +126,7 @@ class Maalskjerm : Activity() {
         val s = n.steg
         if (s == null) {
             tekst("Starter …", 26f, true)
+            tekst("Blir dette stående lenge, må telefonen startes på nytt. Turene som er målt, ligger trygt.")
             return
         }
         if (n.av > 1) tekst("Steg ${n.nr} av ${n.av}")

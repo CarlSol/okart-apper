@@ -235,8 +235,8 @@ class MaalTjeneste : Service() {
         val f = ut
         ut = null
         naa = null
+        lukk(f) // først, så alt er på plass om telefonen bruker lang tid på å slippe GPS-en
         slippAlt()
-        lukk(f)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
