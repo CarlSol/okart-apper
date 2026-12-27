@@ -129,7 +129,7 @@ try {
   await trykk('Regn ut resultatet');
   await vent(4000);
   const tekster = new Set();
-  for (let i = 0; i < 8; i++) { for (const q of skjerm()) tekster.add(q.tekst); if (i === 2) bilde('6-resultat'); sh('input swipe 540 1700 540 900 300'); await vent(700); }
+  for (let i = 0; i < 20 && !tekster.has('Googles vilkår'); i++) { for (const q of skjerm()) tekster.add(q.tekst); if (i === 2) bilde('6-resultat'); sh('input swipe 540 1700 540 900 300'); await vent(700); }
   const alt = [...tekster].join('\n');
   krev('båndmålene er i filen til turen', /^Okart,0,baand,Gran 1,8\.5,9,h$/m.test(prov(`tail -n 12 ${mappe}/files/maal/*.txt`)));
   krev('resultatet kom på skjermen', /Om målingen/.test(alt) && /flyttet [\d,]+ m til rammen/.test(alt));
