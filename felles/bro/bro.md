@@ -56,7 +56,7 @@ Det som står foran punktumet, er navnet i `kan`. En app som mangler en gruppe, 
 | `lop.alle` | Løpene til `hvem`, med `side` | En liste |
 | `lop.slett` | Sletter løpet og sporet for godt | `null` |
 | `lyd.prov` | Spiller en lyd og rister | `hort` er sann når lyden ble spilt og volumet er over 0 |
-| `innstillinger.apne` | `posisjon`, `varsler` eller `strom`. Er posisjonen slått av på hele telefonen, åpnes den innstillingen | `null` |
+| `innstillinger.apne` | `posisjon`, `varsler`, `strom` eller `lyd`. Er posisjonen slått av på hele telefonen, åpnes den innstillingen. `lyd` er «Rolige varsler» og «Prøv varslene». En app som ikke har den, svarer `ugyldig` | `null` |
 | `fil.lagre` | Lagrer teksten i `data` som en fil løperen kan finne igjen, eller åpner delearket | `null` |
 | `lenke.ut` | Åpner adressen i nettleseren, **også når den er vår egen**. Uten det åpner appen seg selv | `null` |
 
