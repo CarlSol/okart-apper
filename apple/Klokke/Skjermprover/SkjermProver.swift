@@ -101,6 +101,7 @@ final class SkjermProver: XCTestCase {
         if !god.waitForExistence(timeout: 40) { bilde("feil-gps"); XCTFail("Klokka fant ikke GPS-en") }
         bilde("07-klar")
         trykk("Løp!")
+        if !skjerm("lop").waitForExistence(timeout: 6), app.buttons["Løp!"].exists { print("LAGRET: trykket på Løp! ble borte"); trykk("Løp!") }
         vent("lop")
     }
 

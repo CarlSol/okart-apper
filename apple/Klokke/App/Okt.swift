@@ -164,8 +164,10 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
         steg("stopper økten")
         if gammel.state == .running || gammel.state == .paused {
             gammel.stopActivity(with: Date())
-            for _ in 0..<20 where gammel.state != .stopped && gammel.state != .ended { try? await Task.sleep(for: .milliseconds(100)) }
+            for _ in 0..<30 where gammel.state != .stopped && gammel.state != .ended { try? await Task.sleep(for: .milliseconds(100)) }
         }
+        steg("økten er i \(gammel.state.rawValue)")
+        guard gammel.state == .stopped || gammel.state == .ended else { throw Treg() } // lagres den før den har stoppet, svarer Helse aldri
         return try await innen(Okt.kort) { try await self.fyll(b, tur, true) }
     }
 
