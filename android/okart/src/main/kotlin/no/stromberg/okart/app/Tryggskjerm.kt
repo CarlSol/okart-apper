@@ -187,7 +187,12 @@ class Tryggskjerm(ctx: Context, private val ord: Ord, foran: (Boolean) -> Unit, 
         val d = AlertDialog.Builder(context).setTitle(ord.gi("trygg_sikker")).setNegativeButton(ord.gi("trygg_sikker_nei"), null)
             .setPositiveButton(ord.gi("trygg_sikker_ja")) { _, _ -> ropte = true; hjelp() }.create()
         d.show()
-        d.getButton(AlertDialog.BUTTON_NEGATIVE)?.requestFocus()
+        for (nr in listOf(AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_POSITIVE)) d.getButton(nr).isAllCaps = false
+        d.getButton(AlertDialog.BUTTON_NEGATIVE).apply {
+            isFocusableInTouchMode = true // ellers er ingenting valgt når det siste var et trykk
+            isFocusedByDefault = true
+            post { requestFocus() } // når vinduet er tegnet
+        }
     }
 
     /** En samtale, varsellisten eller noe annet la seg over. */

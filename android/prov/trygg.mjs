@@ -246,9 +246,11 @@ await del('Hjelp uten dekning', async () => {
   for (let i = 0; i < 8 && !valgt('Jeg trenger hjelp'); i++) { sh('input keyevent 61'); await vent(400); } // «Ring treneren» kan komme først
   sh('input keyevent 66'); await vent(1500);
   bilde('03d-sporsmaalet');
-  const spurt = valgt('Nei') && !!staar('Trenger du hjelp?') && skjerm().some(q => /^ja, jeg trenger hjelp$/i.test(q.tekst)); // Android kan vise knappene med store bokstaver
+  const spurt = valgt('Nei') && !!staar('Trenger du hjelp?') && !!staar('Ja, jeg trenger hjelp');
   sh('input keyevent 66'); await vent(1500);
-  skal('uten å holde kommer spørsmålet, og «Nei» er valgt fra før', spurt && !staar('Trenger du hjelp?') && hjelpen() === 0, `${spurt ? '' : skjerm().map(q => q.tekst).filter(Boolean).join(' | ')} h ${hjelpen()}`);
+  const borte = !staar('Trenger du hjelp?');
+  if (!borte) { sh('input keyevent 4'); await vent(1000); }
+  skal('uten å holde kommer spørsmålet, og «Nei» er valgt fra før', spurt && borte && hjelpen() === 0, `${spurt ? '' : skjerm().map(q => q.tekst).filter(Boolean).join(' | ')} h ${hjelpen()}`);
   prov(`echo '8500 4000' > ${travel}; chmod 644 ${travel}`);
   await tregt(8.7);
   const holdt = Number(/holdt=(\d+)/.exec(knappen())?.[1]);
