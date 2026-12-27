@@ -376,6 +376,16 @@ final class SkjermProver: XCTestCase {
         trykk("Ja")
         vent("meny")
 
+        // økten lar seg ikke avslutte. Turen lagres likevel, og neste løp går som vanlig
+        paaNytt("henger")
+        for _ in 0..<2 {
+            kortTur()
+            vent("lagret", 15)
+            trykk("Ferdig")
+            vent("meny")
+            apneLoypa()
+        }
+
         paaNytt("dobbelt")
         kortTur()
         vent("lagret", 30)

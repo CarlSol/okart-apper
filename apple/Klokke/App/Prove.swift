@@ -7,7 +7,7 @@ import OkartRegler
 /// Bare i prøveutgaven: en egen O-kart-tjener, og skjermer som kan vises uten å løpe. Ingenting av dette er med i den ekte appen.
 ///   -tjener http://127.0.0.1:9141   hvor løypa hentes
 ///   -nullstill                       som om appen nettopp er lagt inn
-///   -helse aldri|sen|feil|dobbelt    slik svarer Helse den første gangen turen lagres
+///   -helse aldri|sen|feil|henger|dobbelt    slik svarer Helse den første gangen turen lagres
 ///   -vis <skjerm> -okk <fil>         viser én skjerm med en oppdiktet løper, og står stille der
 @MainActor
 final class Prove {
@@ -42,6 +42,9 @@ final class Prove {
 
     // ---------- når Helse ikke svarer som den skal ----------
     private static var brukt = false
+    /// Den første økten lar seg ikke avslutte, og kallene som kaster den, blir stående.
+    nonisolated static var henger: Bool { return UserDefaults.standard.string(forKey: "helse") == "henger" }
+    static var hengt = false
     var dobbelt: Bool { return valg.string(forKey: "helse") == "dobbelt" }
 
     /// Bare første gang etter at appen har startet. Etterpå svarer Helse som vanlig.

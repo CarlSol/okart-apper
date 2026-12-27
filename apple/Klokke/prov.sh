@@ -63,9 +63,9 @@ for P in testLagring testEnHelTur testUtenHelse testNettetSvikter; do
   xcrun xcresulttool export attachments --path "$UT/prove.xcresult" --output-path "$UT/$P" > /dev/null || true
   logg > "$UT/logg/$P-app.txt" && grep -v 'gps feil ' "$UT/logg/$P-app.txt" || true
 done
-# Ti korte turer er lagret, noen av dem mens Helse svarte sent, feil eller aldri. Hver skal ligge i Trening nøyaktig én gang
+# Tolv korte turer er lagret, noen av dem mens Helse svarte sent, feil eller aldri. Hver skal ligge i Trening nøyaktig én gang
 L="$UT/logg/testLagring-app.txt"
-[ "$(grep -c 'like turer i Trening: 1,' "$L")" -ge 7 ] && ! grep 'like turer i Trening: ' "$L" | grep -v ': 1,' && grep -q 'fra før i Trening: 1' "$L" && grep 'alle: ' "$L" | tail -1 | grep 'alle: 10$' || feil "Turene ligger ikke i Trening én gang hver"
+[ "$(grep -c 'like turer i Trening: 1,' "$L")" -ge 9 ] && ! grep 'like turer i Trening: ' "$L" | grep -v ': 1,' && grep -q 'fra før i Trening: 1' "$L" && grep 'alle: ' "$L" | tail -1 | grep 'alle: 12$' || feil "Turene ligger ikke i Trening én gang hver"
 kill $TJENER || true
 cat "$UT/logg/tjener.txt"
 echo "::endgroup::"

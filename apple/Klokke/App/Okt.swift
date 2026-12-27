@@ -94,6 +94,9 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
     private nonisolated static func slipp(_ o: HKWorkoutSession?, _ b: HKLiveWorkoutBuilder?) {
         nonisolated(unsafe) let o = o, b = b
         DispatchQueue.global(qos: .userInitiated).async {
+            #if DEBUG
+            if Prove.henger { Thread.sleep(forTimeInterval: 90) }
+            #endif
             b?.discardWorkout() // før økten avsluttes, ellers kan klokka lagre den selv
             o?.end()
         }
@@ -171,6 +174,9 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
 
     private func avslutt(_ gammel: HKWorkoutSession, _ b: HKLiveWorkoutBuilder, _ tur: Tur) async throws -> Klar {
         steg("avslutter økten, som er i \(gammel.state.rawValue)")
+        #if DEBUG
+        if Prove.henger, !Prove.hengt { Prove.hengt = true; throw Treg() }
+        #endif
         if gammel.state != .ended { Okt.slipp(gammel, nil) }
         for _ in 0..<40 where gammel.state != .ended { try? await Task.sleep(for: .milliseconds(100)) }
         steg("økten er i \(gammel.state.rawValue)")
