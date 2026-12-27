@@ -653,6 +653,11 @@ final class TryggTests: XCTestCase {
     }
 
     // ---------- ordene ----------
+    /// Orienteringsløpere i Norge bruker ikke fløyte.
+    func testIngenTekstNevnerFloyte() throws {
+        XCTAssertNil(try lesTekst("felles/tekster/nb.json").range(of: "fløyt|blås", options: [.regularExpression, .caseInsensitive]))
+    }
+
     func testSkjermenOgVarseletSierBareDetViVet() throws {
         let ord = Ord(try lesTekst("felles/tekster/nb.json"))
         func tittel() -> String { ord.trygg(v.trygg.tilstand()).tittel }
@@ -677,7 +682,8 @@ final class TryggTests: XCTestCase {
         XCTAssertEqual(tittel(), "Ikke kontakt")
         try v.trygg.hjelp()
         svarene()
-        XCTAssertEqual([tittel(), tekst()], ["Ikke sendt", "Bli der du er, og blås i fløyta."])
+        XCTAssertEqual([tittel(), tekst()], ["Ikke sendt", "Bli der du er. Ring treneren."])
+        XCTAssertEqual(ord.trygg(v.trygg.tilstand().byttet("telefon", .null)).tekst, "Bli der du er.", "Uten et nummer kan ikke barnet ringe")
         v.nett = "ja"
         gaa(6)
         XCTAssertEqual([tittel(), tekst()], ["Sendt", "Bli der du er."])

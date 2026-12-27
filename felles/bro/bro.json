@@ -310,7 +310,7 @@
   "hvordan": ["gps", "knapp", "hoppet"],
   "gps": ["god", "grov", "borte"],
   "lyd": ["start", "post", "mål", "feil"],
-  "innstillinger": ["posisjon", "varsler", "strom"],
+  "innstillinger": ["posisjon", "varsler", "strom", "lyd"],
   "feil": ["ukjent", "ugyldig", "finnes-ikke", "posisjon-nei", "posisjon-av", "fullt"]
  },
  "lyder": {

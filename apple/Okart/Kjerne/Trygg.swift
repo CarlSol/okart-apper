@@ -473,7 +473,7 @@ extension Ord {
             let g = t.ordet("grunn").map { ["nei", "fjernet"].contains($0) ? $0 : "ferdig" } ?? "ferdig"
             return (gi("trygg_\(g)"), gi("trygg_\(g)_tekst"))
         }
-        if let hjelp = t.ordet("hjelp") { return (gi("trygg_hjelp_\(hjelp)"), gi(hjelp == "ikke" ? "trygg_blas" : "trygg_bli")) }
+        if let hjelp = t.ordet("hjelp") { return (gi("trygg_hjelp_\(hjelp)"), gi(hjelp == "ikke" && t.ordet("telefon") != nil ? "trygg_bli_ring" : "trygg_bli")) } // uten et nummer kan ikke barnet ringe
         if hva == "hvil" { return (gi("trygg_inne"), gi("trygg_inne_tekst")) }
         if hva == "vent" { return (gi("trygg_navn", ["navn": t.ordet("navn") ?? ""]), gi(av ? "trygg_av" : kontakt ? "trygg_navn_tekst" : "trygg_vent_borte")) }
         if !kontakt { return (gi("trygg_borte"), gi("trygg_ser_ikke")) }

@@ -155,7 +155,7 @@ final class TryggProver: Prover {
         knapp.press(forDuration: 2.8)
         XCTAssertTrue(app.staticTexts["Ikke sendt"].waitForExistence(timeout: 15))
         bilde("47-trygg-ikke-sendt")
-        XCTAssertTrue(staar("Bli der du er, og blås i fløyta.") && !staar("Sendt") && !knapp.exists)
+        XCTAssertTrue(staar("Bli der du er. Ring treneren.") && !staar("Sendt") && !knapp.exists)
         app.buttons["Ring treneren"].tap()
         // Simulatoren har ingen telefon, så nummeret vises i stedet. Ingen ringes opp
         XCTAssertTrue(app.alerts["Ring treneren"].waitForExistence(timeout: 10))
