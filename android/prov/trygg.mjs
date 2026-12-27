@@ -118,6 +118,8 @@ await del('Fra kode til sending', async () => {
   for (let i = 0; i < 120 && !(await stand(), await jsEller('window.vink', 0)); i++) { if (i % 50 === 0) tjener.folger = tjener.folger ? 0 : 1; await vent(500); }
   skal('siden får et vink når noe er endret', await jsEller('window.vink', 0) > 0);
   tjener.folger = 1;
+  const sendt = tjener.meldinger.length;
+  await til('telefonen har fått vite at treneren er tilbake', () => tjener.meldinger.length >= sendt + 2, 60); // varselet på skjermen kan være fra før vinket, og svaret på den første meldingen kan være på vei
   await til('varselet er tilbake', () => varselet().some(v => v.startsWith('Treneren ser hvor du er')), 40);
   prov('cmd statusbar expand-notifications'); await vent(2000); bilde('01-varselet'); prov('cmd statusbar collapse');
   skal('varselet sier at treneren ser barnet, uten navn', varselet().some(v => /Treneren ser hvor du er · Foresatte også/.test(v)) && !varselet().some(v => /Far|Ulv/.test(v)), varselet().join(' | '));

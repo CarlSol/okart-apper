@@ -659,7 +659,7 @@ await del('Valget gjelder i løpet, med låst skjerm', async () => {
   if (await js(`document.title === 'slutt'`)) await js(`document.querySelector('#igjen').click()`);
   const sier = await js(`new Promise(ok => { const f = okartApp.onmessage; okartApp.onmessage = h => { const m = JSON.parse(h.data); if (m.id === 77) ok(m.data.volum); else f(h); }; okartApp.postMessage(JSON.stringify({ v: 1, id: 77, hva: 'lop.klar', data: {} })); })`);
   skal('siden får volumet til trinnet som er valgt', sier === 50, sier);
-  loper.stopp = 25; // blir stående ved post 1
+  loper.stopp = 23; // blir stående ved post 1. Appen tar posten to til tre meter før, og løperen må være godt innenfor de åtte meterne som teller som å stå der
   await start();
   await skjermAv();
   let hoyest = 0;
