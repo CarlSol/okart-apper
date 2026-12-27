@@ -31,7 +31,7 @@ Prøveutgaven heter «O-kart prøve» og kommer i TestFlight, slik det står i `
 | Feil post | Lange, mørke toner nedover, og ett langt støt | Én gang |
 | Mål | Toner oppover til en lang, og tre korte støt og ett langt | Én gang |
 
-Kraftig gjentas i omtrent ti sekunder. Det slutter før når løperen er 20 meter videre, tar på skjermen eller åpner appen. Lyden er så høy som en fil kan gi, og over fire desibel høyere enn den vanlige. Løperen velger «Rolige varsler» i innstillingene på telefonen, under O-kart. Er lyden under 70 %, sier appen fra øverst på skjermen før start.
+Kraftig gjentas i omtrent ti sekunder. Det slutter før når løperen er 20 meter videre, tar på skjermen eller åpner appen. Lyden er så høy som en fil kan gi, og over fire desibel høyere enn den vanlige. Løperen velger «Rolige varsler» i innstillingene på telefonen, under O-kart, eller i «Varsler ved postene», som nettsiden åpner med `innstillinger.apne` og `lyd`. Der kan løperen også prøve dem. Tallene er de samme som på Android (`felles/lyd/varsling.json`). Er lyden under 70 %, sier appen fra øverst på skjermen før start.
 
 **Dette tillater ikke iPhone:**
 - **Skru opp lyden.** Bare løperen kan det. Appen kan bare si fra.

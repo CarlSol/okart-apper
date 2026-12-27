@@ -29,6 +29,7 @@ final class Bro {
     static let KAN = ["lop", "regler", "posisjon", "varsler", "lyd", "innstillinger", "fil", "lenke", "trygg"]
     static let TRYGG = ["trygg.bli", "trygg.tilstand", "trygg.hjelp", "trygg.lukk"]
     static let LYDER = ["start", "post", "mål", "feil"]
+    static let INNSTILLINGER = ["posisjon", "varsler", "strom", "lyd"]
 
     private let lopene: Lopene
     private unowned let skjerm: Skjermen
@@ -108,7 +109,7 @@ final class Bro {
             skjerm.provLyd(navn) { svar(.objekt([.init(navn: "hort", verdi: .bool($0))])) }
         case "innstillinger.apne":
             let navn = try d.hentTekst("hva")
-            guard ["posisjon", "varsler", "strom"].contains(navn) else { throw UgyldigJson() }
+            guard Bro.INNSTILLINGER.contains(navn) else { throw UgyldigJson() }
             skjerm.apneInnstillinger(navn)
             svar(.null)
         case "fil.lagre":

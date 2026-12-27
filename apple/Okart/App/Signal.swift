@@ -22,7 +22,8 @@ final class Signal {
     private(set) var nummer = 0
 
     /// Løperen velger «Rolige varsler» i innstillingene til O-kart.
-    static var styrke: Styrke { UserDefaults.standard.bool(forKey: "rolige_varsler") ? .rolig : .kraftig }
+    static let ROLIGE = "rolige_varsler"
+    static var styrke: Styrke { UserDefaults.standard.bool(forKey: ROLIGE) ? .rolig : .kraftig }
 
     private var volumet: Int { Int((okt.outputVolume * 100).rounded()) }
 

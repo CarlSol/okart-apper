@@ -119,6 +119,22 @@ final class SkjermProver: Prover {
         bilde("17-resultatet-etter-stopp")
     }
 
+    /// Siden åpner «Varsler ved postene», og løperen prøver et varsel.
+    func test9Varselvalg() throws {
+        let kode = "while (!window.okartHendelse) await new Promise(ok => setTimeout(ok, 100)); webkit.messageHandlers.okartApp.postMessage(JSON.stringify({ v: 1, id: 7, hva: 'innstillinger.apne', data: { hva: 'lyd' } })); return 1"
+        start(["-nullstill", "-side", "/bro/prove/index.html", "-js64", b64(kode)])
+        let bryter = app.switches["Rolige varsler"].firstMatch
+        XCTAssertTrue(bryter.waitForExistence(timeout: 40))
+        XCTAssertEqual(bryter.value as? String, "0", "Kraftig er det vanlige")
+        bilde("09-varselvalg")
+        app.staticTexts["Feil post"].tap()
+        Thread.sleep(forTimeInterval: 3)
+        app.navigationBars.firstMatch.tap() // stopper det
+        Thread.sleep(forTimeInterval: 1)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(side.buttons["Start"].waitForExistence(timeout: 10))
+    }
+
     /// De ekte sidene. Krever nett.
     func test7DenEkteSiden() throws {
         start(["-nullstill", "-side", "/inn"])

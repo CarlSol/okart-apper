@@ -44,7 +44,7 @@ Det som står foran punktumet, er navnet i `kan`. En app som mangler en gruppe, 
 | `posisjon.be` | Spør løperen om lov, hvis telefonen ikke har spurt før | `ja`, `omtrentlig`, `nei` (kan spørres igjen), `aldri` (må endres i innstillingene) eller `av` (slått av på hele telefonen) |
 | `posisjon.start`, `posisjon.stopp` | Sender `posisjon.ny` hvert sekund så lenge siden synes, også når løperen står stille. Den siste målingen sendes med en gang når den er under ti sekunder gammel. To `start` er som én | `null` |
 | `varsler.be` | Spør om lov til å vise varsler | `ja`, `nei` eller `aldri` |
-| `lop.klar` | Ser over telefonen, uten å spørre løperen om noe | `posisjon` og `varsler` som over, eller `ikke-spurt`. `volum` er lyden for medier, 0 til 100. `sparing` er sann når telefonen kan stoppe appen |
+| `lop.klar` | Ser over telefonen, uten å spørre løperen om noe | `posisjon` og `varsler` som over, eller `ikke-spurt`. `volum` er hvor høyt varslene blir, 0 til 100. På Android er det 100 når varslene er kraftige, for da skrur appen selv opp. Ellers er det lyden for medier. `sparing` er sann når telefonen kan stoppe appen |
 | `lop.start` | Starter et løp. Går det et annet, avsluttes det først. Kommer samme `id` en gang til, er det det samme løpet, og ingenting skjer | Løpet, eller `posisjon-nei`, `posisjon-av`, `fullt`, `ugyldig` |
 | `lop.tilstand` | Uten `id`: det nyeste løpet, med `side` | Løpet, eller `null` når det ikke finnes |
 | `lop.videre` | Følger løperen igjen etter at appen har vært stoppet. Tiden imellom, `[sist, nå]`, legges til i `hull` | Løpet |
@@ -56,7 +56,7 @@ Det som står foran punktumet, er navnet i `kan`. En app som mangler en gruppe, 
 | `lop.alle` | Løpene til `hvem`, med `side` | En liste |
 | `lop.slett` | Sletter løpet og sporet for godt | `null` |
 | `lyd.prov` | Spiller en lyd og rister | `hort` er sann når lyden ble spilt og volumet er over 0 |
-| `innstillinger.apne` | `posisjon`, `varsler` eller `strom`. Er posisjonen slått av på hele telefonen, åpnes den innstillingen | `null` |
+| `innstillinger.apne` | `posisjon`, `varsler`, `strom` eller `lyd`. Er posisjonen slått av på hele telefonen, åpnes den innstillingen. `lyd` er «Rolige varsler» og «Prøv varslene». En app som ikke har den, svarer `ugyldig` | `null` |
 | `fil.lagre` | Lagrer teksten i `data` som en fil løperen kan finne igjen, eller åpner delearket | `null` |
 | `lenke.ut` | Åpner adressen i nettleseren, **også når den er vår egen**. Uten det åpner appen seg selv | `null` |
 
@@ -83,7 +83,7 @@ I `lop.start` følger dessuten `pakke` med løypa, se `felles/pakke/format.md`, 
 - Et trykk som ikke gjelder lenger, gjør ingenting. GPS-en kan ha tatt posten like før, eller løpet kan være slutt. Svar med løpet slik det er.
 
 ## Slik oppfører appen seg
-**Lyd og risting.** Bare appen spiller lyd i et løp. Siden er stille.
+**Lyd og risting.** Bare appen spiller lyd i et løp. Siden er stille. Kraftig er det vanlige, og varer i opptil ti sekunder: til løperen er 20 meter videre, trykker på skjermen eller åpner appen. «Rolige varsler» velges i innstillingene. Mønstrene står i `felles/lyd/varsling.json`. På Android åpner `innstillinger.apne` med `lyd` de innstillingene.
 
 | Når | Lyd i `felles/lyd/` |
 |---|---|

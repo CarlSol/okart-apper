@@ -438,6 +438,7 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
 
     /// Ingen app får åpne innstillingen for posisjon på hele telefonen, så da åpnes siden til O-kart.
     func apneInnstillinger(_ hva: String) {
+        if hva == "lyd" { return vis(UINavigationController(rootViewController: Varselvalg(motor.ord, motor.signal))) }
         if let url = URL(string: hva == "varsler" ? UIApplication.openNotificationSettingsURLString : UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
     }
 

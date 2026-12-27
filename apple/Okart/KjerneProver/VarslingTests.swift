@@ -49,6 +49,21 @@ final class VarslingTests: XCTestCase {
         }
     }
 
+    /// Tallene ligger i felles/lyd/varsling.json, så Android og iPhone høres og kjennes like ut.
+    func testTalleneErDeSammeSomPaaAndroid() throws {
+        let fil = try felles("lyd/varsling.json")
+        for (slag, s) in [("kraftig", Styrke.kraftig), ("rolig", .rolig)] {
+            let lyder = try XCTUnwrap(fil[slag])
+            XCTAssertEqual(lyder.navn.sorted(), alle.sorted())
+            for navn in alle {
+                let q = try v(navn, s), j = try XCTUnwrap(lyder[navn])
+                XCTAssertEqual(q.toner.map { [$0.hz, Double($0.ms)] }, j["toner"]?.liste.map { $0.liste.compactMap(\.somDesimal) }, "\(slag) \(navn)")
+                XCTAssertEqual(q.rist.map { [Double($0.fra), Double($0.ms)] }, j["rist"]?.liste.map { $0.liste.compactMap(\.somDesimal) }, "\(slag) \(navn)")
+                XCTAssertEqual([Double(q.runde), Double(q.runder), q.styrke], ["runde", "runder", "styrke"].map { j[$0]?.somDesimal }, "\(slag) \(navn)")
+            }
+        }
+    }
+
     func testRoligErLydeneIBroenEnGang() throws {
         let lyder = try XCTUnwrap(felles("bro/bro.json")["lyder"])
         XCTAssertEqual(lyder.navn.sorted(), Bro.LYDER.sorted())

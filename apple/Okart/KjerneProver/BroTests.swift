@@ -88,6 +88,14 @@ final class BroTests: LopProve {
         XCTAssertEqual(skjerm.gjort, [])
     }
 
+    func testAlleInnstillingeneIAvtalenKanAapnes() throws {
+        let ord = try XCTUnwrap(bro["ord"]?["innstillinger"]).liste.compactMap(\.ord)
+        for navn in Set(ord + ["lyd"]).sorted() {
+            XCTAssertEqual(send(.av(("v", .nr(1)), ("id", .nr(5)), ("hva", .tekst("innstillinger.apne")), ("data", .av(("hva", .tekst(navn))))))?["ok"], .bool(true), navn)
+            XCTAssertEqual(skjerm.gjort.last, "innstillinger \(navn)")
+        }
+    }
+
     func testDetSomIkkeErEnMeldingFaarIkkeSvar() throws {
         for t in ["", "hei", "[]", "{}", #"{"v":1,"hva":"app.hei"}"#, #"{"v":1,"id":"1","hva":"app.hei"}"#, #"{"v":1,"id":1}"#, #"{"v":2,"id":1,"hva":"app.hei"}"#, #"{"id":1,"hva":"app.hei"}"#] {
             broen.ta(t) { _ in XCTFail("Svarte på \(t)") }

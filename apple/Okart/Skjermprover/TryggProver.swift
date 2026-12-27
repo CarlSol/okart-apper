@@ -85,8 +85,10 @@ final class TryggProver: Prover {
         XCTAssertTrue(lov.waitForExistence(timeout: 60))
         Thread.sleep(forTimeInterval: 3)
         lov.tap()
-        svarSystemet("40-trygg-posisjon") { ($0.contains("bruk") || $0.contains("Using")) && !$0.contains("Ikke") && !$0.contains("Don") }
-        svarSystemet("41-trygg-varsler") { ["Tillat", "Allow"].contains($0) }
+        // En iPhone kan huske svaret selv om appen har vært slettet, så den spør ikke alltid om begge. Er det ikke gitt lov, stopper neste prøve
+        for navn in ["40-trygg-lov", "41-trygg-lov"] where system.alerts.firstMatch.waitForExistence(timeout: 20) {
+            svarSystemet(navn) { !$0.contains("Ikke") && !$0.contains("Don") && ($0.contains("bruk") || $0.contains("Using") || ["Tillat", "Allow"].contains($0)) }
+        }
         trener("av")
         bli()
         XCTAssertTrue(tekst("Nei: stengt").waitForExistence(timeout: 40), alleTekster)
@@ -230,7 +232,7 @@ final class TryggProver: Prover {
         start(["-tryggtjener", TryggProver.TJENER])
         XCTAssertTrue(app.staticTexts["Telefonen sender ikke hvor du er"].waitForExistence(timeout: 40))
         XCTAssertFalse(app.buttons["Jeg trenger hjelp"].exists)
-        XCTAssertTrue(app.buttons["Ring treneren"].exists)
+        XCTAssertFalse(app.buttons["Ring treneren"].exists, "Nummeret er slettet sammen med resten")
         bilde("54-trygg-etter-nei")
     }
 }
