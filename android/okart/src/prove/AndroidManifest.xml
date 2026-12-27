@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- «Mål nøyaktighet»: skrittelleren, og kameraet når noen selv slår det på. Den ekte appen har ingen av dem -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+
     <!-- Liksom-tjeneren i prøvene ligger på maskinen emulatoren går på, uten kryptering -->
     <application android:networkSecurityConfig="@xml/prove_nett">
         <!-- Et eget ikon til prøveløypa, som virker uten innlogging -->
@@ -13,5 +21,29 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+
+        <!-- «Mål nøyaktighet», med sitt eget ikon -->
+        <activity
+            android:name=".Maalskjerm"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+            android:exported="true"
+            android:label="O-kart mål nøyaktighet"
+            android:launchMode="singleTask"
+            android:taskAffinity=".maal"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <service
+            android:name=".MaalTjeneste"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
+        <!-- Appen virker også på telefoner uten ARCore -->
+        <meta-data
+            android:name="com.google.ar.core"
+            android:value="optional" />
     </application>
 </manifest>

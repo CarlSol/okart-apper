@@ -1,0 +1,104 @@
+// Går den korteste turen i «Mål nøyaktighet» i emulator: trykker seg gjennom alle stegene, og ser at loggen og resultatet er riktige. Stedene er til havs.
+// node android/prov/gnss.mjs <okart-prove.apk> <mappe til resultatet>
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFile, execFileSync } from 'node:child_process';
+import { setTimeout as vent } from 'node:timers/promises';
+
+const [prove, ut] = process.argv.slice(2);
+if (!prove || !ut) throw new Error('Bruk: gnss.mjs <okart-prove.apk> <mappe>');
+const ID = `${/^okart\.id=(.+)$/m.exec(fs.readFileSync(new URL('../gradle.properties', import.meta.url), 'utf8'))[1].trim()}.prove`, KODE = 'no.stromberg.okart.app';
+fs.mkdirSync(ut, { recursive: true });
+const adb = (...a) => execFileSync('adb', ['-s', 'emulator-5554', ...a], { maxBuffer: 2 ** 28, timeout: 90_000 });
+const sh = kommando => adb('shell', kommando).toString().trim();
+const prov = kommando => { try { return sh(kommando); } catch (e) { return `${e.stdout ?? ''}`.trim(); } };
+const si = tekst => console.log(`${new Date().toISOString().slice(11, 19)} ${tekst}`);
+const bilde = navn => fs.writeFileSync(path.join(ut, `${navn}.png`), adb('exec-out', 'screencap', '-p'));
+const feil = [];
+const krev = (navn, ok, mer = '') => { si(`${ok ? 'ja ' : 'NEI'} ${navn} ${mer}`); if (!ok) feil.push(navn); };
+
+function skjerm() {
+  prov('rm -f /sdcard/skjerm.xml; uiautomator dump /sdcard/skjerm.xml');
+  return [...prov('cat /sdcard/skjerm.xml').matchAll(/<node [^>]*?text="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)].map(([, tekst, a, b, c, d]) => ({ tekst, x: (+a + +c) >> 1, y: (+b + +d) >> 1 }));
+}
+const naa = () => skjerm().find(q => /^Steg \d+ av \d+$/.test(q.tekst))?.tekst ?? '';
+/** Trykker på det første av ordene som finnes. Ligger det lenger ned, rulles det dit. */
+async function trykk(...ord) {
+  for (let i = 0; i < 12; i++) {
+    const treff = skjerm().find(q => ord.some(o => q.tekst.toLowerCase() === o.toLowerCase()));
+    if (treff) { sh(`input tap ${treff.x} ${treff.y}`); await vent(1200); return treff.tekst; }
+    sh(`input swipe 540 1500 540 ${i % 6 < 4 ? 700 : 2200} 300`);
+    await vent(700);
+  }
+  bilde('fant-ikke');
+  throw new Error(`Fant ikke «${ord[0]}». På skjermen: ${skjerm().map(q => q.tekst).join(' | ').slice(0, 400)}`);
+}
+
+for (let i = 0; ; i++) { try { adb('root'); break; } catch (e) { if (i > 8) throw e; await vent(5000); } }
+await vent(3000);
+adb('wait-for-device');
+sh('settings put system screen_off_timeout 1800000');
+prov('cmd location set-location-enabled true');
+adb('install', '-r', '-g', prove);
+adb('logcat', '-c');
+sh(`am start -W -n ${ID}/${KODE}.Maalskjerm`);
+await vent(3000);
+sh(`am force-stop ${ID}`);
+const mappe = `/data/data/${ID}`, eier = sh(`stat -c %U ${mappe}`), lokal = path.join(ut, 'maal.xml');
+fs.writeFileSync(lokal, '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map><string name="kjente">Hav A; 10,0; -30,0&#10;Hav B; 10,0001; -30,0</string></map>\n');
+adb('push', lokal, '/data/local/tmp/maal.xml');
+sh(`mkdir -p ${mappe}/shared_prefs && cp /data/local/tmp/maal.xml ${mappe}/shared_prefs/maal.xml && chown -R ${eier}:${eier} ${mappe}/shared_prefs && restorecon -R ${mappe}/shared_prefs`);
+const gps = setInterval(() => execFile('adb', ['-s', 'emulator-5554', 'emu', 'geo', 'fix', '-30.0', (10 + Math.random() / 1e5).toFixed(7), '10', '12', '1'], { timeout: 5000 }, () => {}), 1000);
+try {
+  sh(`am start -W -n ${ID}/${KODE}.Maalskjerm`);
+  await vent(2000);
+  bilde('1-forside');
+  await trykk('Start turen');
+  for (let i = 0; !naa() && i < 10; i++) await vent(1000);
+  await vent(6000);
+  bilde('2-steg');
+  const av = Number(naa().split(' ').at(-1));
+  krev('turen har stegene for ett sted', av >= 15, `${av} steg`);
+  let kamera = false;
+  for (let i = 0; i < 60; i++) {
+    const s = naa();
+    if (!s) break;
+    if (!kamera && skjerm().some(q => q.tekst === 'Bruk kameraet på veien')) {
+      kamera = true;
+      await trykk('Bruk kameraet på veien');
+      bilde('3-kamera');
+      await trykk('Ja');
+      await vent(3000);
+      bilde('4-uten-arcore');
+      krev('uten ARCore sier appen fra, og turen går videre', skjerm().some(q => /Turen går fint uten/.test(q.tekst)));
+      await trykk('Greit');
+    }
+    if (/^Steg 4 /.test(s)) await vent(12_000); // et stopp som er langt nok til et snitt
+    await trykk('Jeg er der. Neste', 'Hopp over dette steget');
+  }
+  krev('kameraet ble tilbudt', kamera);
+  await vent(2000);
+  bilde('5-ferdig');
+  await trykk('Regn ut resultatet');
+  await vent(4000);
+  const tekster = new Set();
+  for (let i = 0; i < 8; i++) { for (const q of skjerm()) tekster.add(q.tekst); if (i === 2) bilde('6-resultat'); sh('input swipe 540 1700 540 900 300'); await vent(700); }
+  const alt = [...tekster].join('\n');
+  krev('resultatet kom på skjermen', /Om målingen/.test(alt) && /flyttet 0,9 m/.test(alt));
+  krev('Googles navn og lenker står på siden', /Google Play-tjenester for AR/.test(alt) && /Googles personvernregler/.test(alt));
+  const fil = sh(`ls ${mappe}/files/maal/`).split('\n')[0], logg = adb('shell', `cat '${mappe}/files/maal/${fil}'`).toString(), tell = r => (logg.match(r) || []).length;
+  fs.writeFileSync(path.join(ut, 'logg.txt'), logg);
+  krev('GPS, filter og satellitter er logget', tell(/^Fix,GPS,/gm) > 20 && tell(/^Okart,\d+,filter,/gm) > 20 && tell(/^Okart,\d+,sat,/gm) > 5, `${tell(/^Fix,GPS,/gm)} GPS, ${tell(/^Fix,FLP,/gm)} fused, ${tell(/^Raw,/gm)} rå, ${tell(/^Okart,\d+,gga,/gm)} gga`);
+  krev('«her» er skrevet ved de kjente punktene', tell(/^Okart,\d+,her,Hav A$/gm) >= 4 && tell(/^Okart,\d+,her,Hav B$/gm) >= 2);
+  krev('alle stegene er i loggen', tell(/^Okart,\d+,oppgave,/gm) === av);
+  const raa = logg.split('\n').find(l => l.startsWith('Raw,')), hode = logg.split('\n').find(l => l.startsWith('# Raw,'));
+  if (raa) krev('råmålingene har like mange felt som overskriften', raa.split(',').length === hode.split(',').length, `${raa.split(',').length}`);
+  else si('emulatoren gir ingen råmålinger. Det må prøves på en telefon');
+  krev('tjenesten er borte etterpå', !/MaalTjeneste/.test(prov(`dumpsys activity services ${ID}`)));
+} finally {
+  clearInterval(gps);
+  fs.writeFileSync(path.join(ut, 'logcat.txt'), adb('logcat', '-d').toString().split('\n').filter(l => /AndroidRuntime|okart/i.test(l)).slice(-2000).join('\n'));
+}
+krev('ingen krasj', !/FATAL EXCEPTION/.test(fs.readFileSync(path.join(ut, 'logcat.txt'), 'utf8')));
+if (feil.length) { console.log(`Feil: ${feil.join(', ')}`); process.exit(1); }
+process.exit(0);

@@ -18,6 +18,7 @@ Appen viser nettsiden `https://omap.stromberg.no`. Når et løp starter, følger
 | Id | `no.stromberg.okart.prove` | `no.stromberg.okart` |
 | Prøvesidene fra `felles/bro/prove/` | Ja | Nei |
 | Kan ses på med kabel (`chrome://inspect`) | Ja | Nei |
+| «Mål nøyaktighet», med skritteller, kamera og ARCore | Ja | Nei |
 
 Begge har foreløpig en ny nøkkel for hvert bygg. Den ekte nøkkelen lages først når appen skal til Google Play.
 
@@ -67,3 +68,23 @@ Telefonen til et barn sender hvor den er mens en trening går. Avtalen med tjene
 `prov/trygg.mjs` prøver Trygg trening på Android 14, 16 og 17 mot liksom-tjeneren i `prov/trygg-tjener.mjs`: låst telefon i dyp hvile, dekningen borte, prosessen drept, telefonen slått av og på, klokka stilt, et løp samtidig, hjelp uten dekning, inne, og nei midt i.
 
 **Emulatoren kan ikke vise** hvordan GPS-en er i skogen, om noen hører pipet, hvor mye strøm det tar, eller hva Samsung og andre gjør med apper i bakgrunnen.
+
+## Mål nøyaktighet (bare i prøveutgaven)
+Ikonet «O-kart mål nøyaktighet» leder deg gjennom en tur steg for steg, og regner ut hvor mye posisjonen bommer. Filteret og regningen ligger i `android/posisjon/`, som er ren Kotlin uten Android.
+
+| Fil | Hva |
+|---|---|
+| `src/prove/…/Maalskjerm.kt` | Skjermen: punktene, stegene, resultatet, og «Om» |
+| `src/prove/…/MaalTjeneste.kt` | Logger GPS, Androids blanding (fused), satellitter, råmålinger, skritt, lufttrykk og vårt filter til en fil |
+| `src/prove/…/Kamera.kt` | Bevegelsen fra ARCore |
+
+- Filteret brukes bare her. Broen, løpet og Trygg trening får posisjonen fra GPS-en som før.
+- Filen viser hvor du har gått. Den ligger i appens egen mappe til du selv lagrer eller deler den.
+- `Raw` og `Fix` har samme form som i Googles GnssLogger, så målingene kan regnes ut på nytt på en PC med banedata.
+
+**ARCore** er Googles bibliotek `com.google.ar:core`. Det følger [Googles egne vilkår](https://developers.google.com/ar/develop/terms) og er ikke åpen kildekode. Det hentes når appen bygges, og ligger ikke i dette prosjektet.
+- Det er valgfritt. Uten det virker alt annet.
+- Kameraet spørres det om første gang noen vil bruke det.
+- Vi lagrer bare hvor telefonen har flyttet seg. Ingen bilder og ingen dybde. Cloud Anchors og Geospatial er av.
+- **Hva Google får:** Google skriver at Google Play-tjenester for AR [samler inn noen opplysninger](https://support.google.com/ar?p=how-google-play-services-for-ar-handles-your-data) til funksjonene i appene, «for eksempel nøyaktig posisjon og kameradata», og til egne analyser, «for eksempel bruksdata». Siden sier ikke hva som gjelder når skytjenestene er av, og heller ikke hvordan det slås av.
+- Googles [krav til tekst](https://developers.google.com/ar/develop/privacy-requirements) er oppfylt under «Om» på skjermen. Vilkårene våre må si det samme før ARCore kan være med i den ekte appen.

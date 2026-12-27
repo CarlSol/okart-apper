@@ -1,0 +1,78 @@
+# Prøver posisjonsmotoren og «Mål nøyaktighet», og ser at den ekte appen ikke har fått kamera, skritteller eller ARCore. Ingen nøkler trengs.
+name: gnss
+on:
+  push:
+    paths: ['android/posisjon/**', 'android/okart/src/prove/**', 'android/okart/build.gradle.kts', 'android/prov/gnss.mjs', '.github/workflows/gnss.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: gnss-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  bygg:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: '9.6.0'
+      - name: Filteret, midlingen, turen og rapporten
+        run: gradle -p android/posisjon test --console=plain
+      - name: Bygger begge utgavene
+        run: gradle -p android :okart:assembleProveRelease :okart:assembleEkteRelease --console=plain
+      - name: Den ekte appen har ikke fått noe nytt
+        run: |
+          mkdir -p ut
+          cp android/okart/build/outputs/apk/prove/release/okart-prove-release.apk ut/okart-prove.apk
+          EKTE=android/okart/build/outputs/apk/ekte/release/okart-ekte-release.apk
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt2"
+          "$AAPT" dump permissions "$EKTE"
+          if "$AAPT" dump permissions "$EKTE" | grep -E "CAMERA|ACTIVITY_RECOGNITION|BLUETOOTH|USB"; then echo "Ny tillatelse i den ekte appen"; exit 1; fi
+          if "$AAPT" dump xmltree --file AndroidManifest.xml "$EKTE" | grep -iE "com\.google\.ar|Maalskjerm|MaalTjeneste|hardware\.camera"; then exit 1; fi
+          mkdir e && unzip -q "$EKTE" -d e
+          if grep -rlaE "com/google/ar/core|okart/posisjon" e; then echo "Kode fra prøveutgaven i den ekte appen"; exit 1; fi
+          "$AAPT" dump permissions ut/okart-prove.apk | grep -q CAMERA
+          "$AAPT" dump xmltree --file AndroidManifest.xml ut/okart-prove.apk | grep -A3 '"com.google.ar.core"' | grep -q optional
+          ls -l "$EKTE" ut/okart-prove.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gnss-prove-apk
+          path: ut/okart-prove.apk
+          if-no-files-found: error
+  tur:
+    name: En tur på Android ${{ matrix.navn }}
+    needs: bygg
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { utgave: '30', navn: '11' }
+          - { utgave: '36', navn: '16' }
+          - { utgave: '37.2', navn: '17 QPR2 (Pixel 10 Pro)' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: gnss-prove-apk
+          path: ut
+      - name: Starter emulatoren
+        env:
+          UTGAVE: ${{ matrix.utgave }}
+        run: bash android/prov/emulator.sh "$UTGAVE"
+      - name: Går turen
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          node android/prov/gnss.mjs ut/okart-prove.apk ut/tur
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: tur-android-${{ matrix.utgave }}
+          path: ut/tur

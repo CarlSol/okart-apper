@@ -98,6 +98,9 @@ dependencies {
     implementation("no.stromberg.okart:regler")
     // Den eneste koden fra andre: Googles egen, som låser broen til vår adresse
     implementation("androidx.webkit:webkit:1.18.0")
+    // Bare i prøveutgaven: «Mål nøyaktighet». ARCore er Googles egen, på deres egne vilkår (developers.google.com/ar/develop/terms), og ikke åpen kildekode
+    "proveImplementation"("no.stromberg.okart:posisjon")
+    "proveImplementation"("com.google.ar:core:1.58.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250517")
 }
