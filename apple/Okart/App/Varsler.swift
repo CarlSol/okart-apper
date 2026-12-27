@@ -32,7 +32,7 @@ final class Varsler {
     }
 
     /// Hvert varsel tar plassen til det forrige, så det bare ligger ett på låst skjerm. Lyden i det høres ikke, for pipet kommer fra appen. Uten en lyd rister ikke telefonen.
-    func vis(_ tittel: String, _ tekst: String) { send(Varsler.LOP, tittel, tekst, UNNotificationSound(named: UNNotificationSoundName(Varsler.STILLEFIL)), nil) }
+    func vis(_ tittel: String, _ tekst: String, rister: Bool = true) { send(Varsler.LOP, tittel, tekst, rister ? UNNotificationSound(named: UNNotificationSoundName(Varsler.STILLEFIL)) : nil, nil) }
 
     /// Telefonen viser dette om så mange sekunder, også når appen er borte.
     func siStoppet(om sekunder: Double) {

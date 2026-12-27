@@ -79,10 +79,16 @@ final class FileneTests: XCTestCase {
         XCTAssertTrue(samlet.allSatisfy { $0["NSPrivacyCollectedDataTypeTracking"] as? Bool == false })
     }
 
-    func testKraftigErStandardOgRoligErEtValg() throws {
-        let valg = try XCTUnwrap(try plist("App/Settings.bundle/Root.plist")["PreferenceSpecifiers"] as? [[String: Any]]), rolig = try XCTUnwrap(valg.first { $0["Key"] != nil })
-        XCTAssertEqual(rolig["DefaultValue"] as? Bool, false)
-        XCTAssertTrue(try lesTekst("apple/Okart/App/Signal.swift").contains("\"\(rolig["Key"] as? String ?? "?")\""))
+    /// Valgene i innstillingene på telefonen er de samme som i appen, og det kraftigste er det vanlige.
+    func testValgeneIInnstillingene() throws {
+        let valg = try XCTUnwrap(try plist("App/Settings.bundle/Root.plist")["PreferenceSpecifiers"] as? [[String: Any]]).filter { $0["Key"] != nil }, ord = Ord(try lesTekst("felles/tekster/nb.json")), kode = try lesTekst("apple/Okart/App/Signal.swift")
+        XCTAssertEqual(valg.map { $0["Key"] as? String }, ["lydstyrke", "risting"])
+        for (v, (navn, alle)) in zip(valg, [("varsler_styrke", Lydstyrke.allCases.map(\.rawValue)), ("varsler_rist", Risting.allCases.map(\.rawValue))]) {
+            XCTAssertEqual(v["Values"] as? [String], alle)
+            XCTAssertEqual(v["DefaultValue"] as? String, alle[0])
+            XCTAssertEqual(v["Titles"] as? [String], alle.map { ord.gi("\(navn)_\($0)") })
+            XCTAssertTrue(kode.contains("\"\(v["Key"] as? String ?? "?")\""))
+        }
     }
 
     func testRettigheteneErBareDisseTo() throws {

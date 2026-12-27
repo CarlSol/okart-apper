@@ -14,7 +14,9 @@ protocol Skjermen: AnyObject {
     func apneInnstillinger(_ hva: String)
     func lagre(navn: String, type: String, tekst: String)
     func apneUt(_ url: String)
-    /// Et av kallene i felles/trygg/bro.json. Det går i en egen kø, så det holder aldri igjen løpet.
+    /// Stopper varselet om en post, og holder nye tilbake i så mange ms. 0 er slutt.
+    func stille(_ ms: Int)
+    /// Et av de andre kallene i felles/trygg/bro.json. Det går i en egen kø, så det holder aldri igjen løpet.
     func trygg(_ hva: String, _ kode: String, _ svar: @escaping (Result<Json, Nei>) -> Void)
 }
 
@@ -54,6 +56,11 @@ final class Bro {
         // Løperen må svare telefonen først. Det skal ikke holde igjen resten
         if hva == "posisjon.be" { return skjerm.bePosisjon { ja(.tekst($0)) } }
         if hva == "varsler.be" { return skjerm.beVarsler { ja(.tekst($0)) } }
+        if hva == "trygg.stille" { // må virke med en gang, også når noe annet venter
+            guard let ms = data["ms"]?.somHeltall, (0...Int64(Stillhet.LENGST)).contains(ms) else { return nei("ugyldig") }
+            skjerm.stille(Int(ms))
+            return ja(.null)
+        }
         if Bro.TRYGG.contains(hva) { // kan vente på tjeneren
             return skjerm.trygg(hva, data.ordet("kode") ?? "") {
                 switch $0 {

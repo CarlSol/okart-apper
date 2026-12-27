@@ -123,16 +123,42 @@ final class SkjermProver: Prover {
     func test9Varselvalg() throws {
         let kode = "while (!window.okartHendelse) await new Promise(ok => setTimeout(ok, 100)); webkit.messageHandlers.okartApp.postMessage(JSON.stringify({ v: 1, id: 7, hva: 'innstillinger.apne', data: { hva: 'lyd' } })); return 1"
         start(["-nullstill", "-side", "/bro/prove/index.html", "-js64", b64(kode)])
-        let bryter = app.switches["Rolige varsler"].firstMatch
-        XCTAssertTrue(bryter.waitForExistence(timeout: 40))
-        XCTAssertEqual(bryter.value as? String, "0", "Kraftig er det vanlige")
+        let hoyest = app.buttons["Høyest"].firstMatch
+        XCTAssertTrue(hoyest.waitForExistence(timeout: 40))
+        XCTAssertTrue(hoyest.isSelected && app.buttons["Kraftig"].isSelected, "Det kraftigste er det vanlige")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Appen kan ikke skru opp telefonen'")).firstMatch.exists)
         bilde("09-varselvalg")
+        app.buttons["Lav"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 3)
+        app.buttons["Av"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(app.staticTexts["Lav lyd og ingen risting: da er det lett å gå forbi en post."].waitForExistence(timeout: 5))
+        bilde("09b-varselvalg-lav")
+        app.buttons["Kraftig"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 2)
+        app.buttons["Høyest"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 3)
         app.staticTexts["Feil post"].tap()
         Thread.sleep(forTimeInterval: 3)
         app.navigationBars.firstMatch.tap() // stopper det
         Thread.sleep(forTimeInterval: 1)
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(side.buttons["Start"].waitForExistence(timeout: 10))
+    }
+
+    /// Et barn holder hjelpeknappen på siden mens den første posten tas. Varselet holdes tilbake, og posten telles.
+    func test10Stille() throws {
+        let punkter = try spor(0), kode = """
+        const vent = ms => new Promise(ok => setTimeout(ok, ms)), be = (id, ms) => webkit.messageHandlers.okartApp.postMessage(JSON.stringify({ v: 1, id, hva: 'trygg.stille', data: { ms } }));
+        while (document.title !== 'går') await vent(100);
+        await vent(5000); be(901, 15000); await vent(10000); be(902, 15000); await vent(10000); be(903, 9000); return 'stille';
+        """
+        staa(punkter[0])
+        start(["-nullstill", "-side", "/vis?prove=1&hav=1", "-js64", b64(kode)])
+        startLopet(punkter[0])
+        gaa(punkter[...])
+        XCTAssertTrue(ventStille(punkter.last!, 25) { tekst("I mål på").exists }, "Løpet kom ikke i mål: \(alleTekster)")
+        _ = ventStille(punkter.last!, 11) { false }
     }
 
     /// De ekte sidene. Krever nett.

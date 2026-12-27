@@ -26,13 +26,19 @@ Prøveutgaven heter «O-kart prøve» og kommer i TestFlight, slik det står i `
 8. Sveip bort appen midt i et løp. Kommer «Telefonen stoppet O-kart», og går løpet videre når du åpner den?
 
 ## Lyd og risting
-| | Kraftig (vanlig) | Rolig |
-|---|---|---|
-| Post | Raske, lyse pip, og to og to støt | Én gang |
-| Feil post | Lange, mørke toner nedover, og ett langt støt | Én gang |
-| Mål | Toner oppover til en lang, og tre korte støt og ett langt | Én gang |
+| | Lyden | Ristingen, kraftig | Ristingen, rolig |
+|---|---|---|---|
+| Post | Raske, lyse pip | To og to støt | To korte støt |
+| Feil post | Lange, mørke toner nedover | Ett langt støt | Ett støt |
+| Mål | Toner oppover til en lang | Tre korte støt og ett langt | Det samme, kortere |
 
-Kraftig gjentas i omtrent ti sekunder. Det slutter før når løperen er 20 meter videre, tar på skjermen eller åpner appen. Lyden er så høy som en fil kan gi, og over fire desibel høyere enn den vanlige. Løperen velger «Rolige varsler» i innstillingene på telefonen, under O-kart, eller i «Varsler ved postene», som nettsiden åpner med `innstillinger.apne` og `lyd`. Der kan løperen også prøve dem. Tallene er de samme som på Android (`felles/lyd/varsling.json`). Er lyden under 70 %, sier appen fra øverst på skjermen før start.
+Varselet gjentas i omtrent ti sekunder. Det slutter før når løperen er 20 meter videre, tar på skjermen eller åpner appen.
+
+**Løperen velger selv**, i «Varsler ved postene», som nettsiden åpner med `innstillinger.apne` og `lyd`, eller under O-kart i innstillingene på telefonen. Det løperen velger, høres eller kjennes med en gang. Tallene er de samme som på Android (`felles/lyd/varsling.json`).
+- **Lydstyrke:** Høyest (vanlig), Høy, Middels og Lav. Høyest er så høyt som telefonen står. Android skrur opp selv, og det får ikke en app på iPhone, så skjermen sier det. Er lyden på telefonen under 70 %, sier appen fra øverst før start, unntatt når løperen har valgt Middels eller Lav.
+- **Risting:** Kraftig (vanlig), Rolig og Av. Med telefonen låst har ristingen fast styrke, så der betyr Rolig én gang i stedet for flere.
+- **I hodetelefoner** er lyden aldri høyere enn vanlig musikk.
+- **Hjelpeknappen** i Trygg trening følger ikke valget.
 
 **Dette tillater ikke iPhone:**
 - **Skru opp lyden.** Bare løperen kan det. Appen kan bare si fra.
@@ -99,6 +105,7 @@ Telefonen til et barn sender hvor den er mens en trening går. Avtalen med tjene
 - **Stopper telefonen appen**, eller sveiper noen den bort, får barnet «Telefonen stoppet O-kart» etter høyst 90 sekunder. Treneren ser «ikke kontakt». Appen kan ikke sende noe selv før den åpnes.
 - **Slås telefonen av og på**, starter ingen app av seg selv, og ingen får et varsel om det. Køen ligger der, og alt går videre når barnet åpner appen.
 - **Lyden for «Sendt» og «Ikke sendt»** spiller appen på sin egen skjerm og når telefonen er låst. Står nettsiden der, spiller den lyden selv. Appen lar den spille uten et trykk, og fra iOS 17 også når bryteren står på lydløs. En nettside kan ikke riste en iPhone, så på siden rister det ikke mens knappen holdes, bare når svaret kommer.
+- **Hjelpen går foran varslene om poster**, på vår egen skjerm og når siden sier fra med `trygg.stille`. Posten tas som vanlig, og varselet kommer ikke etterpå.
 - **Pipene er en del av ett lydspor på ti sekunder**, så de kommer jevnt. En iPhone uten egen risting (Core Haptics) rister grovere.
 - **«Ring treneren»**: iPhone viser nummeret og spør før den ringer.
 - **«Tillat én gang»** gjelder bare til appen er stoppet. Da spør telefonen på nytt når appen åpnes.

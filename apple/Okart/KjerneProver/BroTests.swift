@@ -16,6 +16,7 @@ private final class ProveSkjerm: Skjermen {
     func apneInnstillinger(_ hva: String) { gjort.append("innstillinger \(hva)") }
     func lagre(navn: String, type: String, tekst: String) { gjort.append("lagre \(navn) \(type) \(tekst)") }
     func apneUt(_ url: String) { gjort.append("ut \(url)") }
+    func stille(_ ms: Int) { gjort.append("stille \(ms)") }
     func trygg(_ hva: String, _ kode: String, _ svar: @escaping (Result<Json, Nei>) -> Void) {
         gjort.append("\(hva) \(kode)")
         svar(hva == "trygg.hjelp" ? .failure(Nei(feil: "ugyldig")) : .success(.av(("hva", .tekst("kode")))))
@@ -126,10 +127,34 @@ final class BroTests: LopProve {
     func testKalleneTilTryggTreningGaarForbiKoen() throws {
         skjerm.haandLyd = true
         broen.ta(#"{"v":1,"id":1,"hva":"lyd.prov","data":{"hva":"post"}}"#) { _ in }
-        XCTAssertEqual(try felles("trygg/bro.json")["kall"]?.liste.compactMap { $0["hva"]?.ord }.filter { !Bro.TRYGG.contains($0) }, [])
+        XCTAssertEqual(try felles("trygg/bro.json")["kall"]?.liste.compactMap { $0["hva"]?.ord }.filter { !Bro.TRYGG.contains($0) }, ["trygg.stille"])
         XCTAssertEqual(send(try XCTUnwrap(Json(#"{"v":1,"id":2,"hva":"trygg.bli","data":{"kode":"135790"}}"#)))?.utskrift, #"{"v":1,"id":2,"ok":true,"data":{"hva":"kode"}}"#)
         XCTAssertEqual(send(try XCTUnwrap(Json(#"{"v":1,"id":3,"hva":"trygg.hjelp"}"#)))?.utskrift, #"{"v":1,"id":3,"ok":false,"feil":"ugyldig"}"#)
         XCTAssertEqual(skjerm.gjort, ["trygg.bli 135790", "trygg.hjelp "])
+    }
+
+    func testStilleGaarForbiKoenOgTarBareDetAvtaltTallet() throws {
+        skjerm.haandLyd = true
+        broen.ta(#"{"v":1,"id":1,"hva":"lyd.prov","data":{"hva":"post"}}"#) { _ in } // henger
+        let k = try XCTUnwrap(felles("trygg/bro.json")["kall"]?.liste.first { $0["hva"]?.ord == "trygg.stille" })
+        XCTAssertEqual(send(try XCTUnwrap(k["send"]))?.utskrift, k["svar"]?.utskrift)
+        for ms in ["0", "1250", "15000", "12.0"] { XCTAssertEqual(send(try XCTUnwrap(Json(#"{"v":1,"id":2,"hva":"trygg.stille","data":{"ms":\#(ms)}}"#)))?.utskrift, #"{"v":1,"id":2,"ok":true,"data":null}"#, ms) }
+        for data in ["{}", #"{"ms":-1}"#, #"{"ms":15001}"#, #"{"ms":1.5}"#, #"{"ms":"5"}"#, #"{"ms":null}"#, #"{"ms":1e30}"#, "7"] { XCTAssertEqual(send(try XCTUnwrap(Json(#"{"v":1,"id":3,"hva":"trygg.stille","data":\#(data)}"#)))?["feil"], .tekst("ugyldig"), data) }
+        XCTAssertEqual(skjerm.gjort, ["stille 12100", "stille 0", "stille 1250", "stille 15000", "stille 12"])
+    }
+
+    func testStillheten() {
+        var s = Stillhet()
+        XCTAssertFalse(s.gjelder(5))
+        s.be(12_100, 10)
+        XCTAssertTrue(s.gjelder(22))
+        XCTAssertFalse(s.gjelder(22.2), "Den går ut av seg selv")
+        s.be(12_100, 10)
+        s.be(1250, 11)
+        XCTAssertFalse(s.gjelder(13), "Det siste gjelder, også når det er kortere")
+        s.be(12_100, 20)
+        s.be(0, 21)
+        XCTAssertFalse(s.gjelder(21))
     }
 
     /// Beskjedene appen sender av seg selv, har samme form som i «fra». posisjon.ny lages i Motor, og prøves i simulatoren.

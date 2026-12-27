@@ -11,17 +11,53 @@
 			<key>Title</key>
 			<string>Ved postene</string>
 			<key>FooterText</key>
-			<string>Vanligvis piper og rister telefonen kraftig i opptil ti sekunder, eller til du har løpt videre. Med rolige varsler kommer det én gang, og lavere.</string>
+			<string>Appen kan ikke skru opp telefonen. «Høyest» er så høyt som lyden på telefonen står. Lyden på hjelpeknappen i Trygg trening følger ikke valget.</string>
 		</dict>
 		<dict>
 			<key>Type</key>
-			<string>PSToggleSwitchSpecifier</string>
+			<string>PSMultiValueSpecifier</string>
 			<key>Title</key>
-			<string>Rolige varsler</string>
+			<string>Lydstyrke</string>
 			<key>Key</key>
-			<string>rolige_varsler</string>
+			<string>lydstyrke</string>
 			<key>DefaultValue</key>
-			<false/>
+			<string>hoyest</string>
+			<key>Titles</key>
+			<array>
+				<string>Høyest</string>
+				<string>Høy</string>
+				<string>Middels</string>
+				<string>Lav</string>
+			</array>
+			<key>Values</key>
+			<array>
+				<string>hoyest</string>
+				<string>hoy</string>
+				<string>middels</string>
+				<string>lav</string>
+			</array>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSMultiValueSpecifier</string>
+			<key>Title</key>
+			<string>Risting</string>
+			<key>Key</key>
+			<string>risting</string>
+			<key>DefaultValue</key>
+			<string>kraftig</string>
+			<key>Titles</key>
+			<array>
+				<string>Kraftig</string>
+				<string>Rolig</string>
+				<string>Av</string>
+			</array>
+			<key>Values</key>
+			<array>
+				<string>kraftig</string>
+				<string>rolig</string>
+				<string>av</string>
+			</array>
 		</dict>
 	</array>
 </dict>

@@ -31,17 +31,27 @@ final class Motor: NSObject, Verden {
 
     /// Er det vår egen hjelpeskjerm som står der, og ikke siden?
     var egenSkjerm: (() -> Bool)?
-    private var hjelperTil = 0.0 // så lenge går hjelpen foran varslene fra løpet
+    private var stillhet = Stillhet() // da går hjelpen foran varslene fra løpet
+    private var naaSek: Double { ProcessInfo.processInfo.systemUptime }
 
     /// Lyden til hjelpeknappen. Et varsel om en post skal ikke avbryte den. Posten er tatt som vanlig.
     func hjelp(_ navn: String) {
         varsletVed = nil
-        hjelperTil = ProcessInfo.processInfo.systemUptime + Double(Varsling.HJELP[navn]?.ms ?? 0) / 1000
+        stillhet.be(Varsling.HJELP[navn]?.ms ?? 0, naaSek)
         signal.spill(navn, synes: synes)
     }
 
+    /// Hjelpeknappen på siden holdes, eller siden spiller svaret.
+    func stille(_ ms: Int) {
+        Krok.logg("stille \(ms)")
+        stillhet.be(ms, naaSek)
+        if ms == 0 { return }
+        varsletVed = nil
+        signal.stopp("hjelp")
+    }
+
     func hjelpSlutt(_ hvorfor: String) {
-        hjelperTil = 0
+        stillhet.be(0, naaSek)
         signal.stopp(hvorfor)
     }
 
@@ -157,16 +167,16 @@ final class Motor: NSObject, Verden {
     }
 
     func signal(_ navn: String, _ lop: Lop, _ i: Int?) {
-        let hjelper = ProcessInfo.processInfo.systemUptime < hjelperTil
-        if !hjelper { signal.spill(navn, synes: synes) }
-        varsletVed = hjelper ? nil : navn == "post" || navn == "feil" ? steder.siste : nil
+        if stillhet.gjelder(naaSek) { return Krok.logg("holdt tilbake \(navn)") } // posten er tatt som vanlig, og står i løpet
+        signal.spill(navn, synes: synes)
+        varsletVed = navn == "post" || navn == "feil" ? steder.siste : nil
         if !synes, let v = ord.varsel(navn, lop, i) { vis(v.tittel, v.tekst, signal.nummer, 1) }
     }
 
     /// Med telefonen låst er det varselet som får den til å riste. Så lenge pipet gjentas, kommer varselet igjen hvert tredje sekund. Det tar plassen til det forrige.
     private func vis(_ tittel: String, _ tekst: String, _ nr: Int, _ gang: Int) {
-        varsler.vis(tittel, tekst)
-        guard Signal.styrke == .kraftig, gang < 4 else { return }
+        varsler.vis(tittel, tekst, rister: Signal.risting != .av)
+        guard Signal.risting.gjenta, gang < 4 else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
             if let self, self.signal.nummer == nr, !self.synes { self.vis(tittel, tekst, nr, gang + 1) }
         }

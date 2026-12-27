@@ -323,6 +323,7 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
         }
     }
 
+    func stille(_ ms: Int) { motor.stille(ms) }
     func trygg(_ hva: String, _ kode: String, _ svar: @escaping (Result<Json, Nei>) -> Void) { motor.trygg.kall(hva, kode, svar) }
 
     /// Nettsiden krasjet, eller telefonen trengte minnet. Løpet går i appen selv, så vi åpner bare siden på nytt.
@@ -428,10 +429,10 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
         }
     }
 
-    /// Siden spør hele tiden mens løperen gjør seg klar. Er lyden lav, sier appen fra øverst til den er skrudd opp. Er den helt av, sier siden det selv. Ingen app får skru opp lyden for løperen.
+    /// Siden spør hele tiden mens løperen gjør seg klar. Er lyden lav, sier appen fra øverst til den er skrudd opp, unntatt når løperen selv har valgt en lav lyd. Er den helt av, sier siden det selv. Ingen app får skru opp lyden for løperen.
     private func lavLyd(_ volum: Int) {
         lavLydSlutt?.cancel()
-        guard (1..<Skall.LAV).contains(volum), motor.lopene.aktiv == nil else {
+        guard (1..<Skall.LAV).contains(volum), motor.lopene.aktiv == nil, [.hoyest, .hoy].contains(Signal.lydstyrke) else {
             stripe?.removeFromSuperview()
             stripe = nil
             return

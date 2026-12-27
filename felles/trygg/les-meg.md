@@ -49,8 +49,9 @@ Siden viser alt, og appen er fasit. Har `app.hei` `trygg` i `kan`, skal siden **
 | `trygg.tilstand` | Sier hvordan det står. Ble appen stoppet, går den videre når siden spør |
 | `trygg.hjelp` | Barnet har holdt inne knappen i ti sekunder. Siden passer på tiden. To kall er som ett |
 | `trygg.lukk` | Barnet har sett at det er slutt. Da er `hva` `kode` igjen |
+| `trygg.stille` | Hjelpeknappen på en side holdes, og går foran varslene om poster. `data` er `{ ms }`, et helt tall fra 0 til 15000, ellers er svaret `ugyldig`. Appen stopper varselet som spilles, og begynner ikke på noe nytt før tiden er ute eller `ms` er 0. Det siste kallet gjelder. Posten tas som vanlig, og et varsel som ble holdt tilbake, spilles ikke etterpå. Svaret er `null`, også når ingen løper |
 
-Alle svarer med det samme. Fra appen, av seg selv: `trygg.endret`, som et vink om å spørre med en gang.
+De andre svarer med det samme. Fra appen, av seg selv: `trygg.endret`, som et vink om å spørre med en gang.
 
 | Felt | Hva |
 |---|---|

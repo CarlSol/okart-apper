@@ -64,6 +64,33 @@ final class VarslingTests: XCTestCase {
         }
     }
 
+    func testTrinneneErDeSammeSomPaaAndroid() throws {
+        let fil = try felles("lyd/varsling.json"), lyd = try XCTUnwrap(fil["lydstyrke"]).liste, rist = try XCTUnwrap(fil["risting"]).liste
+        XCTAssertEqual(lyd.map { $0["navn"]?.ord }, Lydstyrke.allCases.map(\.rawValue))
+        XCTAssertEqual(lyd.map { [$0["db"]?.somDesimal, $0["oret"]?.somDesimal] }, Lydstyrke.allCases.map { [$0.db.ute, $0.db.oret] })
+        XCTAssertEqual(rist.map { $0["navn"]?.ord }, Risting.allCases.map(\.rawValue))
+        XCTAssertEqual(rist.map { $0["monster"]?.ord }, ["kraftig", "rolig", nil])
+        XCTAssertEqual(Risting.allCases.map(\.sett), [.kraftig, .rolig, nil])
+        XCTAssertEqual(rist.map { $0["kraft"]?.somDesimal }, Risting.allCases.map(\.kraft))
+        XCTAssertEqual(rist.map { $0["gjenta"] }, Risting.allCases.map { .bool($0.gjenta) })
+        XCTAssertEqual(Lydstyrke.hoyest.faktor(iOret: false), 1)
+        XCTAssertEqual(Lydstyrke.lav.faktor(iOret: false), 0.0501, accuracy: 0.0001)
+        XCTAssertEqual(Lydstyrke.allCases.flatMap { l in Risting.allCases.filter { lettAaMiste(l, $0) } }.count, 1)
+    }
+
+    func testRistingenFoelgerValgetOgTonenErDenSamme() throws {
+        for navn in alle {
+            let k = try v(navn), r = try v(navn, .rolig)
+            for valg in Risting.allCases { XCTAssertEqual(Varsling.valgt(navn, valg)?.toner, k.toner, navn) }
+            XCTAssertEqual(Varsling.valgt(navn, .kraftig), k, navn)
+            XCTAssertEqual(Varsling.valgt(navn, .kraftig)?.stot.count, k.rist.count * k.runder)
+            XCTAssertEqual(Varsling.valgt(navn, .rolig)?.stot, r.rist, "Rolig rister bare i den første runden")
+            XCTAssertEqual(Varsling.valgt(navn, .av)?.stot, [])
+        }
+        for navn in ["hold", "sendt", "ikke"] { for valg in Risting.allCases { XCTAssertEqual(Varsling.valgt(navn, valg), Varsling.HJELP[navn], "Hjelpeknappen følger ikke valget") } }
+        XCTAssertNil(Varsling.valgt("finnes ikke", .kraftig))
+    }
+
     func testRoligErLydeneIBroenEnGang() throws {
         let lyder = try XCTUnwrap(felles("bro/bro.json")["lyder"])
         XCTAssertEqual(lyder.navn.sorted(), Bro.LYDER.sorted())

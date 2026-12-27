@@ -128,6 +128,11 @@ lyttere['lop.hendelse'] = lyttere['lop.gps'] = spor;
 $('lov').onclick = lov;
 $('start').onclick = begynn;
 $('lyd').onclick = () => be('lyd.prov', { hva: 'post' }).then(({ hort }) => { $('lyd').textContent = hort ? 'Hørte du to pip?' : 'Lyden er av'; });
+// Som hjelpeknappen på kartet: varslene er stille så lenge den holdes (se ../../trygg/les-meg.md)
+window.stille = ms => be('trygg.stille', { ms });
+$('hold').onpointerdown = () => stille(12100);
+$('hold').onpointerup = $('hold').onpointercancel = () => stille(0);
+$('hold').oncontextmenu = hendelse => hendelse.preventDefault();
 $('slutt').onclick = () => gjor('lop.avslutt');
 $('igjen').onclick = () => { lop = null; meg = null; vis('for'); };
 setInterval(() => { if (lop && !lop.tilstand.slutt) $('tid').textContent = klokke(Date.now() - lop.tilstand.start); }, 250);
