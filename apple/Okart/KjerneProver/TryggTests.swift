@@ -645,6 +645,7 @@ final class TryggTests: XCTestCase {
         gaa(30)
         XCTAssertEqual(stand("hva"), "send")
         for tekst in ["{\"billett\":\"b7\"}", "", "x"] {
+            try FileManager.default.createDirectory(at: mappe, withIntermediateDirectories: true)
             try tekst.write(to: mappe.appendingPathComponent("okt"), atomically: false, encoding: .utf8)
             begynn()
             XCTAssertEqual(stand("hva"), "kode")
