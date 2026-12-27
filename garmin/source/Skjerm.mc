@@ -618,6 +618,9 @@ class Skjerm extends WatchUi.View {
                 skriv(ord, t[0], t[1], skrift, tatt(l, i) ? GRAA : lilla, Graphics.TEXT_JUSTIFY_CENTER);
             }
         }
+        if (a.skjerm == S_VEI) { // før løperen, så de aldri dekker henne
+            vedKnappene(0, false);
+        }
         if (a.skjerm == S_HER || veien || a.skjerm == S_SE && a.seLoper) {
             meg(v, strek);
         }
@@ -641,7 +644,6 @@ class Skjerm extends WatchUi.View {
             ett(a.skjerm == S_SE ? (a.seKant ? "Ikke mer kart" : (["Zoom", "Opp og ned", "Sidelengs"] as Array<String>)[a.seMaate]) : (a.skjerm == S_HER ? (a.herUte ? "Utenfor kartet" : "Her er du") : neste()), b - felt * 0.56, b * 0.085, a.seKant && a.skjerm == S_SE ? GUL : HVIT, true);
         }
         if (a.skjerm == S_VEI) {
-            vedKnappene(0, false);
             bue();
         } else if (a.skjerm == S_SE || a.skjerm == S_HER && p.seKart) {
             vedKnappene(a.skjerm == S_SE ? a.seMaate : 0, a.skjerm == S_SE);

@@ -77,6 +77,28 @@ Klokka finner den korteste veien langs stiene. Fra løperen til stien, og fra st
 
 Det største nettet er rundt 11 kB for hvert svar. De ligger på klokka hver for seg, og er bare i minnet mens klokka leter etter en vei.
 
+## Når løypa blir for stor
+**Forslag til nettsiden. Den gjør det ikke ennå.** Grensen er på JSON-svaret til klokka, uten kartrutene: `/k/v/…`, i byte som UTF-8. Prøvepakken er på 1 900 byte, så dette gjelder bare løyper med svært mange poster eller lange tekster.
+
+| Størrelse | Hva siden gjør |
+|---|---|
+| Høyst 12 000 byte | Sender den som den er |
+| Mer enn 12 000 byte | Korter den ned i rekkefølgen under, og stopper så snart den er liten nok |
+| Fortsatt mer enn 12 000 byte | Sender den ikke, og sier hvorfor |
+
+Slik kortes den:
+1. Postbeskrivelsene (`tekst` i `p`) kortes til 60 tegn, så til 30. Et kuttet ord ender på «…».
+2. Postbeskrivelsene tas bort. Symbolene og koden blir igjen.
+3. Symbolene tas bort.
+
+**Dette kuttes aldri:** poster, plasseringer, reglene (`r`), `se` og `her`, `pass` (farene), `om` (kreditering og kilder), og `veier`. Farene og krediteringen skal kunne leses på klokka uansett.
+
+Det brukeren får vite, på siden før løypa sendes:
+- **Når tekstene er kortet:** «Løypa har mange poster, så beskrivelsene er kortere på klokka. Postene og kartet er som før.»
+- **Når den ikke kan sendes:** «Løypa er for stor for klokka. Del den i to løyper, eller bruk telefonen.»
+
+Siden bør sjekke størrelsen når løypa lagres, og ikke først når løperen står ute i skogen. Får klokka likevel et svar som er for stort, sier den «Løypa er for stor for klokka.»
+
 ## `prove.okk`
 Prøveskogen: en pakke til Garmin med kart, laget for å prøve appene. **Kartet er ikke til å løpe etter.** Terreng, stier, hus og bekker er åpne kartdata. Skog, jorder, vann og forbudte områder er oppdiktet.
 
