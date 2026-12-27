@@ -48,7 +48,11 @@ async function js(kode) {
   } finally { ws.close(); }
 }
 const jsEller = async (k, ellers = null) => { try { return await js(k); } catch { return ellers; } };
-async function side(adresse) { await til(`${adresse} er åpen`, async () => { if (!pid(ID)) apne(); await jsEller(`location.href === ${JSON.stringify(adresse)} || (location.href = ${JSON.stringify(adresse)}); 1`); await vent(1500); return jsEller(`location.href === ${JSON.stringify(adresse)} && document.documentElement.dataset.klar`); }, 60); }
+/** Åpner siden slik en lenke gjør. Da legger også hjelpeskjermen til appen seg bort, som den kan ha vist fordi siden til barnet ikke er lagt ut ennå. */
+async function side(adresse) {
+  const der = () => jsEller(`location.href === ${JSON.stringify(adresse)} && document.documentElement.dataset.klar`);
+  await til(`${adresse} er åpen`, async () => { if (!await der()) { sh(`am start -W -a android.intent.action.VIEW -d '${adresse}' -n ${ID}/${KLASSE}.Skall`); await vent(3000); } return der(); }, 60);
+}
 const PROVE = `${VAAR}/bro/prove/trygg.html`;
 /** Det siden vet. I en ny emulator oppdaterer Google Play-tjenester seg selv, og Android stopper da alle apper med en nettvisning (se lop.mjs). Da åpnes siden igjen. Trygg trening går i en annen prosess, og merker det ikke. */
 async function stand() { if (!pid(ID)) { si('Android stoppet skjermen. Åpner den igjen.'); await side(PROVE); } return jsEller('window.stand', {}); }
@@ -211,7 +215,7 @@ await del('Hjelp på kartet mens løperen passerer en post', async () => {
   skal('et varsel som spilles, stopper når noen trenger hjelp', signaler().some(l => /^post spilt=true.*slutt=hjelp/.test(l)), signaler().join(' | '));
   await ved(49);
   const holdtFra = barn.nr;
-  sh(`input swipe ${k.x} ${k.y} ${k.x + 4} ${k.y + 4} 9500`);
+  await new Promise(ja => { execFile('adb', ['-s', 'emulator-5554', 'shell', `input swipe ${k.x} ${k.y} ${k.x + 4} ${k.y + 4} 9500`], ja); }); // løperen går videre imens
   const holdtTil = barn.nr;
   await til('løpet er slutt', () => /"slutt":\d/.test(prov(`cat $(ls -t ${MAPPE}/lop/*.tilstand | head -1)`)), 180);
   await vent(12_000);
