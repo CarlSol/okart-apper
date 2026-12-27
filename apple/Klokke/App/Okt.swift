@@ -72,7 +72,8 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
                 }
                 if okt === ny { hel = !videre }
             } catch is Treg { siste = "treg start" } // økten går likevel. Turen lages da av det appen selv vet
-            return gaar || okt === ny
+            for _ in 0..<30 where !gaar && okt === ny { try? await Task.sleep(for: .milliseconds(100)) }
+            return gaar // kom økten aldri i gang, må posisjonen holde appen våken med armen nede
         } catch {
             siste = "\(error)"
             kast()
