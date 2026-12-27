@@ -207,26 +207,137 @@ final class KlokkeTests: XCTestCase {
         XCTAssertEqual(l.klokke.skjerm, .meny)
     }
 
-    func testKlarerIkkeKlokkaALagreMisterLoperenIkkeTuren() async throws {
+    // ---------- Helse svarer ikke alltid ----------
+    /// Venter til skjermen er der, og ser at tidene og postene alltid synes.
+    private func venter(_ l: Proveloper, _ s: Skjerm, _ linje: UInt = #line) async {
+        let ok = await ventTil { l.klokke.skjerm == s }
+        XCTAssertTrue(ok, "\(l.klokke.skjerm), ikke \(s)", line: linje)
+        XCTAssertEqual(l.klokke.tatte, 1, line: linje)
+        XCTAssertGreaterThan(l.klokke.tid, 0, line: linje)
+        XCTAssertFalse(l.klokke.rader.isEmpty, line: linje)
+    }
+
+    private func ro() async { for _ in 0..<50 { await Task.yield() } }
+
+    func testHelseFeilerOgLoperenProverIgjen() async throws {
         let l = try await Proveloper(), k = l.klokke
-        l.start()
-        l.gaa(til: 1)
-        l.staa(6)
-        k.aapneValg()
-        k.velg(.avslutt)
+        l.lopOgLagre("feil")
+        XCTAssertEqual(k.skjerm, .lagrer)
+        await venter(l, .ikkeLagret)
+        l.verden.helse = "ikkeLov"
+        k.lagreTuren()
+        await venter(l, .ikkeLagret)
+        XCTAssertTrue(k.ikkeLov)
+        l.verden.helse = "ja"
+        k.lagreTuren()
+        await venter(l, .lagret)
+        XCTAssertFalse(k.ikkeLov)
+        XCTAssertEqual(l.verden.iTrening.count, 1)
+        XCTAssertEqual(Set(l.verden.turer.map { $0.id } + l.verden.merker).count, 1)
+        k.lagreLopet() // appen legges bort mens «Lagret» vises
+        l.omstart(etter: 1000)
+        XCTAssertEqual(l.klokke.skjerm, .meny)
+    }
+
+    func testHelseSvarerAldri() async throws {
+        let l = try await Proveloper(), k = l.klokke
+        l.lopOgLagre("aldri")
+        await ro()
+        await venter(l, .lagrer)
+        l.verden.fristUte()
+        await venter(l, .ikkeLagret)
+        k.lagreTuren()
+        await ro()
+        l.verden.fristUte()
+        await venter(l, .ikkeLagret)
+        XCTAssertEqual(l.verden.turer.count, 1) // aldri et nytt forsøk mens det første kan komme fram
+        l.verden.helse = "ja"
+        l.omstart(etter: 60_000) // turen ligger på klokka fortsatt
+        await venter(l, .lagret)
+        XCTAssertEqual(l.verden.iTrening.count, 1)
+        l.verden.svar("ja")
+    }
+
+    func testHelseSvarerEtterFristen() async throws {
+        let l = try await Proveloper(), k = l.klokke
+        l.lopOgLagre("sen")
+        await ro()
+        l.verden.fristUte()
+        await venter(l, .ikkeLagret)
+        k.ikkeLagre()
+        XCTAssertEqual(k.skjerm, .bekreft)
+        l.verden.svar("ja")
+        await venter(l, .lagret)
+        l.verden.naa += 5000
+        k.ja() // spørsmålet gjelder ikke lenger
+        XCTAssertEqual(k.skjerm, .lagret)
+        k.lagreTuren()
+        await ro()
+        XCTAssertEqual(l.verden.iTrening.count, 1)
+        XCTAssertEqual(l.verden.turer.count, 1)
+    }
+
+    func testTurenLiggerDerAltNarAppenStarterIgjen() async throws {
+        let l = try await Proveloper()
+        l.lopOgLagre("sen")
+        await ro()
+        l.verden.helse = "ja"
+        l.omstart(etter: 5000)
+        await venter(l, .lagret)
+        XCTAssertEqual(l.verden.iTrening.count, 1)
+        XCTAssertEqual(l.verden.turer.count, 1)
+        l.verden.svar("ja")
+    }
+
+    func testVetIkkeKlokkaOmTurenLiggerDerSkriverDenIkke() async throws {
+        let l = try await Proveloper(), k = l.klokke
+        l.lopOgLagre("feil")
+        await venter(l, .ikkeLagret)
+        l.verden.helse = "blind"
+        k.lagreTuren()
+        await venter(l, .ikkeLagret)
+        XCTAssertEqual(l.verden.turer.count, 1)
+    }
+
+    func testHopperLoperenOverErTurenBorteOgNesteTurLagres() async throws {
+        let l = try await Proveloper(), k = l.klokke
+        l.lopOgLagre("aldri")
+        await ro()
+        l.verden.fristUte()
+        await venter(l, .ikkeLagret)
+        k.tilbake()
+        k.lukk()
+        XCTAssertEqual(k.skjerm, .resultat)
+        k.ferdigLest()
+        XCTAssertEqual(k.skjerm, .ikkeLagret)
+        k.ikkeLagre()
+        k.nei()
+        XCTAssertEqual(k.skjerm, .ikkeLagret)
+        k.ikkeLagre()
         l.verden.naa += 800
         k.ja()
-        k.ferdigLest()
-        l.verden.faarLagre = false
-        k.lagreTuren()
-        var ok = await ventTil { k.skjerm == .stopp }
-        XCTAssertTrue(ok)
-        k.proevIgjen()
-        XCTAssertEqual(k.skjerm, .lagre)
-        l.verden.faarLagre = true
-        k.lagreTuren()
-        ok = await ventTil { k.skjerm == .lagret }
-        XCTAssertTrue(ok)
+        XCTAssertEqual(k.skjerm, .meny)
+        l.verden.helse = "ja"
+        k.apne(l.p.id)
+        k.lest()
+        l.x = l.p.steder[0].x
+        l.y = l.p.steder[0].y
+        l.lopOgLagre("ja")
+        await venter(l, .lagret)
+        l.verden.svar("ja") // svaret om den første kommer til slutt, og rører ikke den nye
+        await ro()
+        XCTAssertEqual(k.skjerm, .lagret)
+        k.meny()
+        XCTAssertEqual(k.skjerm, .meny)
+    }
+
+    func testFristenGjelderOgsaNarSvaretAldriKommer() async throws {
+        do {
+            try await innen(0.05) { try await Task.sleep(nanoseconds: 3_000_000_000) }
+            XCTFail("Skulle ha gitt opp")
+        } catch { XCTAssertTrue(error is Treg) }
+        let svar = try await innen(5) { 7 }
+        XCTAssertEqual(svar, 7)
     }
 
     func testFeilPostSierFraOgLopetGarVidere() async throws {

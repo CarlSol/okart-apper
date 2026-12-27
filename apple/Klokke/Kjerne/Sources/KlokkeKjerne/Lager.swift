@@ -16,6 +16,7 @@ struct LagretLop: Codable, Equatable {
     var tilstand: Tilstand
     var visning: Int
     var vei: Bool // «Vis veien tilbake» er brukt
+    var lagres: Bool? // løperen har sagt ja til Trening, men klokka har ikke fått bekreftet at turen ligger der
 }
 
 /// Det som ligger på klokka når appen er lukket, som filer i én mappe:

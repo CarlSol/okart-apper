@@ -34,8 +34,9 @@ struct Rot: View {
             case .videre: Videre(k: k)
             case .resultat: Resultat(k: k)
             case .lagre: Lagre(k: k)
-            case .lagrer: Venter(tekst: "Lagrer turen …", k: k)
+            case .lagrer: Lagrer(k: k)
             case .lagret: LagretTur(k: k)
+            case .ikkeLagret: IkkeLagret(k: k)
             }
         }
         .accessibilityElement(children: .contain)
