@@ -299,10 +299,13 @@ await del('Den ekte siden', async () => {
   // Løpene og innloggingen ligger i appen. En løper som havner i nettleseren, finner ingen av dem
   const havnet = [], foer = iNettleseren();
   const lest = () => jsEller(`!document.documentElement.dataset.gammel && document.readyState === 'complete' && location.pathname + location.search`);
-  for (const [fra, skal_] of [['/ruter?k=1&l=2#lop=3', '/inn'], ['/loyper?k=1', '/inn'], ['/rediger?k=1', '/inn'], ['/skriv-ut?k=1', '/inn'], ['/nytt', '/inn'], ['/styring', '/inn'], ['/vis?k=1#samle', '/inn'], ['/endringer', '/endringer'], ['/manual', '/manual']]) { // uten innlogging sender tjeneren de første til /inn, og det skal også skje i appen
+  // Hver adresse i fasiten som skal vises i appen, og lenken fra et resultat til Ruter
+  const fasit = [...new Set([...fs.readFileSync(new URL('../../felles/bro/funksjoner.md', import.meta.url), 'utf8').matchAll(/^\| [^|]+ \| `(\/[^`]*)` \| ja \|/gm)].map(m => m[1]))].filter(v => v !== '/trygg/barn'); // den har sin egen prøve
+  skal('fasiten har alle sidene', fasit.length >= 16, fasit.join(' '));
+  for (const fra of ['/ruter?k=1&l=2#lop=3', ...fasit]) { // uten innlogging sender tjeneren de første til /inn, og det skal også skje i appen
     await trykkLenke(fra, '');
     const ble = await til(`${fra} er åpen i appen`, lest, 40);
-    havnet.push([fra, ble, fremst() && ble.split('?')[0] === skal_]);
+    havnet.push([fra, ble, fremst() && ['/inn', fra.split(/[?#]/)[0]].includes(ble.split('?')[0])]);
     if (fra.startsWith('/ruter')) bilde('07a-ruter-i-appen');
     if (fra === '/endringer') bilde('07b-siste-endringer');
   }

@@ -101,7 +101,7 @@ I `lop.start` følger dessuten `pakke` med løypa, se `felles/pakke/format.md`, 
 
 **Tilbake-knappen på Android** går ett steg tilbake i historikken i nettvisningen. Siden bruker den til å lukke ark, og spør før et løp avsluttes. Er det ingen historikk igjen, legges appen bort uten å stoppe løpet.
 
-**Sider i appen.** Alle sidene på `omap.stromberg.no` vises i appen, også tegning, løyper, utskrift og «Samle inn». Løpene og innloggingen ligger i appen og ikke i nettleseren, så løperen skal aldri sendes dit. Bare lenker til andre steder åpnes i nettleseren.
+**Sider i appen.** Hva som virker hvor, står i `funksjoner.md`. Alle sidene på `omap.stromberg.no` vises i appen, også tegning, løyper, utskrift og «Samle inn». Løpene og innloggingen ligger i appen og ikke i nettleseren, så løperen skal aldri sendes dit. Bare lenker til andre steder åpnes i nettleseren.
 
 **Filer.** «Åpne rute fra fil» er en vanlig filvelger på siden. På Android må appen lage den selv, og slippe gjennom alle filer: telefonen kjenner ikke .gpx, .tcx og .fit. `fil.lagre` skal gi en fil som kan åpnes igjen samme sted.
 
