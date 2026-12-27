@@ -60,6 +60,9 @@ final class Motor: ObservableObject, Verden {
         #if DEBUG
         posisjon.feilet = { [weak self] e in self?.prove.si("gps feilet \(e)") }
         #endif
+        #if DEBUG
+        okt.sier = { [weak self] t in self?.prove.si(t) }
+        #endif
         posisjon.retning = { [weak self] r in
             self?.klokke.kompass = r
             Klokke.endring.send()
@@ -76,7 +79,7 @@ final class Motor: ObservableObject, Verden {
     /// Løperen ser på klokka.
     func synes() {
         framme = true
-        if klokke.iGang && !okt.gaar { startOkt(klokke.lop?.tilstand.start ?? naa, videre: true) } // en annen treningsapp tok over, eller Helse ble slått på
+        if klokke.iGang && !okt.gaar { startOkt(klokke.turId, klokke.lop?.tilstand.start ?? naa, videre: true) } // en annen treningsapp tok over, eller Helse ble slått på
         klokke.tikk()
     }
 
@@ -152,12 +155,12 @@ final class Motor: ObservableObject, Verden {
         return okt.nei ? .helseNei : nil
     }
 
-    func startOkt(_ fra: Int64, videre: Bool) {
+    func startOkt(_ tur: String, _ fra: Int64, videre: Bool) {
         #if DEBUG
         if prove.stille { return }
         #endif
         Task {
-            let ok = await okt.start(fra, videre: videre)
+            let ok = await okt.start(tur, fra, videre: videre)
             posisjon.bakgrunn(!ok)
             #if DEBUG
             prove.si("økt \(ok ? "går" : "nei")")
@@ -166,16 +169,41 @@ final class Motor: ObservableObject, Verden {
     }
 
     func stoppOkt() {
-        okt.stopp()
+        okt.kast() // aldri bare avsluttet, for da kan klokka lagre den uten at løperen har sagt ja
         posisjon.bakgrunn(false)
     }
 
-    func lagre(_ tur: Tur) async -> Bool {
-        let ok = await okt.lagre(tur)
+    func finnes(_ tur: String) async -> Bool? {
+        let n = await okt.antall(tur)
         #if DEBUG
-        prove.si("lagret \(ok) \(okt.siste)")
+        prove.si("fra før i Trening: \(n.map { "\($0)" } ?? "vet ikke")")
         #endif
-        return ok
+        return n.map { $0 > 0 }
+    }
+
+    func skriv(_ tur: Tur) async -> Lagresvar {
+        #if DEBUG
+        if prove.stille {
+            if prove.hva == "lagrer" { await vent(3_600_000) }
+            return prove.hva == "ikkeLagret" ? .feil : .lagret
+        }
+        #endif
+        let svar = await okt.skriv(tur)
+        #if DEBUG
+        prove.si("lagret \(svar == .lagret) \(okt.siste)")
+        if prove.dobbelt, svar == .lagret { // to forsøk som begge kommer fram, uten at noen ser etter først
+            let igjen = await okt.skriv(tur)
+            prove.si("skrevet én gang til: \(igjen == .lagret) \(okt.siste)")
+        }
+        let id = tur.id
+        if svar == .lagret { Task { // teller når alt har fått tid til å komme fram
+            await vent(3000)
+            let n = await okt.antall(id)
+            let alle = await okt.alle()
+            prove.si("like turer i Trening: \(n.map { "\($0)" } ?? "vet ikke, \(okt.siste)"), alle: \(alle ?? -1)")
+        } }
+        #endif
+        return svar
     }
 
     var puls: Int? {
@@ -195,5 +223,11 @@ final class Motor: ObservableObject, Verden {
     func kastOkt() {
         okt.kast()
         posisjon.bakgrunn(false)
+        #if DEBUG
+        Task {
+            await vent(5000)
+            prove.si("kastet, alle: \(await okt.alle() ?? -1)")
+        }
+        #endif
     }
 }

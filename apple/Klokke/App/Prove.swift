@@ -7,11 +7,13 @@ import OkartRegler
 /// Bare i prøveutgaven: en egen O-kart-tjener, og skjermer som kan vises uten å løpe. Ingenting av dette er med i den ekte appen.
 ///   -tjener http://127.0.0.1:9141   hvor løypa hentes
 ///   -nullstill                       som om appen nettopp er lagt inn
+///   -helse aldri|sen|feil|henger|dobbelt    slik svarer Helse den første gangen turen lagres
 ///   -vis <skjerm> -okk <fil>         viser én skjerm med en oppdiktet løper, og står stille der
 @MainActor
 final class Prove {
     var framover: Int64 = 0
     var stille = false
+    private(set) var hva = "" // skjermen som skal vises etter lagringen
     private var fil: URL?
     private let valg = UserDefaults.standard
 
@@ -36,6 +38,29 @@ final class Prove {
         } else {
             try? d.write(to: fil)
         }
+    }
+
+    // ---------- når Helse ikke svarer som den skal ----------
+    private static var brukt = false
+    /// Den første økten lar seg ikke avslutte, og kallene som kaster den, blir stående.
+    nonisolated static var henger: Bool { return UserDefaults.standard.string(forKey: "helse") == "henger" }
+    static var hengt = false
+    var dobbelt: Bool { return valg.string(forKey: "helse") == "dobbelt" }
+
+    /// Bare første gang etter at appen har startet. Etterpå svarer Helse som vanlig.
+    static func helse<T>(_ ekte: () async throws -> T) async throws -> T {
+        let hvordan = brukt ? "" : UserDefaults.standard.string(forKey: "helse") ?? ""
+        brukt = true
+        switch hvordan {
+        case "aldri": try await Task.sleep(for: .seconds(3600))
+        case "sen": // turen er lagret, men svaret kommer etter fristen
+            let svar = try await ekte()
+            try await Task.sleep(for: .seconds(18))
+            return svar
+        case "feil": throw CocoaError(.featureUnsupported)
+        default: break
+        }
+        return try await ekte()
     }
 
     // ---------- skjermer uten å løpe ----------
@@ -97,13 +122,14 @@ final class Prove {
             if navn == "tilbake-hull" { gaa(post.0 - 98, post.1 - 150) }
             if navn == "tilbake-feil" { gaa(x - 60, y - 40) }
             if navn == "framme" { gaa(post.0 - 40, post.1 - 130); gaa(post.0, post.1, stoppVed: .framme) }
-        case "resultat", "lagre", "lagret", "slett":
+        case "resultat", "lagre", "lagrer", "lagret", "ikkeLagret", "slett":
             for i in 1..<p.steder.count where i != 4 {
                 if i == 5 { valgt(.hopp); ja() }
                 til(i); staa(4)
             }
             if navn != "resultat" { k.ferdigLest() }
             if navn == "slett" { k.ikkeLagre() }
+            if navn.lowercased().contains("lagre") && navn != "lagre" { hva = navn; k.lagreTuren() }
         default: break
         }
         si("viser \(navn): \(k.skjerm.rawValue)")

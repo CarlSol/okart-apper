@@ -52,9 +52,16 @@ final class Proveverden: Verden {
     var hinder: Hinder?
     var okter: [String] = []
     var turer: [Tur] = []
-    var faarLagre = true
+    var iTrening: [String] = [] // det som virkelig ligger i Helse
+    var helse = "ja" // ja, feil, ikkeLov, aldri, sen (ligger der, men svaret mangler) eller blind (svarer ikke på om den ligger der)
+    var frister: [CheckedContinuation<Void, Never>] = [] // de som venter på en frist i prøven
+    var svarer: [CheckedContinuation<Void, Never>] = [] // de som venter på Helse
 
-    func vent(_ ms: Int64) async { await Task.yield() }
+    func vent(_ ms: Int64) async {
+        if ms == Klokke.lagrefrist { await withCheckedContinuation { frister.append($0) } } else { await Task.yield() }
+    }
+    func fristUte() { let f = frister; frister = []; f.forEach { $0.resume() } }
+    func svar(_ hva: String) { helse = hva; let s = svarer; svarer = []; s.forEach { $0.resume() } }
     func hent(_ sti: String, _ innhold: Data?) async -> Nettsvar? {
         spurte.append(sti)
         await Task.yield()
@@ -64,9 +71,21 @@ final class Proveverden: Verden {
     func stille() { braak = false }
     func gps(_ paa: Bool) { gpsPaa = paa }
     func spoer() async { maaSpoerre = false }
-    func startOkt(_ fra: Int64, videre: Bool) { okter.append(videre ? "videre" : "start") }
+    var merker: [String] = [] // merket på hver økt
+    func startOkt(_ tur: String, _ fra: Int64, videre: Bool) { okter.append(videre ? "videre" : "start"); merker.append(tur) }
     func stoppOkt() { okter.append("stopp") }
-    func lagre(_ tur: Tur) async -> Bool { turer.append(tur); return faarLagre }
+    func finnes(_ tur: String) async -> Bool? { await Task.yield(); return helse == "blind" ? nil : iTrening.contains(tur) }
+    func skriv(_ tur: Tur) async -> Lagresvar {
+        turer.append(tur)
+        if helse == "sen" { iTrening.append(tur.id) }
+        let sen = helse == "sen"
+        if helse == "aldri" || sen { await withCheckedContinuation { svarer.append($0) } } else { await Task.yield() }
+        if sen { return helse == "feil" ? .feil : .lagret }
+        if helse == "feil" { return .feil }
+        if helse == "ikkeLov" { return .ikkeLov }
+        iTrening.append(tur.id)
+        return .lagret
+    }
     func kastOkt() { okter.append("kast") }
     var puls: Int? { return 151 }
     var spurtePuls = false
@@ -146,4 +165,18 @@ final class Proveloper {
     func gaa(til i: Int) { gaa((p.steder[i].x, p.steder[i].y)); staa(5) }
 
     func start() { staa(3); klokke.begynn() }
+
+    /// Tar post 1, avslutter og sier ja til Trening.
+    func lopOgLagre(_ helse: String) {
+        start()
+        gaa(til: 1)
+        staa(6)
+        klokke.aapneValg()
+        klokke.velg(.avslutt)
+        verden.naa += 800
+        klokke.ja()
+        klokke.ferdigLest()
+        verden.helse = helse
+        klokke.lagreTuren()
+    }
 }
