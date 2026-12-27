@@ -17,9 +17,18 @@ Appen viser nettsiden `https://omap.stromberg.no`. Når et løp starter, følger
 |---|---|---|
 | Id | `no.stromberg.okart.prove` | `no.stromberg.okart` |
 | Prøvesidene fra `felles/bro/prove/` | Ja | Nei |
+| Trygg trening | Ja | Nei. Koden ligger i `src/prove`, og `src/ekte/…/Trygg.kt` svarer at telefonen aldri er med |
 | Kan ses på med kabel (`chrome://inspect`) | Ja | Nei |
 
-Begge har foreløpig en ny nøkkel for hvert bygg. Den ekte nøkkelen lages først når appen skal til Google Play.
+Apk-ene har en ny prøvenøkkel for hvert bygg.
+
+### Til Google Play
+Google Play vil ha én `.aab`-fil, signert med opplastingsnøkkelen. Google lager nøkkelen som brukes på telefonene. **Opplastingsnøkkelen og passordet skal aldri inn i prosjektet.**
+
+1. `.github/workflows/butikk.yml` bygger `okart-usignert.aab` når grenen `butikk` pushes. Den ser også etter at Trygg trening ikke er med.
+2. Hent filen, og signer den på egen PC: `node android/signer.mjs okart-usignert.aab okart.aab`. Miljøvariablene `OKART_PLAY_NOKKEL`, `OKART_PLAY_ALIAS` og `OKART_PLAY_PASSORD` sier hvor nøkkelen er.
+
+Med Android SDK på maskinen kan `gradle -p android :okart:bundleEkteRelease` gjøre begge deler, med de samme variablene. Mangler de, stopper byggingen og sier hvilke. `OKART_VERSJON` er versjonsnummeret, og må være høyere for hver utgave.
 
 ## Slik er den laget
 | Fil | Hva |

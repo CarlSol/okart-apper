@@ -2,7 +2,7 @@
 
 O-kart lager orienteringskart i nettleseren, gratis og for barneidrett. Her ligger appene som trengs når skjermen skal være av: de følger løperen, piper og vibrerer når en post er funnet.
 
-Ingenting om løperen eller løpet blir sendt fra appene. Unntaket er Trygg trening, der en trener og foresatte kan se hvor et barn er mens en trening går. Den er av til tjeneren slår den på, og foresatte må ha sagt ja. Se `felles/trygg/les-meg.md`.
+Ingenting om løperen eller løpet blir sendt fra appene. Unntaket er Trygg trening, som bare er i prøveutgavene. Der kan en trener og foresatte se hvor et barn er mens en trening går. Den er av til tjeneren slår den på, og foresatte må ha sagt ja. Se `felles/trygg/les-meg.md`.
 
 | Mappe | Hva |
 |---|---|

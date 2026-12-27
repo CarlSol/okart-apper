@@ -93,7 +93,7 @@ class Bro(private val skall: Skall, private val skjerm: Skjermen, private val fr
 
     private fun rolig(ms: Long, hev: Boolean) = LopDor.spor(skall, LopDor.HJELP, JSONObject().put("ms", ms).put("hev", hev), fraLopet)
 
-    private fun gjor(hva: String, d: JSONObject): Any? = when (hva) {
+    private fun gjor(hva: String, d: JSONObject): Any? = if (!BuildConfig.TRYGG && hva.startsWith("trygg.")) throw Nei("ukjent") else when (hva) {
         "app.hei" -> {
             hoved.post { skjerm.nySide() }
             JSONObject().put("app", "android").put("utgave", BuildConfig.VERSION_NAME).put("bro", 1).put("kan", KAN.fold(JSONObject()) { o, navn -> o.put(navn, 1) })
@@ -140,7 +140,7 @@ class Bro(private val skall: Skall, private val skjerm: Skjermen, private val fr
 
     companion object {
         /** Det første i kallene appen kan. «regler» er utgaven av reglene for når en post er tatt. */
-        val KAN = listOf("lop", "regler", "posisjon", "varsler", "lyd", "innstillinger", "fil", "lenke", "trygg")
+        val KAN = listOfNotNull("lop", "regler", "posisjon", "varsler", "lyd", "innstillinger", "fil", "lenke", if (BuildConfig.TRYGG) "trygg" else null)
         val LYDER = listOf("start", "post", "mål", "feil")
         private val TYPE = Regex("[a-z]+/[a-z0-9.+-]{1,60}")
     }

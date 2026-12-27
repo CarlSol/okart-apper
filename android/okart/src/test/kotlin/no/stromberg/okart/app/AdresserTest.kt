@@ -9,7 +9,8 @@ import org.junit.Test
 class AdresserTest {
     @Test
     fun `bare vår egen adresse vises i appen`() {
-        for (sti in listOf("", "/", "/vis?k=12&l=3#samle", "/inn", "/inn#kode", "/inn.html", "/konto", "/vilkar?til=%2F", "/personvern", "/manual", "/manual/bilder/1.webp", "/forside", "/trygg/barn", "/trygg/barn#135790")) assertEquals(sti, Vei.HER, vei(VAAR + sti))
+        for (sti in listOf("", "/", "/vis?k=12&l=3#samle", "/inn", "/inn#kode", "/inn.html", "/konto", "/vilkar?til=%2F", "/personvern", "/manual", "/manual/bilder/1.webp", "/forside")) assertEquals(sti, Vei.HER, vei(VAAR + sti))
+        for (sti in listOf("/trygg/barn", "/trygg/barn#135790", "/trygg/barn.html")) assertEquals(sti, if (BuildConfig.TRYGG) Vei.HER else Vei.UT, vei(VAAR + sti))
         val fremmede = listOf(
             "https://omap.stromberg.no.eksempel.no/", VAAR + "@" + "eksempel.no/", "https://omap.stromberg.no:8443/", "https://eksempel.no/https://omap.stromberg.no/", "https://o-kart.stromberg.no/",
             "https://OMAP.stromberg.no.eksempel.no/vis", "http://omap.stromberg.no/", "https://accounts.google.com/o/oauth2/v2/auth", "https://noe.cloudflareaccess.com/", VAAR + "\\@" + "eksempel.no/", "https://omap.stromberg.nok/",

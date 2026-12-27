@@ -12,7 +12,7 @@ enum class Vei {
     STOPP, // åpnes ikke
 }
 
-/** Skjermen på telefonen til et barn på Trygg trening. Er delen av på tjeneren, finnes ikke siden. */
+/** Skjermen på telefonen til et barn på Trygg trening. Er delen av på tjeneren, finnes ikke siden. Utgaven til Google Play viser den aldri i appen. */
 const val TRYGG = "/trygg/barn"
 
 private val HER = Regex("/(vis|inn|konto|vilkar|personvern|manual|forside|flyttet|trygg/barn)?(\\.html)?")
@@ -35,6 +35,7 @@ fun vei(url: String, prove: Boolean = false): Vei {
         return when {
             ".." in sti -> Vei.STOPP
             INNLOGGING.matches(sti) -> Vei.INNLOGGING
+            sti.removeSuffix(".html") == TRYGG && !BuildConfig.TRYGG -> Vei.UT
             HER.matches(sti) || HER_UNDER.matches(sti) || (prove && sti.startsWith("/bro/")) -> Vei.HER
             else -> Vei.UT // tegning, utskrift og resten er laget for en større skjerm
         }
