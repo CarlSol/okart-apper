@@ -96,7 +96,7 @@ vis() { # <skjerm> <navn på bildet>
   sleep 5
   xcrun simctl io "$SIM" screenshot "$UT/bilder/$2.png" 2> /dev/null
 }
-for S in sedeg klar-uten klar strekket posten hele plukk-hele tall tider snitt imaal siste lengde borte varsling sider valg laast-valg tatt feilpost bekreft kart kart-ut kart-inn her hvortil tilbake tilbake-feil tilbake-hull framme resultat lagre lagrer lagret ikkeLagret slett; do vis "$S" "$S"; done
+for S in sedeg klar-uten klar strekket posten hele plukk-hele tall tider snitt imaal siste lengde borte varsling sider valg laast-valg tatt feilpost bekreft kart kart-ut kart-inn her hvortil tilbake tilbake-hele tilbake-feil tilbake-hull framme resultat lagre lagrer lagret ikkeLagret slett; do vis "$S" "$S"; done
 for S in sedeg klar valg bekreft hvortil resultat lagre lagrer lagret ikkeLagret; do vis "$S" "$S-stor-skrift" -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM; done
 xcrun simctl terminate "$SIM" "$ID" || true
 echo "::endgroup::"

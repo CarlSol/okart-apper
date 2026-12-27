@@ -14,6 +14,7 @@ struct Kartinnhold: Equatable {
     var tatt: Set<Int>
     var meg: Maaling?
     var vei: [Sporpunkt] = []
+    var gaatt: [Sporpunkt] = [] // hele sporet, tynt
     var pil: Double?
     var stor: Bool // bildet er større enn skjermen, fordi løperen kan flytte på det
     var kryss: Bool // krysset står øverst til venstre
@@ -187,6 +188,12 @@ struct Kart: View, Equatable {
     /// Sporet løperen skal følge tilbake. Prikkete der GPS-en var borte.
     private func veien(_ c: inout GraphicsContext) {
         guard q.vei.count > 1 else { return }
+        if q.gaatt.count > 1 {
+            var gammel = Path()
+            for (i, p) in q.gaatt.enumerated() { if i == 0 || p.hull { gammel.move(to: q.u.punkt(p).cg) } else { gammel.addLine(to: q.u.punkt(p).cg) } }
+            c.stroke(gammel, with: .color(.white.opacity(0.8)), style: StrokeStyle(lineWidth: q.u.b * 0.017, lineCap: .round, lineJoin: .round))
+            c.stroke(gammel, with: .color(.blaa.opacity(0.55)), style: StrokeStyle(lineWidth: q.u.b * 0.009, lineCap: .round, lineJoin: .round))
+        }
         var hel = Path(), prikket = Path()
         let s = q.vei.map { q.u.punkt($0).cg }
         for i in 1..<s.count {

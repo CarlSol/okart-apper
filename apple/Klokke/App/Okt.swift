@@ -23,7 +23,31 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
     private var starter = false
     private var hengende: [ObjectIdentifier: HKWorkoutSession] = [:] // bedt om å slutte, men ikke meldt at de har gjort det
     /// En økt lar seg ikke avslutte. Startes en ny nå, låser hele Helse seg for appen. Lagringen virker så lenge ingen gjør det.
-    var henger: Bool { return !hengende.isEmpty }
+    var henger: Bool { return !hengende.isEmpty || hangFoer }
+    private lazy var hangFoer = Okt.hangSist() // også da appen gikk forrige gang. Helse kan sitte igjen med økten til klokka er slått av og på
+    private static let fil = URL.applicationSupportDirectory.appendingPathComponent("okart/okt-henger")
+
+    /// Da klokka ble slått på, i sekunder siden 1970.
+    private static var slaattPaa: Int {
+        var t = timeval(), n = MemoryLayout<timeval>.size
+        return sysctlbyname("kern.boottime", &t, &n, nil, 0) == 0 ? Int(t.tv_sec) : 0
+    }
+
+    private static func hangSist() -> Bool {
+        let t = ((try? String(contentsOf: fil, encoding: .utf8)) ?? "").split(separator: " ").compactMap { Int($0) }
+        return t.count == 2 && abs(t[0] - slaattPaa) < 120 && Date().timeIntervalSince1970 - Double(t[1]) < 12 * 3600
+    }
+
+    private func husk() {
+        steg("husker at en økt henger")
+        try? "\(Okt.slaattPaa) \(Int(Date().timeIntervalSince1970))".write(to: Okt.fil, atomically: true, encoding: .utf8)
+    }
+
+    /// Den hang likevel ikke.
+    private func glem() {
+        hangFoer = false
+        try? FileManager.default.removeItem(at: Okt.fil)
+    }
     var gaar: Bool { return okt.map { tilstand[ObjectIdentifier($0)] == .running } ?? false }
 
     override init() {
@@ -86,7 +110,7 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
         guard HKHealthStore.isHealthDataAvailable(), !gaar, !starter else { return gaar }
         starter = true
         defer { starter = false }
-        for _ in 0..<50 where henger { try? await Task.sleep(for: .milliseconds(100)) } // vanligvis er den gamle borte etter to sekunder
+        for _ in 0..<50 where !hengende.isEmpty { try? await Task.sleep(for: .milliseconds(100)) } // vanligvis er den gamle borte etter to sekunder
         if henger { steg("den forrige økten henger, så løpet går uten"); return false }
         let helse = helse, oppsett = oppsett
         if videre, okt == nil, let gammel = try? await innen(8, { try await helse.recoverActiveWorkoutSession() }) { // appen krasjet, men klokka holdt økten i gang
@@ -127,9 +151,11 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
                 if okt === ny { hel = !videre }
             } catch is Treg { siste = "treg start" } // turen lages da av det appen selv vet
             for _ in 0..<30 where !gaar && okt === ny { try? await Task.sleep(for: .milliseconds(100)) }
+            if !gaar, okt === ny { hangFoer = true; husk() }
             return gaar // kom økten aldri i gang, må posisjonen holde appen våken med armen nede
         } catch {
             forSent.paa = true
+            if error is Treg { hangFoer = true; husk() }
             siste = "\(error)"
             kast()
             return false
@@ -141,7 +167,13 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
         Okt.slipp(okt, bygger)
         if let okt {
             let hvem = ObjectIdentifier(okt)
-            if let t = tilstand[hvem], t != .ended, t != .notStarted { hengende[hvem] = okt }
+            if let t = tilstand[hvem], t != .ended, t != .notStarted {
+                hengende[hvem] = okt
+                Task {
+                    try? await Task.sleep(for: .seconds(6))
+                    if hengende[hvem] != nil { husk() }
+                }
+            }
             tilstand[hvem] = nil
         }
         okt = nil
@@ -214,6 +246,7 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
                 siste = "\(error)"
                 steg("økten henger: \(error)")
                 hengende[ObjectIdentifier(gammel)] = gammel
+                husk()
                 Okt.slipp(gammel, levende)
             }
         }
@@ -304,7 +337,8 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
         let hvem = ObjectIdentifier(s)
         Task { @MainActor in
             tilstand[hvem] = ny
-            if ny == .ended, hengende.removeValue(forKey: hvem) != nil { tilstand[hvem] = nil }
+            if ny == .ended, hengende.removeValue(forKey: hvem) != nil { tilstand[hvem] = nil; if hengende.isEmpty { glem() } }
+            if ny == .running { glem() }
             steg("økten går fra \(foer.rawValue) til \(ny.rawValue)")
         }
     }

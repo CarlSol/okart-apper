@@ -14,10 +14,10 @@ Klokka henter en løype med fire sifre, og er med hele løpet: kart, risting og 
 1. Klokka viser fire sifre. Løperen, eller treneren, skriver dem på løypesiden på en telefon. Løypa og kartet kommer over. Etterpå trengs verken telefon eller nett.
 2. «Se deg for!» sier hva som er farlig, om kartet er synfart, og hvem som har laget det.
 3. **Løp!** virker når GPS-en er klar. Hjulet bytter mellom strekket, posten, hele løypa og sidene med tall. Et trykk på skjermen gjør ingenting under løpet, bortsett fra å stoppe ristingen.
-4. Klokka rister og piper ved riktig post, feil post, mål og når GPS-en er borte, i opptil ti sekunder. Den stopper når løperen trykker på skjermen eller har løpt 25 meter videre. «Lyd og risting» har et rolig valg.
+4. Klokka rister og piper ved riktig post, feil post, mål og når GPS-en er borte. Riktig post varer under tre sekunder, og er ferdig innen løperen er 15 meter videre. Blir hun stående, kommer det én gang til. Et trykk på skjermen stopper det. Reglene står i `felles/lyd/varsler.md`. «Lyd og risting» har et rolig valg.
 5. Et drag mot venstre gir valgene:
    - **Se på kartet:** hjulet zoomer og fingeren flytter. Den som lager løypa, kan slå det av.
-   - **Vis veien tilbake:** en stor pil langs løperens eget spor, tilbake til siste post, løypa eller start. Den tar aldri en snarvei, og viser ingen pil der GPS-en var borte. Ingen kan slå den av, og den virker også når løpet er avsluttet.
+   - **Vis veien tilbake:** kartet med løperen og sporet, og en stor pil langs sporet tilbake til siste post, løypa eller start. Vri hjulet ned for å se hele veien. Den tar aldri en snarvei, og viser ingen pil der GPS-en var borte. Ingen kan slå den av, og den virker også når løpet er avsluttet.
    - «Jeg er ved posten», «Her er jeg», «Hopp over posten» og «Avslutt». Alle spør en gang til.
 6. Etterpå kommer tid per strekk. Turen lagres i Trening bare når løperen sier ja, med én runde per post og sporet på kartet.
 

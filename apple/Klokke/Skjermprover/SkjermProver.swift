@@ -213,6 +213,14 @@ final class SkjermProver: XCTestCase {
         vent("tilbake")
         Thread.sleep(forTimeInterval: 1)
         bilde("17-tilbake")
+        let kart = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'kart'")).firstMatch
+        hjul(-0.5)
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertEqual(kart.value as? String, "hele veien")
+        bilde("17-hele-veien")
+        hjul(0.5)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(kart.value as? String, "nær")
         be("/gaa?til=1090,1760;1165,1690&fart=4")
         Thread.sleep(forTimeInterval: 8)
         bilde("18-paa-vei-tilbake")
@@ -366,6 +374,10 @@ final class SkjermProver: XCTestCase {
         trykk("Ja")
         vent("meny")
 
+        paaNytt("dobbelt")
+        kortTur()
+        blirLagret("dobbelt")
+
         // økten lar seg ikke avslutte. Turen lagres likevel, og neste løp går som vanlig
         paaNytt("henger")
         for _ in 0..<2 {
@@ -375,11 +387,7 @@ final class SkjermProver: XCTestCase {
             vent("meny")
             apneLoypa()
         }
-
-        paaNytt("dobbelt")
-        kortTur()
-        blirLagret("dobbelt")
-        Thread.sleep(forTimeInterval: 12)
+        Thread.sleep(forTimeInterval: 6)
         bilde("54-ferdig")
     }
 
@@ -404,13 +412,10 @@ final class SkjermProver: XCTestCase {
             if u != "ikkeLagret" {
                 print("LAGRET \(navn), etter \(forsoek) trykk på «Prøv igjen»")
                 Thread.sleep(forTimeInterval: 2)
-                for q in [app, XCUIApplication(bundleIdentifier: "com.apple.Carousel")] { // har økten hengt seg, spør klokka om lov til å sende varsler
-                    let k = q.buttons["Tillat"].firstMatch
-                    for _ in 0..<6 where k.exists && !k.isHittable { q.swipeUp(velocity: .slow) }
-                    if k.exists { print("LAGRET: sa ja til varsler"); bilde("56-varsler"); k.tap(); Thread.sleep(forTimeInterval: 1.5); break }
-                }
+                svarVarsler()
                 return
             }
+            svarVarsler() // ligger oppå knappene
             XCTAssertTrue(app.staticTexts["tiden"].exists, "Tiden mangler", line: linje)
             if forsoek == 4 { break }
             let k = app.buttons["Prøv igjen"].firstMatch
@@ -424,6 +429,20 @@ final class SkjermProver: XCTestCase {
         XCTFail("HELSE STILLE: \(navn)", line: linje)
     }
 
+    /// Har økten hengt seg, spør klokka om lov til å sende varsler.
+    private func svarVarsler() {
+        for q in [app, XCUIApplication(bundleIdentifier: "com.apple.Carousel")] {
+            let k = q.buttons["Tillat"].firstMatch
+            guard k.exists else { continue }
+            for _ in 0..<6 where !k.isHittable { q.swipeUp(velocity: .slow) }
+            print("LAGRET: sa ja til varsler")
+            bilde("56-varsler")
+            k.tap()
+            Thread.sleep(forTimeInterval: 1.5)
+            return
+        }
+    }
+
     private func paaNytt(_ helse: String) {
         Thread.sleep(forTimeInterval: 6) // så loggen rekker å telle
         app.terminate()
@@ -431,6 +450,8 @@ final class SkjermProver: XCTestCase {
         app.launchArguments = ["-tjener", tjener, "-helse", helse]
         app.launch()
         vent("meny", 30)
+        Thread.sleep(forTimeInterval: 1)
+        svarVarsler()
         apneLoypa()
     }
 

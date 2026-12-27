@@ -78,6 +78,7 @@ final class Motor: ObservableObject, Verden {
         }
         if prove.vis(self) { return }
         #endif
+        if okt.henger { Task { await signal.spoer() } } // løpet går uten økt, og da kommer varslene som meldinger når armen er nede
         sekund = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.klokke.tikk() }
         }
@@ -126,13 +127,13 @@ final class Motor: ObservableObject, Verden {
         return Nettsvar(status: status, data: d)
     }
 
-    func varsle(_ v: Varsel, kraftig: Bool) {
+    func varsle(_ v: Varsel, kraftig: Bool, igjen: Bool, fortsett: @escaping @MainActor () -> Bool) {
         #if DEBUG
-        prove.si("varsel \(v.rawValue)")
+        prove.si("varsel \(v.rawValue)\(igjen ? " igjen" : "")")
         if prove.stille { return }
         #endif
-        signal.gi(Varselplan.av(v, kraftig: kraftig))
-        if !okt.gaar && !framme { signal.melding(v) } // uten treningsøkt får ikke appen riste når armen er nede
+        signal.gi(Varselplan.av(v, kraftig: kraftig), fortsett: fortsett)
+        if !igjen && !okt.gaar && !framme { signal.melding(v) } // uten treningsøkt får ikke appen riste når armen er nede
     }
 
     func stille() { signal.stille() }

@@ -11,7 +11,7 @@ extension Klokke {
         guard let u = utsnitt, let p = pakke else { return nil }
         let viser = skjerm == .her || skjerm == .tilbake
         return Kartinnhold(u: u, id: p.id, harKart: kartfil != nil, naa: nesteEllerSist, hele: serHele, streker: skjerm != .tilbake, plukk: plukk,
-                           tatt: Set((lop?.tilstand.tatt ?? [:]).keys), meg: viser ? fersk : nil, vei: skjerm == .tilbake ? vei?.linje ?? [] : [], pil: skjerm == .tilbake ? pil : nil,
+                           tatt: Set((lop?.tilstand.tatt ?? [:]).keys), meg: viser ? fersk : nil, vei: skjerm == .tilbake ? vei?.linje ?? [] : [], gaatt: skjerm == .tilbake ? gaatt : [], pil: skjerm == .tilbake ? pil : nil,
                            stor: kanFlytte || skjerm == .tilbake, kryss: skjerm == .kart || viser)
     }
 }
@@ -365,6 +365,7 @@ struct HvorTil: View {
                         .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
                     }
                 }
+                Text("Vri hjulet når du går, så ser du hele veien.").listRowBackground(Color.clear)
                 Text("Gå bare der du gikk før. Se opp for stup, vann og veier.").listRowBackground(Color.clear)
             }
             .kryss { k.lukk() }
@@ -387,14 +388,21 @@ func rundt(_ m: Double) -> String {
 /// Veien tilbake: løperens eget spor, med en stor pil dit hun skal gå.
 struct Tilbake: View {
     @ObservedObject var k: Klokke
+    @State private var hjul = 1.0
+    @FocusState private var fokus: Bool
     @Environment(\.isLuminanceReduced) private var dempet
 
     var body: some View {
         if let q = k.kartinnhold, let p = k.pakke, let v = k.vei {
             ZStack {
-                if dempet { Color.black.ignoresSafeArea() } else { Kart(p: p, k: k.kartfil, q: q).equatable() }
+                if dempet { Color.black.ignoresSafeArea() } else { Kart(p: p, k: k.kartfil, q: q).equatable().accessibilityValue(k.heleVeien ? "hele veien" : "nær") }
                 Felt(k: k, nede: melding(v), kryss: { k.lukk() }, tykt: true)
             }
+            .focusable()
+            .focused($fokus)
+            .digitalCrownRotation($hjul, from: 0, through: 1, by: 1, sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
+            .onChange(of: hjul) { _, ny in k.visHeleVeien(ny < 0.5) } // opp er nærmere, som på kartet
+            .onAppear { hjul = k.heleVeien ? 0 : 1; fokus = true }
         }
     }
 

@@ -20,22 +20,23 @@ public struct Varselplan: Sendable {
     public let rist: [(ms: Int, rist: Rist)]
     public let ms: Int // en hel runde
     public let runder: Int
+    public var pip = 99 // så mange av rundene har lyd
 
-    /// Kraftig varer i opptil ti sekunder, eller til løperen har kommet videre. Rolig kommer bare én gang.
+    /// Tallene følger felles/lyd/varsler.md, så langt Apples ferdige rist rekker. Riktig post er tre biter på 0,9 sekunder, og klokka ser før hver bit om løperen er på vei videre.
     public static func av(_ v: Varsel, kraftig: Bool) -> Varselplan {
         let q: Varselplan
         switch v {
         case .start: q = Varselplan(toner: [(1400, 500)], rist: [(0, .dunk)], ms: 600, runder: 1)
-        case .post: // glad og stigende: di-di-DUU
-            q = Varselplan(toner: [(1900, 140), (0, 40), (2500, 140), (0, 40), (3100, 400)], rist: [(0, .dunk), (450, .dunk)], ms: 1200, runder: 8)
+        case .post: // glad og stigende: kort–lang
+            q = Varselplan(toner: [(2500, 150), (3100, 350)], rist: [(0, .dunk), (450, .dunk)], ms: 900, runder: 3, pip: 2)
         case .feil: // hard og fallende, uten pause
-            q = Varselplan(toner: [(900, 420), (0, 30), (600, 520)], rist: [(0, .lang), (520, .lang)], ms: 1000, runder: 10)
+            q = Varselplan(toner: [(900, 700), (600, 900)], rist: [(0, .lang), (600, .lang), (1200, .lang)], ms: 1800, runder: 1)
         case .maal: // en fanfare
-            q = Varselplan(toner: [(1500, 150), (0, 40), (1900, 150), (0, 40), (2300, 150), (0, 40), (3000, 1100)], rist: [(0, .opp), (450, .opp), (900, .dunk), (1350, .dunk)], ms: 2400, runder: 4)
+            q = Varselplan(toner: [(1500, 150), (0, 40), (1900, 150), (0, 40), (2300, 150), (0, 40), (3000, 1100)], rist: [(0, .opp), (450, .opp), (900, .dunk), (1350, .dunk)], ms: 2400, runder: 2)
         case .borte: // tre korte, og så en lang pause
-            q = Varselplan(toner: [(1300, 130), (0, 270), (1300, 130), (0, 270), (1300, 130)], rist: [(0, .lett), (400, .lett), (800, .lett)], ms: 2500, runder: 4)
-        case .feilVei: q = Varselplan(toner: [(900, 300), (0, 60), (600, 500)], rist: [(0, .lang), (520, .lang)], ms: 1200, runder: 3)
-        case .framme: q = Varselplan(toner: [(1900, 160), (0, 40), (2500, 160), (0, 40), (3100, 500)], rist: [(0, .dunk), (450, .dunk)], ms: 1300, runder: 3)
+            q = Varselplan(toner: [(1300, 130), (0, 270), (1300, 130), (0, 270), (1300, 130)], rist: [(0, .lett), (400, .lett), (800, .lett)], ms: 1500, runder: 1)
+        case .feilVei: q = Varselplan(toner: [(900, 300), (0, 60), (600, 500)], rist: [(0, .lang), (520, .lang)], ms: 1200, runder: 2)
+        case .framme: q = Varselplan(toner: [(1900, 160), (0, 40), (2500, 160), (0, 40), (3100, 500)], rist: [(0, .dunk), (450, .dunk)], ms: 1300, runder: 2)
         }
         return kraftig ? q : Varselplan(toner: q.toner, rist: Array(q.rist.prefix(2)), ms: q.ms, runder: 1)
     }

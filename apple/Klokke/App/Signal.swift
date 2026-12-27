@@ -11,11 +11,16 @@ final class Signal {
     private let lyd = Lyd()
     private var gang: Task<Void, Never>?
 
-    func gi(_ q: Varselplan) {
+    func gi(_ q: Varselplan, fortsett: @escaping @MainActor () -> Bool) {
         gang?.cancel()
         let start = ContinuousClock.now
         gang = Task {
             for n in 0..<q.runder {
+                if n > 0 {
+                    try? await Task.sleep(until: start + .milliseconds(n * q.ms - 40), clock: .continuous) // før neste runde begynner, også i lyden
+                    if Task.isCancelled { return }
+                    if !fortsett() { return stille() }
+                }
                 for r in q.rist {
                     try? await Task.sleep(until: start + .milliseconds(n * q.ms + r.ms), clock: .continuous)
                     if Task.isCancelled { return }
@@ -74,7 +79,7 @@ private final class Lyd: @unchecked Sendable {
         spiller?.stop()
         spiller = try? AVAudioPlayer(data: q.wav())
         spiller?.volume = 1
-        spiller?.numberOfLoops = q.runder - 1
+        spiller?.numberOfLoops = min(q.runder, q.pip) - 1
         spiller?.play()
     }
 

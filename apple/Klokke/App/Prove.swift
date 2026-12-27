@@ -112,13 +112,14 @@ final class Prove {
         case "kart-inn": til(1); til(2); staa(4); valgt(.seKart); k.zoom(til: 3.5); k.flytt(-60, 80)
         case "her": til(1); staa(4); gaa(x - 60, y - 90); valgt(.her); ja()
         case "hvortil": til(1); til(2); staa(4); gaa(x + 90, y - 80); gaa(x + 60, y + 10); valgt(.tilbake)
-        case "tilbake", "tilbake-feil", "framme", "tilbake-hull":
+        case "tilbake", "tilbake-hele", "tilbake-feil", "framme", "tilbake-hull":
             til(1); staa(4)
             let post = (x, y)
             gaa(x - 40, y - 130)
             if navn == "tilbake-hull" { staa(30, gps: false); x -= 60; y -= 20; staa(2) }
             gaa(x - 80, y + 30); valgt(.tilbake)
             if k.skjerm == .hvorTil, let v = k.tilbakevalg.first(where: { $0.maal == .post(1) }) { k.folgTilbake(v) }
+            if navn == "tilbake-hele" { gaa(post.0 - 40, post.1 - 130); k.visHeleVeien(true) }
             if navn == "tilbake" { gaa(post.0 - 40, post.1 - 130); gaa(post.0 - 36, post.1 - 110) }
             if navn == "tilbake-hull" { gaa(post.0 - 98, post.1 - 150) }
             if navn == "tilbake-feil" { gaa(x - 60, y - 40) }

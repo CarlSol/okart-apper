@@ -119,6 +119,14 @@ public enum Visning {
         return ut...tettest
     }
 
+    /// Alle stedene med nord opp, og litt luft rundt.
+    static func heleVeien(_ p: Pakke, _ alle: [Sporpunkt], _ b: Double, _ h: Double) -> Utsnitt {
+        let xs = alle.map { $0.x }, ys = alle.map { $0.y }
+        let x0 = xs.min() ?? 0, x1 = xs.max() ?? 0, y0 = ys.min() ?? 0, y1 = ys.max() ?? 0
+        let bredt: Double = b * 0.8 / max(80, x1 - x0), hoyt: Double = h * 0.6 / max(80, y1 - y0), skala: Double = min(bredt, hoyt)
+        return Utsnitt(x: (x0 + x1) / 2, y: (y0 + y1) / 2, vinkel: 0, skala: skala, bilde: bilde(p, skala, grovtHele), b: b, h: h)
+    }
+
     static func zoom(_ p: Pakke, _ v: Utsnitt, _ skala: Double) -> Utsnitt {
         let g = grenser(p, v.b, v.h)
         var u = v

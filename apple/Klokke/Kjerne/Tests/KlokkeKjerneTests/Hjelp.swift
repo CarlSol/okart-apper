@@ -67,7 +67,14 @@ final class Proveverden: Verden {
         await Task.yield()
         return svar.isEmpty ? nil : svar.removeFirst()
     }
-    func varsle(_ v: Varsel, kraftig: Bool) { varsler.append(v); self.kraftig = kraftig; braak = true }
+    var gjentatt: [Varsel] = []
+    var fortsett: () -> Bool = { true }
+    func varsle(_ v: Varsel, kraftig: Bool, igjen: Bool, fortsett: @escaping @MainActor () -> Bool) {
+        if igjen { gjentatt.append(v) } else { varsler.append(v) }
+        self.kraftig = kraftig
+        self.fortsett = fortsett
+        braak = true
+    }
     func stille() { braak = false }
     func gps(_ paa: Bool) { gpsPaa = paa }
     func spoer() async { maaSpoerre = false }
