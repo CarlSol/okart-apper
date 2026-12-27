@@ -71,7 +71,8 @@ final class Proveverden: Verden {
     func stille() { braak = false }
     func gps(_ paa: Bool) { gpsPaa = paa }
     func spoer() async { maaSpoerre = false }
-    func startOkt(_ fra: Int64, videre: Bool) { okter.append(videre ? "videre" : "start") }
+    var merker: [String] = [] // merket på hver økt
+    func startOkt(_ tur: String, _ fra: Int64, videre: Bool) { okter.append(videre ? "videre" : "start"); merker.append(tur) }
     func stoppOkt() { okter.append("stopp") }
     func finnes(_ tur: String) async -> Bool? { await Task.yield(); return helse == "blind" ? nil : iTrening.contains(tur) }
     func skriv(_ tur: Tur) async -> Lagresvar {

@@ -351,7 +351,9 @@ final class SkjermProver: XCTestCase {
         Thread.sleep(forTimeInterval: 3)
         app.launchArguments = ["-tjener", tjener]
         app.launch()
-        vent("lagret", 40)
+        // klokka kan starte appen flere ganger etter et stopp. Da er turen lagret første gang, og menyen er framme
+        for _ in 0..<40 where !skjerm("lagret").exists && !skjerm("meny").exists { Thread.sleep(forTimeInterval: 1) }
+        XCTAssertTrue(skjerm("lagret").exists || skjerm("meny").exists, "Turen ble ikke lagret etter omstart")
         bilde("53-lagret-etter-stopp")
 
         paaNytt("aldri")
@@ -363,6 +365,15 @@ final class SkjermProver: XCTestCase {
         Thread.sleep(forTimeInterval: 12) // nå har klokka gitt opp det første forsøket
         trykk("Prøv igjen")
         vent("lagret", 30)
+
+        // sier løperen nei, skal ingenting ligge i Trening
+        paaNytt("")
+        kortTur(lagre: false)
+        trykk("Nei")
+        vent("bekreft")
+        Thread.sleep(forTimeInterval: 1)
+        trykk("Ja")
+        vent("meny")
 
         paaNytt("dobbelt")
         kortTur()
@@ -391,7 +402,7 @@ final class SkjermProver: XCTestCase {
     }
 
     /// Løper litt, avslutter og sier ja til Trening.
-    private func kortTur() {
+    private func kortTur(lagre: Bool = true) {
         klarTilLop()
         be("/gaa?til=1220,1690&fart=4")
         Thread.sleep(forTimeInterval: 8)
@@ -404,7 +415,7 @@ final class SkjermProver: XCTestCase {
         vent("resultat")
         trykk("Videre")
         vent("lagre")
-        trykk("Ja, i Trening")
+        if lagre { trykk("Ja, i Trening") }
     }
 
     /// Når noe går galt med nettet, får løperen vite hva han skal gjøre.

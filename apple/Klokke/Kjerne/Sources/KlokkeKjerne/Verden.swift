@@ -45,7 +45,7 @@ public protocol Verden: AnyObject {
     var hinder: Hinder? { get }
 
     /// Treningsøkten holder appen i gang med armen nede. videre er true når løpet går videre etter at appen har stoppet.
-    func startOkt(_ fra: Int64, videre: Bool)
+    func startOkt(_ tur: String, _ fra: Int64, videre: Bool)
     func stoppOkt() // ingenting lagres av seg selv
     func finnes(_ tur: String) async -> Bool? // ligger turen i Trening alt? nil når klokka ikke får svar
     func skriv(_ tur: Tur) async -> Lagresvar

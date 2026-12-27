@@ -458,7 +458,7 @@ public final class Klokke {
         lagres = false
         iTrening = false
         lager.lop = nil // sletter også det gamle sporet
-        verden.startOkt(verden.naa, videre: false)
+        verden.startOkt(turId, l.tilstand.start ?? verden.naa, videre: false)
         lagreLopet()
         varsle(.start)
         visning = visninger[0]
@@ -855,10 +855,13 @@ public final class Klokke {
 
     private var lagreskjerm: Skjerm { return iTrening ? .lagret : (lagres ? .ikkeLagret : .lagre) }
 
+    /// Merket turen får i Helse. Det er på fra start, for klokka kan lagre en økt selv når den avsluttes.
+    public var turId: String { return "\(pakke?.id ?? "")-\(lop?.tilstand.start ?? 0)" }
+
     private var tur: Tur? {
-        guard let p = pakke, let l = lop, let start = l.tilstand.start, let slutt = l.tilstand.slutt else { return nil }
+        guard let l = lop, let start = l.tilstand.start, let slutt = l.tilstand.slutt else { return nil }
         let tatt = l.tilstand.tatt.values.filter { $0.hvordan != .hoppet }.map { $0.tid }.sorted()
-        return Tur(id: "\(p.id)-\(start)", start: start, slutt: max(slutt, start + 1000), poster: tatt, spor: spor.filter { $0.punkt.tid <= slutt })
+        return Tur(id: turId, start: start, slutt: max(slutt, start + 1000), poster: tatt, spor: spor.filter { $0.punkt.tid <= slutt })
     }
 
     /// Løperen sier ja til Trening, eller prøver igjen. Turen ligger på klokka til vi vet at den er i Trening, eller løperen hopper over.
@@ -963,7 +966,7 @@ public final class Klokke {
             return true
         }
         gpsFra = naa
-        verden.startOkt(start, videre: true)
+        verden.startOkt(turId, start, videre: true)
         hentKart()
         varsle(.start)
         gaa(.videre, 5000)

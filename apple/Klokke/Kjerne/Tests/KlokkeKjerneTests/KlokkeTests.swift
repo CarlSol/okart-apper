@@ -233,7 +233,7 @@ final class KlokkeTests: XCTestCase {
         await venter(l, .lagret)
         XCTAssertFalse(k.ikkeLov)
         XCTAssertEqual(l.verden.iTrening.count, 1)
-        XCTAssertEqual(Set(l.verden.turer.map { $0.id }).count, 1)
+        XCTAssertEqual(Set(l.verden.turer.map { $0.id } + l.verden.merker).count, 1)
         k.lagreLopet() // appen legges bort mens «Lagret» vises
         l.omstart(etter: 1000)
         XCTAssertEqual(l.klokke.skjerm, .meny)

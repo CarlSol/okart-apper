@@ -45,7 +45,7 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
     }
 
     /// Svarer false når klokka ikke lar appen ha en økt.
-    func start(_ fra: Int64, videre: Bool) async -> Bool {
+    func start(_ tur: String, _ fra: Int64, videre: Bool) async -> Bool {
         guard HKHealthStore.isHealthDataAvailable(), !gaar else { return gaar }
         if videre, okt == nil, let gammel = try? await innen(8, { try await self.helse.recoverActiveWorkoutSession() }) { // appen krasjet, men klokka holdt økten i gang
             okt = gammel
@@ -66,7 +66,10 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
             let start = Date()
             ny.startActivity(with: start)
             do {
-                try await innen(8) { try await b.beginCollection(at: start) }
+                try await innen(8) {
+                    try await b.beginCollection(at: start)
+                    try await b.addMetadata(Okt.merket(tur))
+                }
                 if okt === ny { hel = !videre }
             } catch is Treg { siste = "treg start" } // økten går likevel. Turen lages da av det appen selv vet
             return gaar || okt === ny
@@ -77,14 +80,10 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
         }
     }
 
-    func stopp() {
-        okt?.end()
-    }
-
     func kast() {
         okt?.delegate = nil
+        bygger?.discardWorkout() // før økten avsluttes, ellers kan klokka lagre den selv
         okt?.end()
-        bygger?.discardWorkout()
         okt = nil
         bygger = nil
         hel = false
@@ -131,8 +130,8 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
                 siste = "\(error)"
                 steg("økten henger: \(error)")
                 gammel.delegate = nil
+                levende.discardWorkout() // før økten avsluttes, ellers kan klokka lagre den selv
                 gammel.end()
-                levende.discardWorkout()
             }
         }
         defer { if ferdig?.levende == true { gammel?.delegate = nil; gammel?.end() } }
@@ -189,11 +188,14 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
         steg("runder")
         if !runder.isEmpty { try await b.addWorkoutEvents(runder) }
         steg("merket")
-        try await b.addMetadata([HKMetadataKeySyncIdentifier: tur.id, HKMetadataKeySyncVersion: 1])
+        if !levende || b.metadata[HKMetadataKeySyncIdentifier] as? String != tur.id { try await b.addMetadata(Okt.merket(tur.id, levende ? 1 : 2)) }
         steg("slutten")
         try await b.endCollection(at: slutt)
         return Klar(b: b, runder: runder.count, levende: levende)
     }
+
+    /// To turer med samme merke blir til én, og den med høyest nummer vinner. Turen appen lager selv, er alltid hel.
+    private static func merket(_ tur: String, _ nummer: Int = 1) -> [String: Any] { return [HKMetadataKeySyncIdentifier: tur, HKMetadataKeySyncVersion: nummer] }
 
     var sier: (String) -> Void = { _ in }
     private func steg(_ t: String) { sier("Helse: \(t)") }
