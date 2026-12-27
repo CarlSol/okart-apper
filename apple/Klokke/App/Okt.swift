@@ -82,11 +82,20 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
 
     func kast() {
         okt?.delegate = nil
-        bygger?.discardWorkout() // før økten avsluttes, ellers kan klokka lagre den selv
-        okt?.end()
+        if okt != nil || bygger != nil { steg("kaster økten") }
+        Okt.slipp(okt, bygger)
         okt = nil
         bygger = nil
         hel = false
+    }
+
+    /// Kaster og avslutter en økt. Begge kallene venter på Helse, og kan bli stående. Derfor aldri på hovedtråden, for da står hele appen.
+    private nonisolated static func slipp(_ o: HKWorkoutSession?, _ b: HKLiveWorkoutBuilder?) {
+        nonisolated(unsafe) let o = o, b = b
+        DispatchQueue.global(qos: .userInitiated).async {
+            b?.discardWorkout() // før økten avsluttes, ellers kan klokka lagre den selv
+            o?.end()
+        }
     }
 
     // ---------- lagre turen ----------
@@ -130,11 +139,10 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
                 siste = "\(error)"
                 steg("økten henger: \(error)")
                 gammel.delegate = nil
-                levende.discardWorkout() // før økten avsluttes, ellers kan klokka lagre den selv
-                gammel.end()
+                Okt.slipp(gammel, levende)
             }
         }
-        defer { if ferdig?.levende == true { gammel?.delegate = nil; gammel?.end() } }
+        defer { if ferdig?.levende == true { gammel?.delegate = nil } }
         do {
             let q: Klar
             if let ferdig { q = ferdig } else { q = try await lagSelv(tur) }
@@ -162,7 +170,7 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
 
     private func avslutt(_ gammel: HKWorkoutSession, _ b: HKLiveWorkoutBuilder, _ tur: Tur) async throws -> Klar {
         steg("avslutter økten, som er i \(gammel.state.rawValue)")
-        if gammel.state != .ended { gammel.end() }
+        if gammel.state != .ended { Okt.slipp(gammel, nil) }
         for _ in 0..<40 where gammel.state != .ended { try? await Task.sleep(for: .milliseconds(100)) }
         steg("økten er i \(gammel.state.rawValue)")
         guard gammel.state == .ended else { throw Treg() } // lagres den før den er avsluttet, svarer Helse av og til aldri
