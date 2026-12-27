@@ -74,3 +74,27 @@ test('prøveskogen er en hel pakke, og sier hvem som har laget den', () => {
   assert.ok(pakke.om.some(linje => linje.includes('Laget med O-map maker av Sondre Strømberg')));
   assert.ok(pakke.om.some(linje => linje.includes('©')));
 });
+
+test('Trygg trening: kallene og svarene er forklart, og har de samme feltene overalt', () => {
+  const trygg = JSON.parse(les('trygg/bro.json')), tjener = JSON.parse(les('trygg/tjener.json')), om = les('trygg/les-meg.md'), side = les('bro/prove/trygg.js');
+  const felt = Object.keys(trygg.kall[0].svar.data);
+  for (const { hva, send, svar, nei = [] } of trygg.kall) {
+    assert.deepEqual([send.hva, send.v, svar.v, svar.id, svar.ok], [hva, 1, 1, send.id, true]);
+    assert.deepEqual(Object.keys(svar.data), felt, hva);
+    for (const navn of [hva, ...nei, ...felt]) assert.ok(om.includes(`\`${navn}\``), `${navn} mangler i les-meg.md`);
+    for (const [navn, lov] of Object.entries(trygg.ord)) assert.ok(svar.data[navn] === null || lov.includes(svar.data[navn]), `${hva}: ${navn}`);
+    assert.ok(side.includes(`'${hva}'`), hva);
+  }
+  const send = tjener.kall.filter(k => k.kall === 'POST /t/send');
+  for (const { navn, inn, status, svar } of send) {
+    assert.equal(Object.keys(inn).sort().join(), 'b,g,h,ko,n,naa,p', navn);
+    if (status === 200) assert.equal(svar.fikk, inn.n, navn);
+    for (const [tid, bredde, lengde, feil] of inn.p) assert.ok(tid <= inn.naa && Math.abs(bredde) <= 90 && Math.abs(lengde) <= 180 && Number.isInteger(feil), navn);
+  }
+});
+
+test('Trygg trening: tekstene sier aldri at det går bra med et barn, og «Sendt» står bare ett sted', () => {
+  const tekster = Object.entries(JSON.parse(les('tekster/nb.json'))).filter(([navn]) => navn.startsWith('trygg_'));
+  for (const [navn, tekst] of tekster) assert.doesNotMatch(tekst, /\bok(ay|ei)?\b|alt bra|postflagg|år gammel|alder/i, navn);
+  assert.deepEqual(tekster.filter(([, tekst]) => tekst.startsWith('Sendt')).map(([navn]) => navn), ['trygg_hjelp_sendt']);
+});

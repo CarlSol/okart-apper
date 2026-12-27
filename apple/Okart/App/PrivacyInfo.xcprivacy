@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Det nettsiden lagrer om den som logger inn, slik det står på omap.stromberg.no/personvern. Posisjonen, sporet og tidene i et løp blir på telefonen og er ikke med.
-     Skal posisjonen en gang sendes til noen, må den inn her, i svarene i App Store Connect og på personvernsiden før appen slippes -->
+<!-- Det nettsiden lagrer om den som logger inn, slik det står på omap.stromberg.no/personvern. Posisjonen, sporet og tidene i et løp blir på telefonen.
+     Bare Trygg trening sender posisjonen. De samme svarene må stå i App Store Connect og på personvernsiden før appen slippes -->
 <plist version="1.0">
 <dict>
 	<key>NSPrivacyTracking</key>
@@ -10,6 +10,19 @@
 	<array/>
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array>
+		<!-- Trygg trening: hvor telefonen til et barn er, til treneren og foresatte -->
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypePreciseLocation</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
 		<!-- Navnet til den som har en konto -->
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
@@ -91,13 +104,14 @@
 	</array>
 	<key>NSPrivacyAccessedAPITypes</key>
 	<array>
-		<!-- Klokka siden telefonen ble slått på: måler tiden mellom to ting i et løp -->
+		<!-- Klokka siden telefonen ble slått på: måler tiden mellom to ting i et løp (35F9.1), og gir stedene i Trygg trening riktig tid når noen stiller klokka (8FFB.1). Bare tidene sendes, ikke når telefonen ble slått på -->
 		<dict>
 			<key>NSPrivacyAccessedAPIType</key>
 			<string>NSPrivacyAccessedAPICategorySystemBootTime</string>
 			<key>NSPrivacyAccessedAPITypeReasons</key>
 			<array>
 				<string>35F9.1</string>
+				<string>8FFB.1</string>
 			</array>
 		</dict>
 		<!-- Valget «Rolige varsler», som ligger i innstillingene til appen -->

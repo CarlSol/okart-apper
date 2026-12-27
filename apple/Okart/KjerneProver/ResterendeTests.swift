@@ -61,8 +61,8 @@ final class FileneTests: XCTestCase {
 
     func testOrdeneOmPosisjonErDeSammeSomIFellesTekster() throws {
         let info = try plist("Info.plist"), ord = Ord(try lesTekst("felles/tekster/nb.json"))
-        XCTAssertEqual(info["NSLocationWhenInUseUsageDescription"] as? String, ord.gi("lov_posisjon_iphone"))
-        XCTAssertEqual((info["NSLocationTemporaryUsageDescriptionDictionary"] as? [String: String])?["lop"], ord.gi("lov_noyaktig_iphone"))
+        XCTAssertEqual(info["NSLocationWhenInUseUsageDescription"] as? String, ord.gi("lov_posisjon_trygg"))
+        XCTAssertEqual((info["NSLocationTemporaryUsageDescriptionDictionary"] as? [String: String])?["lop"], ord.gi("lov_noyaktig_trygg"))
         XCTAssertNil(info["NSLocationAlwaysAndWhenInUseUsageDescription"], "Vi ber aldri om posisjonen hele tiden")
         XCTAssertNil(info["NSAppTransportSecurity"], "Ingen unntak fra https")
         XCTAssertEqual(info["WKAppBoundDomains"] as? [String], [String(VAAR.dropFirst("https://".count))])
@@ -73,7 +73,9 @@ final class FileneTests: XCTestCase {
         let p = try plist("App/PrivacyInfo.xcprivacy")
         XCTAssertEqual(p["NSPrivacyTracking"] as? Bool, false)
         let samlet = try XCTUnwrap(p["NSPrivacyCollectedDataTypes"] as? [[String: Any]])
-        XCTAssertFalse(samlet.contains { ($0["NSPrivacyCollectedDataType"] as? String ?? "").contains("Location") }, "Posisjonen blir på telefonen")
+        let sted = samlet.filter { ($0["NSPrivacyCollectedDataType"] as? String ?? "").contains("Location") }
+        XCTAssertEqual(sted.count, 1, "Trygg trening sender posisjonen, og bare den")
+        XCTAssertEqual(sted.first?["NSPrivacyCollectedDataTypePurposes"] as? [String], ["NSPrivacyCollectedDataTypePurposeAppFunctionality"])
         XCTAssertTrue(samlet.allSatisfy { $0["NSPrivacyCollectedDataTypeTracking"] as? Bool == false })
     }
 

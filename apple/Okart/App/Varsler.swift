@@ -5,7 +5,7 @@ import UserNotifications
 final class Varsler {
     /// Så lenge må appen være stille før telefonen sier at den er stoppet, i sekunder.
     static let STILLE = 90.0
-    private static let LOP = "lop", STOPPET = "stoppet", STILLEFIL = "stille.wav"
+    private static let LOP = "lop", STOPPET = "stoppet", TRYGG = "trygg", TRYGGSTOPPET = "trygg-stoppet", TRYGGSLUTT = "trygg-slutt", STILLEFIL = "stille.wav"
     private let sentral = UNUserNotificationCenter.current()
     private let ord: Ord
 
@@ -47,13 +47,47 @@ final class Varsler {
     /// Løperen har åpnet appen, så det som ligger på låst skjerm, er lest.
     func rydd() { sentral.removeDeliveredNotifications(withIdentifiers: [Varsler.LOP, Varsler.STOPPET]) }
 
-    private func send(_ id: String, _ tittel: String, _ tekst: String, _ lyd: UNNotificationSound, _ naar: UNNotificationTrigger?) {
+    // ---------- Trygg trening ----------
+    /// Kan appen vise et varsel som noen ser?
+    func kanVises(_ svar: @escaping (Bool) -> Void) {
+        sentral.getNotificationSettings { s in
+            let ja = [.authorized, .provisional, .ephemeral].contains(s.authorizationStatus) && (s.lockScreenSetting == .enabled || s.notificationCenterSetting == .enabled)
+            DispatchQueue.main.async { svar(ja) }
+        }
+    }
+
+    /// Hvordan det står, på låst skjerm så lenge telefonen er med. Det tar plassen til det forrige uten å lyse eller lage lyd, unntatt når barnet venter på hjelp.
+    func trygg(_ tittel: String, _ tekst: String, kjennes: Bool) {
+        send(Varsler.TRYGG, tittel, tekst, kjennes ? UNNotificationSound(named: UNNotificationSoundName(Varsler.STILLEFIL)) : nil, nil, kjennes ? .timeSensitive : .passive)
+    }
+
+    /// Det samme, men bare når det ikke ligger der fra før.
+    func tryggHvisBorte(_ tittel: String, _ tekst: String) {
+        sentral.getDeliveredNotifications { alle in
+            if !alle.contains(where: { $0.request.identifier == Varsler.TRYGG }) { DispatchQueue.main.async { self.trygg(tittel, tekst, kjennes: false) } }
+        }
+    }
+
+    func tryggSlutt(_ tittel: String, _ tekst: String) { send(Varsler.TRYGGSLUTT, tittel, tekst, .default, nil) }
+
+    func tryggStoppet(om sekunder: Double) {
+        send(Varsler.TRYGGSTOPPET, ord.gi("stoppet_tittel"), ord.gi("trygg_stoppet_tekst"), .default, UNTimeIntervalNotificationTrigger(timeInterval: sekunder, repeats: false))
+    }
+
+    func ryddTrygg() {
+        sentral.removePendingNotificationRequests(withIdentifiers: [Varsler.TRYGGSTOPPET])
+        sentral.removeDeliveredNotifications(withIdentifiers: [Varsler.TRYGG, Varsler.TRYGGSTOPPET, Varsler.TRYGGSLUTT])
+    }
+
+    static func gjelderTrygg(_ id: String) -> Bool { id.hasPrefix(Varsler.TRYGG) }
+
+    private func send(_ id: String, _ tittel: String, _ tekst: String, _ lyd: UNNotificationSound?, _ naar: UNNotificationTrigger?, _ slag: UNNotificationInterruptionLevel = .timeSensitive) {
         let v = UNMutableNotificationContent()
         v.title = tittel
         v.body = tekst
         v.sound = lyd
-        v.interruptionLevel = .timeSensitive // vises også når løperen har på «Trening» eller «Ikke forstyrr»
-        v.threadIdentifier = Varsler.LOP
+        v.interruptionLevel = slag // .timeSensitive vises også når løperen har på «Trening» eller «Ikke forstyrr»
+        v.threadIdentifier = Varsler.gjelderTrygg(id) ? Varsler.TRYGG : Varsler.LOP
         sentral.add(UNNotificationRequest(identifier: id, content: v, trigger: naar))
         Krok.antall.varsler += 1
     }

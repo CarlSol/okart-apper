@@ -20,7 +20,7 @@ enum Krok {
     static func start() {
         if har("nullstill") {
             try? FileManager.default.removeItem(at: fil)
-            try? FileManager.default.removeItem(at: URL.applicationSupportDirectory.appendingPathComponent("lop"))
+            for mappe in ["lop", "trygg"] { try? FileManager.default.removeItem(at: URL.applicationSupportDirectory.appendingPathComponent(mappe)) }
         }
         try? FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)
         logg("oppstart")

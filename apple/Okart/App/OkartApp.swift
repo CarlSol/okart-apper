@@ -25,9 +25,9 @@ final class OkartApp: UIResponder, UIApplicationDelegate, UNUserNotificationCent
     /// Står appen på skjermen, sier siden det som skal sies.
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler ferdig: @escaping (UNNotificationPresentationOptions) -> Void) { ferdig([]) }
 
-    /// Løperen trykket på varselet.
+    /// Løperen eller barnet trykket på varselet.
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler ferdig: @escaping () -> Void) {
-        Vindu.skall?.apneLopet()
+        if Varsler.gjelderTrygg(response.notification.request.identifier) { Vindu.skall?.apneTrygg() } else { Vindu.skall?.apneLopet() }
         ferdig()
     }
 }

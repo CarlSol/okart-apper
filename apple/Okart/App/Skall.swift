@@ -15,7 +15,14 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
     private let motor = Motor.den
     private let forst: String?
     private var nett: WKWebView!
-    private var beskjed: Beskjed?
+    private var beskjed: UIView?
+    /// Skjermen til Trygg trening når nettsiden ikke kan vises. Den blir stående til siden er hentet.
+    private var tryggskjerm: Tryggskjerm?
+    private var tryggUrl = VAAR + TRYGG
+    private var tryggProvd = 0.0
+    private var spor: Timer?
+    private var vilTrygg = false // skjermen til Trygg trening er på vei
+    private var treg: DispatchWorkItem?
     private var stripe: Stripe?
     private var lavLydSlutt: DispatchWorkItem?
     private static let LAV = 70 // prosent
@@ -43,8 +50,11 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
         trykk.cancelsTouchesInView = false
         trykk.delegate = self
         view.addGestureRecognizer(trykk)
-        // Går det et løp, åpnes det. Ellers forsiden, som er kartene til den som er logget inn
-        apne(forst ?? Krok.verdi("side").map { VAAR + $0 } ?? VAAR + (motor.lopene.sti() ?? "/"))
+        // Går det en trening, åpnes skjermen med hjelpeknappen, og går det et løp, åpnes det. Ellers forsiden, som er kartene til den som er logget inn
+        if let url = forst ?? Krok.verdi("side").map({ VAAR + $0 }) { return apne(url) }
+        motor.trygg.tilstand { [weak self, motor] t in
+            if self?.nett.url == nil { self?.apne(VAAR + (t != nil ? TRYGG : motor.lopene.sti() ?? "/")) }
+        }
     }
 
     @objc private func trykket() { motor.signal.stopp("trykk") }
@@ -94,6 +104,13 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
     /// Åpner en av våre egne sider.
     private func apne(_ url: String) {
         guard vei(url, prove: Skall.PROVE) == .her, let u = URL(string: url) else { return }
+        vilTrygg = erTrygg(url)
+        treg?.cancel()
+        if vilTrygg { // med dårlig dekning kan siden bruke lang tid på å komme
+            let t = DispatchWorkItem { [weak self] in self?.motor.trygg.tilstand { if let t = $0, self?.vilTrygg == true { self?.visTrygg(VAAR + TRYGG, t) } } }
+            treg = t
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: t)
+        }
         #if PROVE
         if let html = Proveside.html(url) {
             simulert = u.absoluteString
@@ -110,6 +127,11 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
     /// Løperen trykket på varselet.
     func apneLopet() {
         if let s = motor.lopene.sti(), nett.url?.absoluteString.hasPrefix(VAAR + s) != true { apne(VAAR + s) }
+    }
+
+    /// Barnet trykket på varselet fra Trygg trening.
+    func apneTrygg() {
+        if !erTrygg(nett.url?.absoluteString ?? ""), tryggskjerm == nil { apne(VAAR + TRYGG) }
     }
 
     // ---------- broen ----------
@@ -141,7 +163,8 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
         switch vei(url, prove: Skall.PROVE) {
         case .her: return true
         case .ut: apneUt(url)
-        case .innlogging: si("inn_epost_tittel", "inn_epost_tekst")
+        case .innlogging: if vilTrygg { utenSide(VAAR + TRYGG) } else { si("inn_epost_tittel", "inn_epost_tekst") } // et barn som er med på en trening, skal ha hjelpeknappen
+        case .ring: ring(url)
         case .stopp: break
         }
         return false
@@ -168,7 +191,15 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
     }
 
     @objc(webView:decidePolicyForNavigationResponse:decisionHandler:)
-    func webView(_ v: WKWebView, decidePolicyFor r: WKNavigationResponse, decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void) { decisionHandler(r.canShowMIMEType ? .allow : .cancel) }
+    func webView(_ v: WKWebView, decidePolicyFor r: WKNavigationResponse, decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void) {
+        let url = r.response.url?.absoluteString ?? "", status = (r.response as? HTTPURLResponse)?.statusCode ?? 200
+        guard r.isForMainFrame, erTrygg(url), status >= 400 else { return decisionHandler(r.canShowMIMEType ? .allow : .cancel) }
+        // Tjeneren svarte, men ikke med siden. Er delen stengt mens barnet er ute, skal hjelpeknappen fortsatt virke
+        motor.trygg.tilstand { [weak self] t in
+            decisionHandler(t == nil ? .allow : .cancel)
+            if let t { self?.visTrygg(url, t) }
+        }
+    }
 
     func webView(_ v: WKWebView, didStartProvisionalNavigation n: WKNavigation!) { feilet = false }
 
@@ -182,7 +213,10 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
 
     func webView(_ v: WKWebView, didFinish n: WKNavigation!) {
         simulert = nil
-        if !feilet { tie() }
+        let url = v.url?.absoluteString ?? ""
+        if !feilet {
+            if vilTrygg, !erTrygg(url) { utenSide(VAAR + TRYGG) } else { ferdigLastet() } // tjeneren kan ha sendt oss et annet sted
+        }
         Krok.logg("side \(sti(v.url?.absoluteString ?? VAAR))")
         if let kode = Krok.kode, !krokGjort {
             krokGjort = true
@@ -207,8 +241,76 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
         feilet = true
         Krok.logg("uten nett \(e.code)")
         let url = (e.userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.absoluteString ?? VAAR + "/"
-        visBeskjed("uten_nett_tittel", "uten_nett_tekst") { [weak self] in self?.apne(url) }
+        treg?.cancel()
+        // Er telefonen med på Trygg trening, må hjelpeknappen være der også uten nett
+        motor.trygg.tilstand { [weak self] t in
+            if let t { self?.visTrygg(VAAR + TRYGG, t) } else { self?.visBeskjed("uten_nett_tittel", "uten_nett_tekst") { self?.apne(url) } }
+        }
     }
+
+    // ---------- Trygg trening uten nettsiden ----------
+    /// Vi kom ikke til siden vi ville. Er telefonen med på en trening, viser vi vår egen skjerm. Ellers er det som kom, bra nok.
+    private func utenSide(_ url: String) {
+        motor.trygg.tilstand { [weak self] t in if let t { self?.visTrygg(url, t) } else { self?.ferdigLastet() } }
+    }
+
+    private func visTrygg(_ url: String, _ t: Json) {
+        tryggUrl = url
+        tryggProvd = ProcessInfo.processInfo.systemUptime
+        if tryggskjerm != nil { return } // noen kan holde inne knappen
+        let s = Tryggskjerm(motor.ord, hjelp: { [weak self] in
+            self?.motor.trygg.kall("trygg.hjelp", "") { if case .success(let t) = $0 { self?.nyttOmTrygg(t) } }
+        }, ring: { [weak self] in self?.ring($0) })
+        s.vis(t)
+        beskjed?.removeFromSuperview()
+        beskjed = s
+        tryggskjerm = s
+        s.frame = view.bounds
+        s.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(s)
+        setNeedsStatusBarAppearanceUpdate()
+        UIAccessibility.post(notification: .screenChanged, argument: s)
+        Krok.logg("tryggskjerm")
+        let k = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+            guard let self, self.motor.synes else { return }
+            self.motor.trygg.tilstand { self.nyttOmTrygg($0) }
+        }
+        RunLoop.main.add(k, forMode: .common)
+        spor?.invalidate()
+        spor = k
+    }
+
+    private func nyttOmTrygg(_ t: Json?) {
+        guard let s = tryggskjerm else { return }
+        if let t { s.vis(t) }
+        let naa = ProcessInfo.processInfo.systemUptime
+        // Er det nett igjen, eller er treningen slutt, prøver vi siden på nytt
+        if s.holder || naa - tryggProvd < 15 { return }
+        if let t, !t.erSann("kontakt"), t.ordet("hva") != "slutt" { return }
+        tryggProvd = naa
+        apne(t == nil ? VAAR + "/" : tryggUrl)
+    }
+
+    /// Tar bort beskjeden når siden er hentet, men ikke midt i at et barn holder inne hjelpeknappen.
+    private func ferdigLastet() {
+        vilTrygg = false
+        treg?.cancel()
+        if tryggskjerm?.holder == true { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.ferdigLastet() } } else { tie() }
+    }
+
+    /// iPhone viser nummeret og spør før den ringer. Appen ringer aldri selv. Kan ikke telefonen ringe, vises nummeret.
+    private func ring(_ til: String) {
+        let nummer = til.replacingOccurrences(of: "tel:", with: "").replacingOccurrences(of: "%20", with: " ")
+        guard vei("tel:" + nummer) == .ring, let u = URL(string: "tel:" + nummer.replacingOccurrences(of: " ", with: "")) else { return }
+        UIApplication.shared.open(u) { [weak self] gikk in
+            guard !gikk, let self else { return }
+            let a = UIAlertController(title: self.motor.ord.gi("trygg_ring"), message: nummer, preferredStyle: .alert)
+            a.addAction(UIAlertAction(title: self.motor.ord.gi("greit"), style: .default))
+            self.vis(a)
+        }
+    }
+
+    func trygg(_ hva: String, _ kode: String, _ svar: @escaping (Result<Json, Nei>) -> Void) { motor.trygg.kall(hva, kode, svar) }
 
     /// Nettsiden krasjet, eller telefonen trengte minnet. Løpet går i appen selv, så vi åpner bare siden på nytt.
     func webViewWebContentProcessDidTerminate(_ v: WKWebView) {
@@ -274,7 +376,7 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
 
     // ---------- våre egne beskjeder ----------
     private func visBeskjed(_ tittel: String, _ tekst: String, _ igjen: @escaping () -> Void) {
-        beskjed?.removeFromSuperview()
+        tie()
         let b = Beskjed(motor.ord.gi(tittel), motor.ord.gi(tekst), motor.ord.gi("prov_igjen"), igjen)
         b.frame = view.bounds
         b.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -287,11 +389,14 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
     private func tie() {
         beskjed?.removeFromSuperview()
         beskjed = nil
+        tryggskjerm = nil
+        spor?.invalidate()
+        spor = nil
         setNeedsStatusBarAppearanceUpdate()
     }
 
     /// Nettsiden er alltid lys. Våre egne beskjeder følger telefonen.
-    override var preferredStatusBarStyle: UIStatusBarStyle { beskjed == nil ? .darkContent : .default }
+    override var preferredStatusBarStyle: UIStatusBarStyle { beskjed == nil || tryggskjerm != nil ? .darkContent : .default }
 
     // ---------- det siden ber om ----------
     func nySide() { motor.steder.folgSiden(false) }

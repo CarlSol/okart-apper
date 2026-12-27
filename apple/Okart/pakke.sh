@@ -40,7 +40,8 @@ else
 fi
 # Valgene og loggen til simulatorprøvene skal ikke være med i noen av dem
 ! grep -E 'krok\.txt|nullstill|js64' "$PAKKE.txt" || feil "Krokene til prøvene er med"
-# Bare Apples egne biblioteker, og ingen egen kode som bruker nettet. Det er bare nettvisningen som gjør det. Navnet som er unntatt, er bare en del av listen over hva en app kan svare på
+# Bare Apples egne biblioteker, og bare én fil som bruker nettet selv: Trygg trening. Den ekte appen sender bare til vår egen adresse
 ! otool -L "$APP/Okart" | tail -n +2 | awk '{print $1}' | grep -v -E '^(/System/Library|/usr/lib)/' || feil "Fremmed bibliotek"
-! grep 'URLSession' "$PAKKE.txt" | grep -v 'handleEventsForBackgroundURLSession' || feil "Appen skal ikke sende noe selv"
+[ "$(grep -l -r -E 'URLSession|NWConnection|URLRequest\(url: url' App Kjerne)" = App/Nett.swift ] || feil "Bare Nett.swift skal sende noe"
+! grep -E 'tryggtjener|localhost' "$PAKKE.txt" || feil "Adressen til prøvetjeneren er med"
 echo "Pakken er i orden: $SLAG, $(du -sh "$APP" | cut -f1)"

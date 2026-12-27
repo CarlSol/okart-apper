@@ -3,11 +3,15 @@ import Foundation
 /// Den eneste adressen som vises i appen, og den eneste broen svarer.
 let VAAR = "https://omap.stromberg.no"
 
+/// Skjermen på telefonen til et barn på Trygg trening. Er delen av på tjeneren, finnes ikke siden.
+let TRYGG = "/trygg/barn"
+
 /// Hva appen gjør med en adresse noen vil åpne.
 enum Vei {
     case her // vises i appen
     case innlogging // Google og Microsoft. De slipper ikke innlogging inn i apper, så vi viser til koden på e-post
     case ut // åpnes i nettleseren
+    case ring // et nummer. Telefonen spør først, og den som holder den, må selv trykke på ring
     case stopp // åpnes ikke
 }
 
@@ -21,6 +25,9 @@ func erVaar(_ url: String) -> Bool {
     (url == VAAR || url.hasPrefix(VAAR + "/")) && !url.unicodeScalars.contains { $0 == "\\" || $0.value <= 0x20 }
 }
 
+/// Er dette skjermen til Trygg trening?
+func erTrygg(_ url: String) -> Bool { erVaar(url) && [TRYGG, TRYGG + ".html"].contains(sti(url)) }
+
 /// Stien i en av våre adresser, uten det som står etter ? og #.
 func sti(_ url: String) -> String {
     let s = String(url.dropFirst(VAAR.count).prefix { $0 != "#" && $0 != "?" })
@@ -33,9 +40,10 @@ func vei(_ url: String, prove: Bool = false) -> Vei {
         let s = sti(url)
         if s.contains("..") { return .stopp }
         if passer(s, "/(logginn|inn/(google|microsoft)(/.*)?)") { return .innlogging }
-        if passer(s, "/(vis|inn|konto|vilkar|personvern|manual|forside|flyttet)?(\\.html)?") || passer(s, "/(manual|forside)/.*") || (prove && s.hasPrefix("/bro/")) { return .her }
+        if passer(s, "/(vis|inn|konto|vilkar|personvern|manual|forside|flyttet|trygg/barn)?(\\.html)?") || passer(s, "/(manual|forside)/.*") || (prove && s.hasPrefix("/bro/")) { return .her }
         return .ut // tegning, utskrift og resten er laget for en større skjerm
     }
+    if passer(url.replacingOccurrences(of: "%20", with: " "), "tel:\\+?[0-9 ]{3,20}") { return .ring }
     let liten = url.lowercased()
     return ["https://", "http://", "mailto:"].contains { liten.hasPrefix($0) } ? .ut : .stopp
 }

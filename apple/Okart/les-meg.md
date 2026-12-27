@@ -2,7 +2,7 @@
 
 Appen viser nettsiden `https://omap.stromberg.no`. Når et løp starter, følger appen løperen med telefonen låst: den tar imot GPS-en, avgjør når en post er tatt, piper, rister og lagrer. Avtalen med siden står i `felles/bro/bro.md`, og oppførselen er den samme som på Android (`android/okart/`).
 
-**Posisjonen, sporet og tidene blir på telefonen.** Appen har ingen kode som sender noe. Bare nettsiden bruker nettet.
+**I et løp blir posisjonen, sporet og tidene på telefonen.** Bare **Trygg trening** sender hvor telefonen er, og den er av til tjeneren slår den på (se under).
 
 Det eieren må gjøre hos Apple, og teksten til butikken, står i `til-app-store.md`.
 
@@ -21,7 +21,8 @@ Prøveutgaven heter «O-kart prøve» og kommer i TestFlight, slik det står i `
 3. Går løpet en hel time med telefonen låst, og hvor mye batteri går med?
 4. Blir postene tatt i tett skog?
 5. Stå stille i fem minutter midt i løpet, og gå så til neste post. Blir den tatt som vanlig? (Se «Strøm».)
-6. Sveip bort appen midt i et løp. Kommer «Telefonen stoppet O-kart», og går løpet videre når du åpner den?
+6. Trygg trening: en time låst i lomma. Kommer det steder hele tiden, også når barnet står stille, og hvor mye batteri går med?
+7. Sveip bort appen midt i et løp. Kommer «Telefonen stoppet O-kart», og går løpet videre når du åpner den?
 
 ## Lyd og risting
 | | Kraftig (vanlig) | Rolig |
@@ -76,7 +77,28 @@ GPS-en jobber fullt når løperen er i bevegelse. En post skal aldri gå tapt fo
 
 **Hvem får bruke broen:** bare `https://omap.stromberg.no`, og bare siden selv, ikke en ramme i den. iPhone lar ikke nettvisningen åpne andre adresser (`WKAppBoundDomains`), `Skall` ser etter for hver side og hver melding, og alt annet åpnes i nettleseren. Den samme låsen er det som lar siden virke uten nett.
 
-**Skal posisjonen en gang sendes til en trener eller en forelder**, kobles det på ett sted: listen `mottakere` i `Motor.swift`. Alt i den får hver måling, også med telefonen låst. Den som sender, må ha sin egen kø, og løpet skal gå likt uten nett. Før det slippes, må punktene om barn og posisjon i `til-app-store.md` være på plass.
+## Trygg trening
+Telefonen til et barn sender hvor den er mens en trening går. Avtalen med tjeneren og siden står i `felles/trygg/les-meg.md`, og oppførselen er den samme som på Android.
+
+| Fil | Hva |
+|---|---|
+| `Kjerne/Trygg.swift`, `Trygglager.swift` | Hva som sendes og når, køen og klokka. Ingenting fra Apple |
+| `App/TryggMotor.swift` | GPS-en, varslene, batteriet og nettet. Koblet på `mottakere` i `Motor.swift` |
+| `App/Nett.swift` | Det eneste stedet i appen som sender noe selv |
+| `App/Tryggskjerm.swift` | Hjelpeknappen når nettsiden ikke kan hentes |
+
+- **Den har sin egen kø.** Løpet gir den hver måling og går videre med en gang. Et kall som henger, eller en treg fil, merkes ikke i løpet.
+- **Ingenting starter før tjeneren har godtatt en kode.** Er delen av, er det ingen fil, ingen posisjon og ingen varsler. Appen har ingen egen bryter.
+- **Tiden** bygger på klokka som går siden telefonen ble slått på, så stedene får riktig tid også når noen stiller telefonen.
+
+**Dette er annerledes enn på Android:**
+- **Varselet kan sveipes bort.** iPhone har ikke varsler som står fast. Appen legger det tilbake innen et minutt, uten lyd. Det blå merket viser at posisjonen er i bruk når telefonen er låst opp. Skal det stå helt fast på låst skjerm, trengs en «Live Activity», som er en egen del i pakken.
+- **Er barnet inne**, ber appen fortsatt om en svært grov posisjon, og bruker den ikke. Ellers setter iPhone appen på vent, og da kan den verken slette seg selv eller begynne igjen når treneren trykket feil. Det blå merket kan stå så lenge, i høyst elleve minutter.
+- **Står barnet stille**, kommer målingene like ofte, men med mindre nøyaktighet. Appen får ikke velge hvert 20. sekund uten å bli satt på vent.
+- **Stopper telefonen appen**, eller sveiper noen den bort, får barnet «Telefonen stoppet O-kart» etter høyst 90 sekunder. Treneren ser «ikke kontakt». Appen kan ikke sende noe selv før den åpnes.
+- **Slås telefonen av og på**, starter ingen app av seg selv, og ingen får et varsel om det. Køen ligger der, og alt går videre når barnet åpner appen.
+- **«Ring treneren»**: iPhone viser nummeret og spør før den ringer.
+- **«Tillat én gang»** gjelder bare til appen er stoppet. Da spør telefonen på nytt når appen åpnes.
 
 ## Klokka i samme pakke
 **`apple/Okart/` og prosjektfilen eies av den som lager iPhone-appen. `apple/Klokke/` eies av den som lager klokkeappen.** Trenger klokka noe nytt i prosjektfilen, sier du fra.
@@ -87,4 +109,5 @@ Målet `OkartKlokke` i prosjektfilen tar `App/`, `Kjerne/`, `Info.plist` og `Klo
 `.github/workflows/okart-iphone.yml` gjør alt dette ved hver endring:
 - **Kjernen på Linux:** alle kallene i `bro.json`, alle løpene i `felles/fasit/`, og et løp som stoppes på hvert tredje sekund.
 - **Simulator med iOS 26 og 27** (`prov.sh`): spørsmålene om lov, broen, fremmede steder, et helt løp med telefonen låst, et der appen stoppes midt i, et der nettsiden krasjer, og alt uten nett. Bildene ligger under kjøringen.
+- **Trygg trening** (`prov-trygg.sh`), mot liksom-tjeneren i `android/prov/trygg-tjener.mjs`: låst telefon, uten dekning, appen stoppet, hjelp, et løp samtidig, inne, og nei midt i.
 - **Pakken** (`pakke.sh`): begge utgavene, og at ingenting fra prøvene er med i den til App Store.

@@ -13,9 +13,9 @@ enum Proveside {
 
     static func html(_ url: String) -> String? {
         guard erVaar(url), !Krok.har("tjener") else { return nil }
-        let fil = url.hasPrefix(VAAR + "/vis?prove") ? "lop.html" : ["/bro/prove/", "/bro/prove/index.html"].contains(sti(url)) ? "index.html" : nil
+        let fil = url.hasPrefix(VAAR + "/vis?prove") ? "lop.html" : ["/bro/prove/", "/bro/prove/index.html"].contains(sti(url)) ? "index.html" : sti(url) == "/bro/prove/trygg.html" ? "trygg.html" : nil
         guard let fil, var side = les("prove/" + fil), let bro = les("bro.json") else { return nil }
-        for navn in ["prove", "lop"] {
+        for navn in ["prove", "lop", "trygg"] {
             bytt(&side, "<link rel=\"stylesheet\" href=\"[^\"]*\\b\(navn)\\.css\">", "<style>\(les("prove/\(navn).css") ?? "")</style>")
             bytt(&side, "<script type=\"module\" src=\"[^\"]*\\b\(navn)\\.js\"></script>", "<script type=\"module\">\(les("prove/\(navn).js") ?? "")</script>")
         }

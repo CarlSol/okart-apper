@@ -14,6 +14,8 @@ protocol Skjermen: AnyObject {
     func apneInnstillinger(_ hva: String)
     func lagre(navn: String, type: String, tekst: String)
     func apneUt(_ url: String)
+    /// Et av kallene i felles/trygg/bro.json. Det går i en egen kø, så det holder aldri igjen løpet.
+    func trygg(_ hva: String, _ kode: String, _ svar: @escaping (Result<Json, Nei>) -> Void)
 }
 
 struct Klar {
@@ -24,7 +26,8 @@ struct Klar {
 /// Hvem som får bruke den, avgjøres i Skall, før noe kommer hit.
 final class Bro {
     /// Det første i kallene appen kan. «regler» er utgaven av reglene for når en post er tatt.
-    static let KAN = ["lop", "regler", "posisjon", "varsler", "lyd", "innstillinger", "fil", "lenke"]
+    static let KAN = ["lop", "regler", "posisjon", "varsler", "lyd", "innstillinger", "fil", "lenke", "trygg"]
+    static let TRYGG = ["trygg.bli", "trygg.tilstand", "trygg.hjelp", "trygg.lukk"]
     static let LYDER = ["start", "post", "mål", "feil"]
 
     private let lopene: Lopene
@@ -50,6 +53,14 @@ final class Bro {
         // Løperen må svare telefonen først. Det skal ikke holde igjen resten
         if hva == "posisjon.be" { return skjerm.bePosisjon { ja(.tekst($0)) } }
         if hva == "varsler.be" { return skjerm.beVarsler { ja(.tekst($0)) } }
+        if Bro.TRYGG.contains(hva) { // kan vente på tjeneren
+            return skjerm.trygg(hva, data.ordet("kode") ?? "") {
+                switch $0 {
+                case .success(let d): ja(d)
+                case .failure(let e): nei(e.feil)
+                }
+            }
+        }
         ko.append { [weak self] ferdig in
             guard let self else { return }
             do {

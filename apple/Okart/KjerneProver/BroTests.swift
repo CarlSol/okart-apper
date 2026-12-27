@@ -16,6 +16,10 @@ private final class ProveSkjerm: Skjermen {
     func apneInnstillinger(_ hva: String) { gjort.append("innstillinger \(hva)") }
     func lagre(navn: String, type: String, tekst: String) { gjort.append("lagre \(navn) \(type) \(tekst)") }
     func apneUt(_ url: String) { gjort.append("ut \(url)") }
+    func trygg(_ hva: String, _ kode: String, _ svar: @escaping (Result<Json, Nei>) -> Void) {
+        gjort.append("\(hva) \(kode)")
+        svar(hva == "trygg.hjelp" ? .failure(Nei(feil: "ugyldig")) : .success(.av(("hva", .tekst("kode")))))
+    }
 }
 
 final class BroTests: LopProve {
@@ -106,9 +110,18 @@ final class BroTests: LopProve {
     }
 
     func testAppenSierAtDenKanAltIEksemplet() throws {
-        XCTAssertEqual(try XCTUnwrap(kall("app.hei")["svar"]?["data"]?["kan"]).navn.sorted(), Bro.KAN.sorted())
+        XCTAssertEqual(try XCTUnwrap(kall("app.hei")["svar"]?["data"]?["kan"]).navn.sorted(), Bro.KAN.filter { $0 != "trygg" }.sorted(), "trygg står i felles/trygg/bro.json")
         XCTAssertEqual(try XCTUnwrap(bro["ord"]?["lyd"]).liste.compactMap(\.ord), Bro.LYDER)
         XCTAssertEqual(send(try XCTUnwrap(kall("app.hei")["send"]))?["data"]?["app"], .tekst("iphone"))
+    }
+
+    func testKalleneTilTryggTreningGaarForbiKoen() throws {
+        skjerm.haandLyd = true
+        broen.ta(#"{"v":1,"id":1,"hva":"lyd.prov","data":{"hva":"post"}}"#) { _ in }
+        XCTAssertEqual(try felles("trygg/bro.json")["kall"]?.liste.compactMap { $0["hva"]?.ord }.filter { !Bro.TRYGG.contains($0) }, [])
+        XCTAssertEqual(send(try XCTUnwrap(Json(#"{"v":1,"id":2,"hva":"trygg.bli","data":{"kode":"135790"}}"#)))?.utskrift, #"{"v":1,"id":2,"ok":true,"data":{"hva":"kode"}}"#)
+        XCTAssertEqual(send(try XCTUnwrap(Json(#"{"v":1,"id":3,"hva":"trygg.hjelp"}"#)))?.utskrift, #"{"v":1,"id":3,"ok":false,"feil":"ugyldig"}"#)
+        XCTAssertEqual(skjerm.gjort, ["trygg.bli 135790", "trygg.hjelp "])
     }
 
     /// Beskjedene appen sender av seg selv, har samme form som i «fra». posisjon.ny lages i Motor, og prøves i simulatoren.

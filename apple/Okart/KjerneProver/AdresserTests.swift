@@ -4,7 +4,7 @@ import XCTest
 /// De samme sakene som AdresserTest.kt i android/.
 final class AdresserTests: XCTestCase {
     func testBareVaarEgenAdresseVisesIAppen() {
-        for s in ["", "/", "/vis?k=12&l=3#samle", "/inn", "/inn#kode", "/inn.html", "/konto", "/vilkar?til=%2F", "/personvern", "/manual", "/manual/bilder/1.webp", "/forside"] { XCTAssertEqual(vei(VAAR + s), .her, s) }
+        for s in ["", "/", "/vis?k=12&l=3#samle", "/inn", "/inn#kode", "/inn.html", "/konto", "/vilkar?til=%2F", "/personvern", "/manual", "/manual/bilder/1.webp", "/forside", "/trygg/barn"] { XCTAssertEqual(vei(VAAR + s), .her, s) }
         let fremmede = [
             "https://omap.stromberg.no.eksempel.no/", VAAR + "@" + "eksempel.no/", "https://omap.stromberg.no:8443/", "https://eksempel.no/https://omap.stromberg.no/", "https://o-kart.stromberg.no/",
             "https://OMAP.stromberg.no.eksempel.no/vis", "http://omap.stromberg.no/", "https://accounts.google.com/o/oauth2/v2/auth", "https://noe.cloudflareaccess.com/", VAAR + "\\@" + "eksempel.no/", "https://omap.stromberg.nok/", VAAR + "/\u{338}x",
@@ -20,8 +20,15 @@ final class AdresserTests: XCTestCase {
         XCTAssertEqual(vei("\(VAAR)/vis/../rediger"), .stopp)
     }
 
+    func testBareEtNummerKanRinges() {
+        for url in ["tel:+4700000", "tel:113", "tel:+47 000 00", "tel:+47%20000%2000"] { XCTAssertEqual(vei(url), .ring, url) }
+        for url in ["tel:", "tel:12", "tel:*21*99%23", "tel:113;x=1", "tel:113\n", "telprompt:113", "sms:113", "facetime:113"] { XCTAssertEqual(vei(url), .stopp, url) }
+        XCTAssertTrue(erTrygg(VAAR + "/trygg/barn?x=1"))
+        for url in [VAAR + "/", VAAR + "/inn?til=/trygg/barn", "https://eksempel.no/trygg/barn"] { XCTAssertFalse(erTrygg(url), url) }
+    }
+
     func testSideneForStorreSkjermerOgForInnloggingHosAndre() {
-        for s in ["/rediger?k=1", "/loyper?k=1&skriv=1", "/skriv-ut", "/nytt", "/styring", "/api/kart", "/bro/prove/", "/visning", "/vis\n"] { XCTAssertEqual(vei(VAAR + s), .ut, s) }
+        for s in ["/rediger?k=1", "/loyper?k=1&skriv=1", "/skriv-ut", "/nytt", "/styring", "/api/kart", "/bro/prove/", "/visning", "/trygg", "/trygg/trener", "/vis\n"] { XCTAssertEqual(vei(VAAR + s), .ut, s) }
         for s in ["/inn/google?til=%2F", "/inn/microsoft", "/inn/google/svar?code=x", "/logginn?til=%2F"] { XCTAssertEqual(vei(VAAR + s), .innlogging, s) }
         XCTAssertEqual(vei("\(VAAR)/bro/prove/", prove: true), .her)
     }

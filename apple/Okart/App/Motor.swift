@@ -11,6 +11,7 @@ final class Motor: NSObject, Verden {
     let varsler: Varsler
     let ord: Ord
     private(set) var lopene: Lopene!
+    private(set) var trygg: TryggMotor!
     private let lager: Lager
     private var puls: Timer?
     private var slag = 0
@@ -18,8 +19,7 @@ final class Motor: NSObject, Verden {
     private var varsletVed: CLLocation? // der løperen var da varselet begynte
     private var forskjell: Int64 = 0 // fra tiden siden telefonen ble slått på, til klokka
 
-    /// De som får hver måling i et løp, i bakgrunnen også: stedet, og tiden i ms på klokka til løpet. Skal posisjonen en gang sendes til en trener eller en forelder, er det her den kobles på.
-    /// En som sender, må ha sin egen kø og aldri holde igjen de andre. Uten nett skal løpet gå akkurat som før.
+    /// De som får hver måling, i bakgrunnen også: stedet, og tiden i ms på klokka til løpet. Trygg trening har sin egen kø og sin egen klokke, og holder aldri igjen de andre. Uten nett går løpet akkurat som før.
     private var mottakere: [(CLLocation, Int64) -> Void] = []
 
     /// Meter løperen må ha flyttet seg før varselet om posten slutter av seg selv.
@@ -35,6 +35,7 @@ final class Motor: NSObject, Verden {
     var synes = false {
         didSet {
             steder.synes = synes
+            trygg.synes(synes)
             if synes {
                 signal.stopp("åpnet")
                 varsler.rydd()
@@ -59,9 +60,12 @@ final class Motor: NSObject, Verden {
                 self?.sparing?.maaling(x: l.coordinate.longitude * meter * cos(bredde), y: l.coordinate.latitude * meter, feil: l.horizontalAccuracy, tid: tid)
             },
             { [weak self] l, tid in self?.lopene.sted(lon: l.coordinate.longitude, lat: l.coordinate.latitude, feil: l.horizontalAccuracy, tid: tid) },
+            { [weak self] l, _ in self?.trygg.sted(l) },
         ]
         steder.lopet = { [weak self] in self?.sted($0) }
         steder.siden = { [weak self] in self?.stedTilSiden($0) }
+        trygg = TryggMotor(steder, varsler, ord)
+        trygg.tilSiden = { [weak self] in self?.send("trygg.endret", .objekt([])) }
     }
 
     /// Kjøres når appen starter. Er det telefonen selv som starter den uten at noen ser det, var den stoppet midt i et løp. Da går løpet videre når vi får lov.
@@ -77,6 +81,7 @@ final class Motor: NSObject, Verden {
 
     /// Appen lukkes mens den går, for eksempel fordi løperen sveiper den bort.
     func lukkes() {
+        trygg.lukkes()
         guard lopene.aktiv != nil else { return }
         lopene.stoppet()
         varsler.siStoppet(om: 3)
