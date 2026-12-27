@@ -15,7 +15,7 @@ enum class Vei {
 /** Skjermen på telefonen til et barn på Trygg trening. Er delen av på tjeneren, finnes ikke siden. Utgaven til Google Play viser den aldri i appen. */
 const val TRYGG = "/trygg/barn"
 
-private val HER = Regex("/(vis|inn|konto|vilkar|personvern|manual|forside|flyttet|trygg/barn)?(\\.html)?")
+private val HER = Regex("/(vis|inn|konto|slett|vilkar|personvern|manual|forside|flyttet|trygg/barn)?(\\.html)?")
 private val NUMMER = Regex("tel:\\+?[0-9 ]{3,20}")
 private val HER_UNDER = Regex("/(manual|forside)/.*")
 private val INNLOGGING = Regex("/(logginn|inn/(google|microsoft)(/.*)?)")
