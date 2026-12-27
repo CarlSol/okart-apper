@@ -91,6 +91,18 @@
             android:exported="false"
             android:process=":lop" />
 
+        <!-- Sporet mens noen synfarer. Går i en egen prosess, så det blir med også når skjermen er av og nettsiden er lukket -->
+        <service
+            android:name=".LoggTjeneste"
+            android:exported="false"
+            android:foregroundServiceType="location"
+            android:process=":logg" />
+        <provider
+            android:name=".LoggDor"
+            android:authorities="${applicationId}.logg"
+            android:exported="false"
+            android:process=":logg" />
+
         <!-- Trygg trening går for seg selv, så løpet og den aldri kan stoppe hverandre. Ingenting her starter før tjeneren har godtatt en kode -->
         <service
             android:name=".TryggTjeneste"

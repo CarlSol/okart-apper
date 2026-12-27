@@ -34,6 +34,7 @@ Begge har foreløpig en ny nøkkel for hvert bygg. Den ekte nøkkelen lages før
 | `TryggTjeneste.kt`, `TryggDor.kt`, `Nett.kt` | Tjenesten, varslene og GPS-en til Trygg trening, veien dit fra skjermen, og det eneste stedet i appen som sender noe |
 | `Tryggskjerm.kt` | Hjelpeknappen når nettsiden ikke kan hentes |
 | `Signal.kt`, `Varsling.kt`, `Videre.kt`, `Varselvalg.kt` | Pip og rist, og innstillingene for dem |
+| `Turer.kt`, `LoggTjeneste.kt`, `LoggDor.kt` | Sporet mens noen synfarer, i en egen prosess. `Turer.kt` er ren Kotlin |
 | `Tillegg.kt`, `felles/bro/android.js` | Det nettvisningen mangler: nedlasting, utskrift, deling, kopiering og tent skjerm |
 | `Ord.kt`, `Telefon.kt` | Ordene fra `felles/tekster/`, og det appen må vite om telefonen |
 

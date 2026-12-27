@@ -50,7 +50,7 @@ object Proveside {
     fun svar(ctx: Context, url: String): WebResourceResponse? {
         if (!erVaar(url)) return null
         val sti = sti(url)
-        val fil = if (url.startsWith(VAAR + PROVELOYPA)) "bro/prove/lop.html" else if (url.startsWith(VAAR + AVSPILLING)) "bro/prove/ruter.html" else innlogget(ctx, sti) ?: if (sti.startsWith("/bro/") && ".." !in sti) sti.drop(1).let { if (it.endsWith("/")) "${it}index.html" else it } else return null
+        val fil = if (url == "$VAAR$PROVELOYPA=samle") "bro/prove/samle.html" else if (url.startsWith(VAAR + PROVELOYPA)) "bro/prove/lop.html" else if (url.startsWith(VAAR + AVSPILLING)) "bro/prove/ruter.html" else innlogget(ctx, sti) ?: if (sti.startsWith("/bro/") && ".." !in sti) sti.drop(1).let { if (it.endsWith("/")) "${it}index.html" else it } else return null
         val type = TYPER[fil.substringAfterLast('.')] ?: return null
         if (ctx.getSystemService(ConnectivityManager::class.java).activeNetwork == null) return null
         return try {

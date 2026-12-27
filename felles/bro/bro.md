@@ -107,7 +107,23 @@ I `lop.start` følger dessuten `pakke` med løypa, se `felles/pakke/format.md`, 
 
 **Det nettsiden må ha.** Siden bruker det en vanlig nettleser har, og vet ikke om appen mangler det. Appen må derfor gi: `<a download>` med en `blob:`, også når lenken ikke står på siden, `print()` med `afterprint`, `navigator.share`, `navigator.clipboard.writeText`, `navigator.wakeLock`, spørsmål med `confirm()`, `beforeunload`, og `target="_blank"` som en ny fane oppå siden, for siden under kan holde på med et kart som ikke er lagret. På Android gjør `android.js` og `Tillegg.kt` dette. På iPhone har WKWebView noe av det selv.
 
-**«Samle inn»** åpnes i appen når `kan` har `logg`. Gruppen har ingen kall. Mangler den, åpner siden innsamlingen i nettleseren med `lenke.ut`. Posisjonen til funnene sendes til klubben, så det må stå i skjemaet til butikken.
+### «Samle inn»: sporet med skjermen av
+Gruppen `logg`. Eksemplene står i `logg.json` til nettsiden bruker dem, og flyttes så inn i `bro.json`. Når `kan` har `logg`, skal siden aldri holde skjermen på, og aldri åpne innsamlingen i nettleseren.
+
+| Kall | Hva appen gjør | Svar |
+|---|---|---|
+| `logg.start` | Begynner å huske alle stedene GPS-en gir, ett i sekundet, i sin egen prosess. Et varsel står i statuslinjen med «Stopp». To `start` med samme `id` er som én, og er turen avbrutt, går den videre i det samme sporet. En ny `id` avslutter den forrige turen | Tilstanden |
+| `logg.tilstand` | Turen med `id`, eller uten `id` den som går eller den siste. `side` er bare med uten `id` | Tilstanden, eller `null` |
+| `logg.punkter` | Stedene fra nummer `fra`, høyst 2 000 om gangen. Siden spør igjen til lista er tom | `[tid, lengde, bredde, feil]` for hvert |
+| `logg.merk` | Bytter ut `side`. Der legger siden det den må huske om den blir lukket: hva som logges, når det begynte, og hvor mange steder den har brukt | `null` |
+| `logg.stopp` | Avslutter turen. Sporet blir liggende | Tilstanden |
+| `logg.slett` | Sletter sporet for godt. Siden gjør det når alt er lagret som funn. Glemmer den det, sletter appen etter 30 dager | `null` |
+
+- **Appen siler ikke.** Også grove steder er med. Siden bruker de samme reglene som når skjermen er på, men med `tid` fra stedet, og ikke klokka nå.
+- **Slik våkner siden:** `logg.tilstand`, så `logg.punkter` fra det nummeret som står i `side`, og hvert sted gjennom det samme som `posisjon.ny`. Bare stedene fra `logg.punkter` skal bli til stier og ruter. Ellers kommer noen to ganger.
+- **`logg.endret`** kommer når turen er slutt, også når løperen trykker «Stopp» i varselet. **`logg.gps`** kommer når posisjonen blir borte eller kommer tilbake. Appen rister selv, for skjermen er av.
+- **Uten nett** er alt som før: kartet og sidene ligger i nettvisningens lager, og sporet i appens filer. Appen sender aldri sporet noe sted.
+- **Trykk på varselet**, eller på appen mens en tur går, åpner `sti`.
 
 ## Når den ene er eldre enn den andre
 1. Ukjente felter overses, begge veier. Et kall fjernes aldri, og et felt skifter aldri betydning.

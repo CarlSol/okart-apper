@@ -146,6 +146,8 @@ class Skall : Activity(), Skjermen {
             if (side?.url != skal) apne(skal)
         } else if (intent.action == TRYGG_VARSEL) {
             if (side?.url?.let(::erTrygg) != true) apne(VAAR + TRYGG)
+        } else if (intent.action == TUREN) {
+            bro.turen { sti -> if (sti != null && side?.url?.startsWith(VAAR + sti) != true) apne(VAAR + sti) }
         } else if (intent.action == LOPET) {
             // Varselet. Står løpet alt på skjermen, skal siden være i fred
             bro.lopet { sti -> if (sti != null && side?.url?.startsWith(VAAR + sti) != true) apne(VAAR + sti) }
@@ -394,7 +396,7 @@ class Skall : Activity(), Skjermen {
         super.onStart()
         synes = true
         side?.onResume()
-        getSystemService(NotificationManager::class.java).apply { cancel(Motor.BESKJED); cancel(TryggMotor.BESKJED) }
+        getSystemService(NotificationManager::class.java).apply { cancel(Motor.BESKJED); cancel(TryggMotor.BESKJED); cancel(LoggMotor.BESKJED) }
         lytt()
         bro.stille() // løperen har åpnet appen
         bro.trygg { } // ble den stoppet, går den videre når appen synes
@@ -709,6 +711,9 @@ class Skall : Activity(), Skjermen {
     companion object {
         /** Trykk på varselet. */
         const val LOPET = "no.stromberg.okart.LOPET"
+
+        /** Trykk på varselet fra «Samle inn». */
+        const val TUREN = "no.stromberg.okart.TUREN"
 
         /** Trykk på varselet fra Trygg trening. */
         const val TRYGG_VARSEL = "no.stromberg.okart.TRYGG"

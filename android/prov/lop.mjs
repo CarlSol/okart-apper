@@ -509,6 +509,61 @@ await del('Innlogget løper: fra løpet til Ruter', async () => {
   prov(`rm ${merke}`);
 });
 
+await del('Synfaring: låst, uten nett, og med siden og appen drept', async () => {
+  const samle = `${VAAR}/vis?prove=samle`, data = navn => js(`document.documentElement.dataset.${navn}`), TUR = `/data/data/${ID}/files/tur`;
+  klar(0);
+  loper.staar = false;
+  await gaaTil(samle, 'document.documentElement.dataset.klar', 60);
+  await vent(4000); // siden legges i lageret
+  adb('logcat', '-c');
+  await nett(false);
+  await js(`document.querySelector('#start').click()`);
+  await til('sporet går', () => jsEller(`document.title === 'går' && +document.documentElement.dataset.antall > 2`));
+  await js(`document.querySelector('#merk').click()`);
+  const begynt = Date.now();
+  bilde('28-sporet-gaar');
+  await skjermAv();
+  prov('dumpsys deviceidle force-idle deep');
+  await vent(40_000);
+  const forste = Number(prov(`cat ${TUR}/*.steder | wc -l`));
+  skal('sporet tas opp med skjermen av, i dyp hvile og uten nett', forste >= 35, `${forste} steder på 40 s`);
+  sh(`kill -9 ${pid(ID)}`); // skjermen og nettsiden
+  await vent(25_000);
+  const uten = Number(prov(`cat ${TUR}/*.steder | wc -l`));
+  skal('sporet går videre når nettsiden og skjermen er drept', !pid(ID) && uten - forste >= 20, `${uten - forste} nye steder på 25 s`);
+  sh(`kill -9 ${pid(`${ID}:logg`)}`);
+  let etter = '';
+  for (let i = 0; i < 60 && !etter; i++) { await vent(1000); etter = logg().find(l => l.includes('logg etter stopp'))?.split('etter stopp: ')[1] ?? ''; }
+  await vent(10_000);
+  prov('dumpsys deviceidle unforce');
+  await skjermPaa();
+  prov('cmd statusbar expand-notifications');
+  await vent(2000);
+  bilde('29-varselet-med-stopp');
+  prov('cmd statusbar collapse');
+  sh(`am start -W -n ${ID}/${KODE}.Skall`);
+  await til('appen åpner rett i turen, uten nett', () => jsEller(`location.search === '?prove=samle' && document.title === 'går'`), 40);
+  await vent(3000);
+  const antall_ = Number(await data('antall')), sek = (Date.now() - begynt) / 1000, hull = JSON.parse(await data('hull')).map(v => v / 1000);
+  skal('siden får hele sporet når den våkner, uten andre hull enn da appen ble drept', hull[1] <= 3 && hull[0] < 40 && antall_ >= sek - hull[0] - 15, `${antall_} steder på ${Math.round(sek)} s, de lengste hullene ${hull.join(', ')} s, ${etter || 'Android startet den ikke igjen'}`);
+  skal('det siden husket, er der', await data('merker') === '1');
+  bilde('30-siden-har-sporet');
+  prov('cmd statusbar expand-notifications');
+  await vent(2000);
+  if (!skjerm().some(q => /^stopp$/i.test(q.tekst))) { const v = skjerm().find(q => q.tekst === 'O-kart husker hvor du går'); if (v) sh(`input swipe ${v.x} ${v.y} ${v.x} ${v.y + 500} 300`); await vent(1500); } // varselet er foldet sammen
+  await trykk(['Stopp', 'STOPP']);
+  prov('cmd statusbar collapse');
+  await til('turen er slutt', () => jsEller(`document.title === 'slutt'`), 15);
+  await vent(1500);
+  skal('«Stopp» i varselet avslutter turen, og siden vet det', !/isForeground=true/.test(prov(`dumpsys activity services ${ID}`)) && Number(await data('antall')) >= antall_);
+  await js(`document.querySelector('#slett').click()`);
+  await til('sporet er slettet', () => !prov(`ls ${TUR}`), 10);
+  skal('sporet slettes for godt når siden er ferdig med det', true);
+  skal('ingenting ble åpnet i nettleseren', iNettleseren() === 0);
+  await nett(true);
+});
+await nett(true);
+
 await del('Løp 3, nettsiden krasjer og appen sveipes bort', async () => {
   klar(0);
   await gaaTil(HAV, 'document.documentElement.dataset.klar');

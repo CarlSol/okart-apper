@@ -77,7 +77,13 @@ class Bro(private val skall: Skall, private val skjerm: Skjermen, private val fr
     }
 
     /** Siden som skal åpnes først. Er telefonen med på Trygg trening, er det skjermen med hjelpeknappen. Svaret kommer på tråden til skjermen. */
-    fun sti(svar: (String?) -> Unit) = trygg { t -> if (t != null) svar(TRYGG) else lopet(svar) }
+    fun sti(svar: (String?) -> Unit) = trygg { t -> if (t != null) svar(TRYGG) else turen { s -> if (s != null) svar(s) else lopet(svar) } }
+
+    /** Turen med «Samle inn» som går, eller som telefonen stoppet. */
+    fun turen(svar: (String?) -> Unit) = iKo {
+        val s = try { LopDor.spor(skall, LoggDor.STI, JSONObject(), fraLopet, LoggDor.DOR) as? String } catch (e: Nei) { null }
+        hoved.post { if (!ko.isShutdown) svar(s) }
+    }
 
     /** Løpet som går, eller resultatet av det siste. */
     fun lopet(svar: (String?) -> Unit) = iKo {
@@ -128,6 +134,7 @@ class Bro(private val skall: Skall, private val skjerm: Skjermen, private val fr
             hoved.post { skjerm.apneUt(url) }
             null
         }
+        "logg.start", "logg.tilstand", "logg.punkter", "logg.merk", "logg.stopp", "logg.slett" -> LopDor.spor(skall, hva, d, fraLopet, LoggDor.DOR)
         "trygg.stille" -> rolig(stilleMs(d), hev = false) // hjelpeknappen på en side. Den piper selv
         "trygg.bli", "trygg.tilstand", "trygg.hjelp", "trygg.lukk" -> TryggDor.spor(skall, hva, d, fraLopet, skjerm.synes)
         else -> if (hva.startsWith("lop.")) LopDor.spor(skall, hva, d, fraLopet) else throw Nei("ukjent")
@@ -139,7 +146,7 @@ class Bro(private val skall: Skall, private val skjerm: Skjermen, private val fr
     }
 
     companion object {
-        /** Det første i kallene appen kan. «regler» er utgaven av reglene for når en post er tatt. «logg» har ingen kall: den sier at «Samle inn» kan åpnes i appen. */
+        /** Det første i kallene appen kan. «regler» er utgaven av reglene for når en post er tatt. */
         val KAN = listOf("lop", "regler", "posisjon", "varsler", "lyd", "innstillinger", "fil", "lenke", "trygg", "logg")
         val LYDER = listOf("start", "post", "mål", "feil")
         private val TYPE = Regex("[a-z]+/[a-z0-9.+-]{1,60}")
