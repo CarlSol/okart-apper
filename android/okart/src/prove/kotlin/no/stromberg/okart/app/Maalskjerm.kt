@@ -14,7 +14,10 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
+import android.text.method.DigitsKeyListener
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -23,13 +26,14 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
 import no.stromberg.okart.posisjon.Baand
 import no.stromberg.okart.posisjon.Kjent
 import no.stromberg.okart.posisjon.Rapport
 import no.stromberg.okart.posisjon.Tur
-import no.stromberg.okart.posisjon.Utsnitt
 import java.io.File
 import java.io.IOException
 import java.util.zip.GZIPOutputStream
@@ -72,6 +76,7 @@ class Maalskjerm : Activity() {
 
     override fun onStart() {
         super.onStart()
+        viser = "" // punktene kan være valgt nå
         hoved.post(puls)
     }
 
@@ -147,7 +152,8 @@ class Maalskjerm : Activity() {
             val ord = arrayOf("Som vanlig", "Litt saktere", "Mye saktere", "Må gå")
             AlertDialog.Builder(this).setTitle("Hvor fort kan du løpe her?").setItems(ord) { _, i -> t.tetthet(s.navn, ord[i]) }.setNegativeButton("Avbryt", null).show()
         }
-        val kjente = kjente().first
+        val kjente = kjente()
+        if (s.slag == "baand") steinfelt((1..4).map { "${s.navn} $it" })
         if (kjente.isNotEmpty()) knapp("Jeg står her nå …", false) {
             val navn = kjente.map { it.navn }.toTypedArray()
             AlertDialog.Builder(this).setTitle("Hvilket punkt står du helt inntil?").setItems(navn) { _, i -> t.her(navn[i]) }.setNegativeButton("Avbryt", null).show()
@@ -170,17 +176,12 @@ class Maalskjerm : Activity() {
         val fil = filer().firstOrNull()
         if (fil != null) {
             tekst("Siste tur: ${fil.nameWithoutExtension}", 20f, true)
-            val steiner = Tur.steiner(kjente().first)
+            val steiner = Tur.steiner(kjente())
             if (steiner.isNotEmpty()) {
-                tekst("Avstandene til steinene. Skriv meter fra A, meter fra B, og h for høyre eller v for venstre. Høyre og venstre er når du står ved A og ser mot B.")
-                val f = felt(husk.getString("baand", null) ?: steiner.joinToString("\n") { "$it; ; ; " }, "Avstandene til steinene")
-                knapp("Regn ut resultatet") {
-                    husk.edit().putString("baand", f.text.toString()).apply()
-                    regn(fil, f.text.lines())
-                }
-            } else {
-                knapp("Regn ut resultatet") { regn(fil, emptyList()) }
+                tekst("Avstandene til steinene, målt med bånd.")
+                steinfelt(steiner)
             }
+            knapp("Regn ut resultatet") { regn(fil) }
             resultatet?.forEach { if (it.startsWith("## ")) tekst(it.drop(3), 20f, true) else tekst(it) }
             tekst("Filen viser hvor du har gått. Den blir på telefonen til du selv lagrer eller deler den. Ikke legg den ut åpent.")
             knapp("Lagre og del filen", false) { lagre(fil) }
@@ -194,53 +195,56 @@ class Maalskjerm : Activity() {
             }
         }
         tekst("Ny tur", 20f, true)
-        tekst("Punktene du vet nøyaktig hvor er, ett på hver linje: navn; sone; øst; nord. Tallene finner du på Norgeskart. Med to punkter som heter «Gran A» og «Gran B», blir du ledet til fire steiner rundt dem.")
-        val f = felt(husk.getString("kjente", "") ?: "", "Kjente punkter")
-        knapp("Hent terrenget rundt punktene", false) {
-            husk.edit().putString("kjente", f.text.toString()).apply()
-            val (k, feil) = kjente()
-            if (feil.isNotEmpty()) si("Denne linjen kan ikke leses: ${feil.first()}") else if (k.isEmpty()) si("Skriv inn punktene først.") else hentTerreng(k)
+        val valg = RadioGroup(this)
+        for ((navn, alle) in listOf("Bare Gran: fire steiner, omtrent en time" to false, "Åpen, Li og Gran: tolv steiner, omtrent to og en halv time" to true)) {
+            valg.addView(RadioButton(this).apply {
+                id = View.generateViewId()
+                text = navn
+                textSize = 18f
+                minHeight = dp(56)
+                setTextColor(getColor(R.color.tekst))
+                isChecked = alle == husk.getBoolean("alle", false)
+                setOnClickListener {
+                    husk.edit().putBoolean("alle", alle).apply()
+                    viser = "" // stedene under er andre
+                }
+            })
         }
-        tekst("Gjør det hjemme, mens du har nett. Bildene kommer fra Kartverket, som da får vite hvilket område du ser på.")
-        knapp("Start turen") {
-            husk.edit().putString("kjente", f.text.toString()).apply()
-            start()
+        legg(valg)
+        for (s in steder()) {
+            val k = kjente().firstOrNull { it.navn == "$s A" }
+            val klar = k != null && kjente().any { it.navn == "$s B" }
+            tekst(if (!klar) "$s: Velg to sikre punkter, A og B." else if (Terreng.ved(this, k!!.sted) != null) "$s: A og B er valgt, og terrenget er lagret." else "$s: A og B er valgt, men terrenget mangler.")
+            knapp(if (klar) "Velg A og B på nytt ($s)" else "Velg A og B på kartet ($s)", !klar) { startActivity(Punktvelger.aapne(this, s)) }
         }
+        knapp("Start turen", ::start)
         tekst("Om", 20f, true)
-        tekst("Hver tur logges i en fil på telefonen: posisjonen, satellittene, skritt og lufttrykk. Kameraet brukes bare når du selv slår det på, og ingen bilder lagres. Terrenget: © Kartverket, CC BY 4.0.")
+        tekst("Hver tur logges i en fil på telefonen: posisjonen, satellittene, skritt og lufttrykk. Kameraet brukes bare når du selv slår det på, og ingen bilder lagres. Når du ser på kartet eller søker, får Kartverket vite hvilket område det gjelder. Kart og terreng: © Kartverket, CC BY 4.0.")
         tekst("Denne appen bruker Google Play-tjenester for AR (ARCore), som leveres av Google og er underlagt Googles personvernregler og vilkår.")
         knapp("Google Play-tjenester for AR", false) { aapne("https://play.google.com/store/apps/details?id=com.google.ar.core") }
         knapp("Googles personvernregler", false) { aapne("https://policies.google.com/privacy") }
         knapp("Googles vilkår", false) { aapne("https://policies.google.com/terms") }
     }
 
-    private fun hentTerreng(k: List<Kjent>) {
-        val alle = Utsnitt.rundt(k.map { it.sted })
-        thread {
-            val gikk = alle.count { Terreng.hent(this, it) }
-            hoved.post { if (!isFinishing) si(if (gikk == alle.size) "Terrenget er hentet." else "Fikk ikke hentet terrenget. Prøv igjen når du har nett.") }
-        }
-    }
-
     // ---------- start ----------
-    /** Punktene som kunne leses, og linjene som ikke kunne det. */
-    private fun kjente(): Pair<List<Kjent>, List<String>> {
-        val linjer = (husk.getString("kjente", "") ?: "").lines().filter { it.isNotBlank() }
-        return linjer.mapNotNull(Kjent::les).distinctBy { it.navn } to linjer.filter { Kjent.les(it) == null }
-    }
+    /** Stedene på turen som er valgt. */
+    private fun steder() = if (husk.getBoolean("alle", false)) listOf("Åpen", "Li", "Gran") else listOf("Gran")
+
+    /** Punktene som er valgt på kartet, for stedene på turen. */
+    private fun kjente(): List<Kjent> = (husk.getString("kjente", "") ?: "").lines().mapNotNull(Kjent::les).filter { it.navn.dropLast(2) in steder() }.sortedBy { steder().indexOf(it.navn.dropLast(2)) }
 
     private fun start() {
-        val (k, feil) = kjente()
-        if (feil.isNotEmpty()) return si("Denne linjen kan ikke leses: ${feil.first()}")
+        val k = kjente()
+        val mangler = steder().filter { s -> k.count { it.navn.dropLast(2) == s } < 2 }
+        if (mangler.isNotEmpty()) return si("Velg A og B på kartet for ${mangler.joinToString(" og ")} først.")
         val vil = listOfNotNull(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACTIVITY_RECOGNITION.takeIf { Build.VERSION.SDK_INT >= 29 }, Manifest.permission.POST_NOTIFICATIONS.takeIf { Build.VERSION.SDK_INT >= 33 })
         if (!har(Manifest.permission.ACCESS_FINE_LOCATION) || vil.any { !har(it) && !husk.getBoolean("spurt", false) }) {
             husk.edit().putBoolean("spurt", true).apply()
             return requestPermissions(vil.toTypedArray(), LOV)
         }
-        val steg = Tur.lag(k).ifEmpty { Tur.enkel(k) }
         resultatet = null
         husk.edit().remove("baand").apply()
-        MaalTjeneste.start(this, steg, k)
+        MaalTjeneste.start(this, Tur.lag(k), k)
     }
 
     private fun har(lov: String) = checkSelfPermission(lov) == PackageManager.PERMISSION_GRANTED
@@ -288,8 +292,55 @@ class Maalskjerm : Activity() {
     // ---------- resultatet ----------
     private fun filer() = MaalTjeneste.mappe(this).listFiles().orEmpty().filter { it.name.endsWith(".txt") }.sortedByDescending { it.name }
 
-    private fun regn(fil: File, linjer: List<String>) {
-        val baand = linjer.mapNotNull(Baand::les).toMap()
+    /** Avstandene til hver stein i egne felter. De tas vare på mens de skrives. */
+    private fun steinfelt(steiner: List<String>) {
+        tekst("Høyre og venstre er når du står ved A og ser mot B.")
+        val skrevet = (husk.getString("baand", "") ?: "").lines().map { l -> l.split(';').map { it.trim() } }.filter { it.size == 4 }.associateBy { it[0] }.toMutableMap()
+        fun lagre(navn: String, plass: Int, t: String) {
+            val d = (skrevet[navn] ?: listOf(navn, "", "", "")).toMutableList()
+            d[plass] = t
+            skrevet[navn] = d
+            husk.edit().putString("baand", skrevet.values.joinToString("\n") { it.joinToString(";") }).apply()
+        }
+        for (navn in steiner) {
+            tekst("Stein ${navn.substringAfterLast(' ')}" + if (steder().size > 1) " (${navn.substringBeforeLast(' ')})" else "", 19f, true)
+            val rad = LinearLayout(this)
+            for ((plass, fra) in listOf(1 to "A", 2 to "B")) {
+                rad.addView(EditText(this).apply {
+                    setText(skrevet[navn]?.get(plass) ?: "")
+                    hint = "Meter fra $fra"
+                    contentDescription = "Meter fra $fra til $navn"
+                    textSize = 19f
+                    minHeight = dp(56)
+                    setTextColor(getColor(R.color.tekst))
+                    inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                    keyListener = DigitsKeyListener.getInstance("0123456789,.") // norske tastaturer har komma
+                    addTextChangedListener(object : TextWatcher {
+                        override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                        override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                        override fun afterTextChanged(s: Editable?) = lagre(navn, plass, s.toString())
+                    })
+                }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            }
+            legg(rad)
+            val side = RadioGroup(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for ((ord, kode) in listOf("Venstre" to "v", "Høyre" to "h")) {
+                side.addView(RadioButton(this).apply {
+                    id = View.generateViewId()
+                    text = ord
+                    textSize = 18f
+                    minHeight = dp(56)
+                    setTextColor(getColor(R.color.tekst))
+                    isChecked = skrevet[navn]?.get(3) == kode
+                    setOnClickListener { lagre(navn, 3, kode) }
+                }, RadioGroup.LayoutParams(0, WRAP_CONTENT, 1f))
+            }
+            legg(side)
+        }
+    }
+
+    private fun regn(fil: File) {
+        val baand = (husk.getString("baand", "") ?: "").lines().mapNotNull(Baand::les).toMap()
         resultatet = listOf("Regner …")
         thread {
             val svar = try { fil.useLines { Rapport().les(it).lag(baand) } } catch (e: IOException) { listOf("Filen kan ikke leses.") }
@@ -346,15 +397,6 @@ class Maalskjerm : Activity() {
             setTextColor(getColor(R.color.paaHoved))
         }
         setOnClickListener { gjor() }
-    }.also(::legg)
-
-    private fun felt(t: String, navn: String) = EditText(this).apply {
-        setText(t)
-        contentDescription = navn
-        textSize = 17f
-        setTextColor(getColor(R.color.tekst))
-        minLines = 3
-        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
     }.also(::legg)
 
     private fun si(t: String) {

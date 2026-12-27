@@ -13,8 +13,6 @@ import no.stromberg.okart.posisjon.Grader
 import no.stromberg.okart.posisjon.Utsnitt
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.Locale
 
 /** Laserterrenget som skygge, fra Kartverkets åpne kart. Hentes hjemme og ligger på telefonen, så det virker uten nett. Bare i prøveutgaven. */
@@ -30,22 +28,14 @@ object Terreng {
     fun hent(ctx: Context, u: Utsnitt): Boolean {
         val til = fil(ctx, u)
         if (til.exists()) return true
+        val b = hentBytes(KART + "&width=$PUNKTER&height=$PUNKTER&bbox=" + u.kanter().joinToString(",") { String.format(Locale.ROOT, "%.8f", it) }, "image/png") ?: return false
+        if (BitmapFactory.decodeByteArray(b, 0, b.size) == null) return false
         return try {
-            val k = URL(KART + "&width=$PUNKTER&height=$PUNKTER&bbox=" + u.kanter().joinToString(",") { String.format(Locale.ROOT, "%.8f", it) }).openConnection() as HttpURLConnection
-            k.connectTimeout = 15_000
-            k.readTimeout = 30_000
-            try {
-                if (k.responseCode != 200 || k.contentType?.startsWith("image/png") != true) return false
-                val b = k.inputStream.use { it.readBytes() }
-                if (BitmapFactory.decodeByteArray(b, 0, b.size) == null) return false
-                val ny = File(til.path + ".ny")
-                ny.writeBytes(b)
-                ny.renameTo(til)
-            } finally {
-                k.disconnect()
-            }
+            val ny = File(til.path + ".ny")
+            ny.writeBytes(b)
+            ny.renameTo(til)
         } catch (e: IOException) {
-            false
+            false // full telefon
         }
     }
 

@@ -270,7 +270,10 @@ class PosisjonTest {
         assertEquals("bare gran prøves uten full måling", listOf("Gran A"), t.filter { !it.full }.map { it.navn })
         assertTrue("${Tur.minutter(t)} minutter", Tur.minutter(t) in 120..140)
         assertTrue(Tur.lag(emptyList()).isEmpty())
-        assertEquals(2, Tur.enkel(emptyList()).count { it.slag == "runde" })
+        val gran = Tur.lag(k.filter { it.navn.startsWith("Gran") })
+        assertEquals(4, gran.count { it.slag == "stein" })
+        assertEquals(2, gran.count { it.slag == "runde" })
+        assertTrue("${Tur.minutter(gran)} minutter", Tur.minutter(gran) in 50..65)
     }
 
     @Test
@@ -402,6 +405,22 @@ class PosisjonTest {
         s.angre()
         assertFalse(s.kanAngre)
         assertTrue(s.angre().isEmpty())
+    }
+
+    @Test
+    fun `kartflisene ligger der de skal`() {
+        val g = Grader(-30.0, 10.0)
+        val p = Merkator.til(g)
+        assertEquals(g.lon, Merkator.fra(p).lon, 1e-9)
+        assertEquals(g.lat, Merkator.fra(p).lat, 1e-9)
+        assertEquals(Punkt(0.5, 0.5), Merkator.til(Grader(0.0, 0.0)))
+        // Flisen stedet ligger i, har stedet innenfor kantene
+        val n = 1 shl 18
+        val (v, s, o, t) = Merkator.kanter(18, (p.x * n).toInt(), (p.y * n).toInt())
+        val x = (2 * p.x - 1) * Merkator.HALV
+        val y = (1 - 2 * p.y) * Merkator.HALV
+        assertTrue(x in v..o && y in s..t)
+        assertEquals(152.87, o - v, 0.01)
     }
 
     @Test

@@ -45,6 +45,12 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".Punktvelger"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+            android:exported="false"
+            android:label="Velg A og B på kartet"
+            android:taskAffinity=".maal" />
+        <activity
             android:name=".Steinkamera"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
             android:exported="false"

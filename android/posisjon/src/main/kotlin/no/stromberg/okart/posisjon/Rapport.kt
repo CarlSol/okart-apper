@@ -297,6 +297,7 @@ class Rapport(private val aar: Double? = null) {
             val inne = best.count { it <= 5 } * 12.0 / best.size
             ut.add("$maate: " + if (inne >= 10 && median(best) <= 0.7 * median(ett)) "kravet er nådd, minst 10 av 12 innen 5 m og minst 30 % bedre enn ett trykk." else if (inne >= 8) "usikkert. Ta én tur til." else "kravet er ikke nådd.")
         }
+        if (steder in 1..11) ut.add("$steder steiner er for få til å si om kravet er nådd. Tallene viser hvilken vei det går.")
         val pek = satt.values.filter { it.ms > 0 }.map { it.ms / 1000.0 }
         if (gikk.isNotEmpty() && pek.isNotEmpty()) {
             val flytt = if (kartet.isEmpty()) "" else ", og ${tall(median(kartet) / 1000, 0)} s mer med flytting"

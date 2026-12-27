@@ -115,3 +115,19 @@ data class Kjent(val navn: String, val sted: Grader) {
         }
     }
 }
+
+/** Kartfliser i Web Mercator. Hele verden er fra 0 til 1, med x mot øst og y mot sør. */
+object Merkator {
+    /** Halve omkretsen av jorda i meter, slik kartene regner. */
+    const val HALV = 20037508.342789244
+
+    fun til(g: Grader) = Punkt((g.lon + 180) / 360, (1 - atanh(sin(g.lat * RAD)) / PI) / 2)
+
+    fun fra(p: Punkt) = Grader(p.x * 360 - 180, asin(tanh((1 - 2 * p.y) * PI)) / RAD)
+
+    /** Kantene til en flis i meter: vest, sør, øst, nord. */
+    fun kanter(z: Int, x: Int, y: Int): List<Double> {
+        val b = 2 * HALV / (1 shl z)
+        return listOf(-HALV + x * b, HALV - (y + 1) * b, -HALV + (x + 1) * b, HALV - y * b)
+    }
+}
