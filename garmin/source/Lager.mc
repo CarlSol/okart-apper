@@ -6,6 +6,7 @@ import Toybox.WatchUi;
 // Det som ligger på klokka når appen er lukket:
 //   loyper       [[id, navn, kart, billett], …], den nyeste først
 //   l:<id>       løypa slik den kom, uten billetten
+//   sti:<id>     stiene i løypa, og fare:<id> stedene det ikke er trygt å gå. For seg, så de bare er i minnet når klokka leter etter en vei
 //   h:<id>       hvilke ruter som er hentet: [[0, 1, …], …], én liste per bilde
 //   r:<id>:k:i   kartrute i i bilde k
 //   spor         der løperen har gått: [løypa, når det sist ble lagret, Fotspor.tilstand()]. Ligger til neste løp, og aldri mer enn et døgn
@@ -22,6 +23,38 @@ module Lager {
     function loype(id as String) as Dictionary? {
         var d = Storage.getValue("l:" + id);
         return d instanceof Dictionary ? d as Dictionary : null;
+    }
+
+    const STIER = ["sti", "fare"] as Array<String>; // de hentes hver for seg, for klokka tar ikke imot mer enn rundt 16 kB om gangen
+
+    //! Nummeret i STIER på det som mangler, eller -1 når alt er her
+    function manglerStier(id as String) as Number {
+        for (var i = 0; i < STIER.size(); i++) {
+            if (Storage.getValue(STIER[i] + ":" + id) == null) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    function leggStier(id as String, i as Number, verdi as Dictionary) as Boolean {
+        try {
+            return sett(STIER[i] + ":" + id, verdi as Storage.ValueType, id);
+        } catch (e) { // for stort til å lagres. Løypa er like god, men klokka viser bare luftlinja
+            return false;
+        }
+    }
+
+    //! Stiene og de farlige stedene i løypa, eller null når de ikke er her, eller ikke er hele
+    function stier(id as String) as Dictionary? {
+        if (manglerStier(id) >= 0) {
+            return null;
+        }
+        var d = {} as Dictionary;
+        for (var i = 0; i < STIER.size(); i++) {
+            d.put(STIER[i], Storage.getValue(STIER[i] + ":" + id) as Object);
+        }
+        return Sti.finnes(d) ? d : null;
     }
 
     //! Ingen ruter hentet
@@ -75,6 +108,9 @@ module Lager {
         }
         Storage.deleteValue("h:" + id);
         Storage.deleteValue("l:" + id);
+        for (var i = 0; i < STIER.size(); i++) {
+            Storage.deleteValue(STIER[i] + ":" + id);
+        }
         if (id.equals(sporId())) {
             slettSpor();
         }

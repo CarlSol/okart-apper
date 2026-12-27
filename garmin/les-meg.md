@@ -28,7 +28,7 @@ Opp og ned blar. Hver side har fem tall: ett stort øverst, og fire under.
 | Kart | Strekket, posten eller hele løypa |
 
 - **Vet ikke klokka tallet, står det en strek**, aldri 0. Farten blir en strek når løperen står stille. Anslått måltid kommer når to poster er tatt.
-- **Meter til posten vises bare når «Her er jeg» er lov** (`her`). Ellers står det hvilken post det er, og hvor mange det er i alt.
+- **Meter til posten vises bare når «Her er jeg» er lov** (`her`). Resultatet sier at løperen så dem. Ellers står det hvilken post det er, og hvor mange det er i alt.
 - Pulssonen står som tall, som farge, og som en spiss på buen øverst. Sonene er de løperen har på klokka. Pulsen vises bare, og sendes ikke noe sted.
 
 Reglene står i `felles/tider/les-meg.md`. Under «Innstillinger», «Sider under løpet», velger løperen hvilke sider hun vil ha.
@@ -58,6 +58,8 @@ Klokka viser den samme veien tilbake som løperen kom: til siste post, til det s
 ### Finn start eller mål
 For den som bryter, og vil slippe den lange veien tilbake i sporet. Klokka viser retningen og luftlinja, som prikker på kartet, og sporet i blått. **Luftlinja er ikke en vei.** Klokka vet ikke hvor stup og vann er, så løperen velger veien selv.
 
+Har løypa stier (`veier` i `felles/pakke/format.md`), leter klokka etter den korteste veien på dem. Da kan løperen velge mellom «Stien på kartet», «Samme vei tilbake» og «Bare luftlinja». Stien er en rød strek, og klokka sier fra når løperen er utenfor den. Veien er etter kartet, og kartet kan ta feil. Klokka foreslår aldri å gå rett over noe som er sperret for å komme til en sti.
+
 Den som lager løypa, kan slå av «Se på kartet» og «Her er jeg» (`se` og `her` i `felles/pakke/format.md`). «Vis veien tilbake» kan aldri slås av.
 
 Stopper appen midt i løpet, går det videre når den åpnes igjen. Er det gått mer enn seks timer, vises resultatet.
@@ -68,6 +70,8 @@ Stopper appen midt i løpet, går det videre når den åpnes igjen. Er det gått
 | `source/Postlop.mc`, `Pakke.mc`, `Plass.mc` | Reglene, løypa og fra GPS til kart. Prøves også uten Garmins program |
 | `source/Fotspor.mc` | Der løperen har gått, og veien tilbake. Prøves også uten Garmins program |
 | `source/Tider.mc` | Tallene på tidssidene. Prøves også uten Garmins program |
+| `source/Sti.mc` | Den korteste veien på stiene. Prøves også uten Garmins program |
+| `source/Postvarsel.mc` | Når varselet ved en post skal slutte. Prøves også uten Garmins program |
 | `source/Klokke.mc` | Hele appen uten skjermen: hva knappene gjør, hentingen og løpet |
 | `source/Skjerm.mc`, `Skrift.mc`, `Kart.mc`, `Utsnitt.mc` | Det skjermen viser, og hvilken del av kartet |
 | `source/Lager.mc` | Det som ligger på klokka når appen er lukket |

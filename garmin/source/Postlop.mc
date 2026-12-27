@@ -391,6 +391,7 @@ class Postlop {
     var hull as Array<Number>; // [fra, til, fra, til, …]
     var hjelp as Array<Number>; // når løperen brukte «Her er jeg». Settes av skjermen, og står i resultatet
     var vei as Array<Number>; // og når hun fikk vist veien tilbake
+    var meter as Boolean = false; // hun har sett hvor langt det var til posten
     private var _p as Pakke;
     private var _r as Regler;
     private var _naer as Naer;
@@ -594,7 +595,7 @@ class Postlop {
 
     //! Det som må lagres for å fortsette etter at appen har stoppet. Kan legges rett i Storage
     function tilstand() as Array {
-        return [start, slutt, maate, tid, avstand, feil, hull, hjelp, vei];
+        return [start, slutt, maate, tid, avstand, feil, hull, hjelp, vei, meter];
     }
 
     //! Fortsetter der tilstand() ble lagret. Løypa må være den samme
@@ -609,6 +610,9 @@ class Postlop {
         hjelp = t[7] as Array<Number>;
         if (t.size() > 8) { // de første utgavene hadde ikke denne
             vei = t[8] as Array<Number>;
+        }
+        if (t.size() > 9) {
+            meter = t[9] as Boolean;
         }
         finnFra();
     }

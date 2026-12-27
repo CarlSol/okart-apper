@@ -40,15 +40,24 @@ Bare i filen til klokker:
 En app skal overse felter den ikke kjenner.
 
 ## Stier og farlige steder: «Finn start eller mål»
-**Forslag, ikke i bruk ennå.** To felt som bare er med i filen til klokker. Begge må være med for at klokka skal foreslå en vei. Mangler de, viser den bare retningen og luftlinja, så eldre pakker virker som før.
+**Garmin-appen kan dette. Nettsiden lager det ikke ennå.** Har løypa stier, er `veier` 1 i pakken. Da henter klokka to svar til, etter kartet:
 
-Klokka finner den korteste veien langs stiene. Fra løperen til stien, og fra stien til målet, går den rett, og bare over frie ruter. Den sier alltid «etter kartet», og «Vis veien tilbake» i løperens eget spor står ved siden av.
+| Adresse | Svar |
+|---|---|
+| `/k/s/<bill>/sti` | `sti`, som JSON |
+| `/k/s/<bill>/fare` | `fare`, som JSON |
+
+`<bill>` er den samme som for kartrutene. Mangler det ene eller det andre, eller er det ødelagt, viser klokka bare retningen og luftlinja. Eldre pakker virker som før.
+
+**Hvert svar kan være på høyst 12 000 byte. Det gjelder også selve løypa.** Klokka har et tak: i simulatoren tok Forerunner 265 imot 14 kB og avviste 18 kB. En løype som er for stor, kommer ikke fram i det hele tatt. Derfor ligger stiene aldri i pakken.
+
+Klokka finner den korteste veien langs stiene. Fra løperen til stien, og fra stien til målet, går den rett, og bare over frie ruter. Er stien nærmere enn 12 meter, regner klokka med at løperen er på den. Den sier alltid «etter kartet», og «Samme vei tilbake» står ved siden av når hun skal til start.
 
 ### `sti`
 | Felt | Hva |
 |---|---|
-| `k` | Kryss og ender: `[x, y, x, y, …]` i desimeter. Høyst 150 steder |
-| `e` | Stiene mellom dem: `[[fra, til, x, y, x, y, …], …]`. `fra` og `til` er nummer i `k`, der det første er 0. Tallene etter er punktene på veien, i desimeter. Høyst 250 stier og 1000 punkter til sammen |
+| `k` | Kryss og ender: `[x, y, x, y, …]` i desimeter. Høyst 120 steder |
+| `e` | Stiene mellom dem: `[[fra, til, x, y, x, y, …], …]`. `fra` og `til` er nummer i `k`, der det første er 0. Tallene etter er punktene på veien, i desimeter. Høyst 200 stier og 800 punkter til sammen |
 
 - Bare stier og veier det er lov og trygt å gå på: ikke motorvei, jernbane, stier som er merket som usikre, eller stier som er spørsmål i «Sjekk». Heller ikke stier i forbudte områder eller over vann uten bro.
 - Linjene er forenklet, men aldri mer enn 5 meter fra stien på kartet.
@@ -59,14 +68,14 @@ Klokka finner den korteste veien langs stiene. Fra løperen til stien, og fra st
 |---|---|
 | `c` | Hvor stor en rute er, i desimeter. 100 eller mer |
 | `x`, `y` | Hjørnet øverst til venstre, i desimeter |
-| `b`, `h` | Hvor mange ruter det er bortover og nedover. Høyst 40 000 til sammen: er området større, blir `c` større |
+| `b`, `h` | Hvor mange ruter det er bortover og nedover. Høyst 30 000 til sammen: er området større, blir `c` større |
 | `r` | Rad for rad, 24 ruter i hvert tall. Hver rad begynner på et nytt tall. Ruten lengst til venstre er den minste biten. 1 er sperret |
 
 - En rute er sperret når noe av dette er i den eller nærmere enn 5 meter: vann, myr en ikke kan gå over, stup og skrenter som ikke er sjekket, bygninger og hager, gjerder en ikke kan passere, dyrket mark, vei det er farlig å krysse, jernbane, og forbudte områder.
 - **Er kartet usikkert, er ruten sperret.** Alt utenfor rutenettet er også sperret.
 - En sti kan gå gjennom sperrede ruter, for eksempel på en bro. Bare det klokka selv trekker rett fram, må være over frie ruter.
 
-Plassen er et anslag og ikke målt: `sti` 8–12 kB og `fare` rundt 15 kB for 2 × 2 km, og rundt 20 kB minne til sammen på klokka.
+Det største nettet er rundt 11 kB for hvert svar. De ligger på klokka hver for seg, og er bare i minnet mens klokka leter etter en vei.
 
 ## `prove.okk`
 Prøveskogen: en pakke til Garmin med kart, laget for å prøve appene. **Kartet er ikke til å løpe etter.** Terreng, stier, hus og bekker er åpne kartdata. Skog, jorder, vann og forbudte områder er oppdiktet.
