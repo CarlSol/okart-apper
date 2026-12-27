@@ -242,11 +242,13 @@ await del('Hjelp uten dekning', async () => {
   skal('noe legger seg over: «Telefonen avbrøt», og ingen hjelp', hjelpen() === 0 && /^avbrutt/.test(knappen()) && !!staar('Telefonen avbrøt'), knappen());
   await til('knappen er som før', () => staar('Jeg trenger hjelp'), 15);
   // Tastatur, som er det samme som skjermleser gjør: et spørsmål først, og «Nei» er valgt
-  for (let i = 0; i < 6 && !staar('Trenger du hjelp?'); i++) { sh('input keyevent 61'); await vent(300); sh('input keyevent 66'); await vent(1200); }
-  bilde('03d-sporsmaalet');
-  const spurt = !!staar('Trenger du hjelp?') && !!staar('Ja, jeg trenger hjelp');
+  const valgt = ord => { skjerm(); return new RegExp(`text="${ord}[^>]*? focused="true"`).test(prov('cat /sdcard/skjerm.xml')); };
+  for (let i = 0; i < 8 && !valgt('Jeg trenger hjelp'); i++) { sh('input keyevent 61'); await vent(400); } // «Ring treneren» kan komme først
   sh('input keyevent 66'); await vent(1500);
-  skal('uten å holde kommer spørsmålet, og «Nei» er valgt fra før', spurt && !staar('Trenger du hjelp?') && hjelpen() === 0, `h ${hjelpen()}`);
+  bilde('03d-sporsmaalet');
+  const spurt = valgt('Nei') && !!staar('Trenger du hjelp?') && !!staar('Ja, jeg trenger hjelp');
+  sh('input keyevent 66'); await vent(1500);
+  skal('uten å holde kommer spørsmålet, og «Nei» er valgt fra før', spurt && !staar('Trenger du hjelp?') && hjelpen() === 0, `${spurt ? '' : skjerm().map(q => q.tekst).filter(Boolean).join(' | ')} h ${hjelpen()}`);
   prov(`echo '8500 4000' > ${travel}; chmod 644 ${travel}`);
   await tregt(8.7);
   const holdt = Number(/holdt=(\d+)/.exec(knappen())?.[1]);
@@ -290,6 +292,7 @@ await del('Hjelp uten dekning', async () => {
 });
 
 await del('Telefonen slås av og på', async () => {
+  if (prov('settings get global airplane_mode_on') === '1') await nett(true); // det forrige kan ha stoppet midt i
   await vent(5000);
   const fra = tjener.meldinger.length;
   adb('reboot');
