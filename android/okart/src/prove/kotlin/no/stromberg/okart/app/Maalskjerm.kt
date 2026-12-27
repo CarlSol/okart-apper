@@ -217,7 +217,7 @@ class Maalskjerm : Activity() {
             tekst(if (!klar) "$s: Velg to sikre punkter, A og B." else if (Terreng.ved(this, k!!.sted) != null) "$s: A og B er valgt, og terrenget er lagret." else "$s: A og B er valgt, men terrenget mangler.")
             knapp(if (klar) "Velg A og B på nytt ($s)" else "Velg A og B på kartet ($s)", !klar) { startActivity(Punktvelger.aapne(this, s)) }
         }
-        knapp("Start turen", ::start)
+        knapp("Start turen") { start() }
         tekst("Om", 20f, true)
         tekst("Hver tur logges i en fil på telefonen: posisjonen, satellittene, skritt og lufttrykk. Kameraet brukes bare når du selv slår det på, og ingen bilder lagres. Når du ser på kartet eller søker, får Kartverket vite hvilket område det gjelder. Kart og terreng: © Kartverket, CC BY 4.0.")
         tekst("Denne appen bruker Google Play-tjenester for AR (ARCore), som leveres av Google og er underlagt Googles personvernregler og vilkår.")
