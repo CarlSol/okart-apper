@@ -2,9 +2,10 @@
 // Siden gjør det samme som nettsiden: den husker ingenting om løpet, og spør appen hver gang den vises.
 //   /vis?prove=1        tre poster rundt der du står
 //   /vis?prove=1&hav=1  løypa til havs i bro.json, til emulator og simulator. Den hører til ../../spor/lop.json
+//   /vis?k=12&l=3       det samme til havs, men som en innlogget løper på et kart. Bare når prøvene i emulator ber om det
 import { be, lagre, lyttere } from '/bro/prove/kall.js';
 const $ = id => document.getElementById(id);
-const HAV = new URLSearchParams(location.search).has('hav');
+const SOK = new URLSearchParams(location.search), KART = SOK.get('k'), LOYPE = SOK.get('l'), HAV = SOK.has('hav') || !!KART;
 
 // ---------- løypa ----------
 const KANT = 2000, METER = 111_320; // desimeter fra kanten til start, og meter per breddegrad
@@ -55,7 +56,7 @@ function ta(l) {
   document.title = slutt ? 'slutt' : lop.gaar ? 'går' : 'stoppet';
   if (slutt) {
     vis('etter');
-    $('spill').href = `/ruter?prove=1#lop=${lop.id}`;
+    $('spill').href = KART ? `/ruter?k=${KART}&l=${encodeURIComponent(LOYPE)}#lop=${encodeURIComponent(lop.id)}` : `/ruter?prove=1#lop=${lop.id}`;
     $('svar').textContent = maal in tatt ? `I mål på ${klokke(slutt - start)}` : `Avsluttet etter ${klokke(slutt - start)}`;
     $('tider').replaceChildren(...Object.entries(tatt).map(([i, q]) => { const li = document.createElement('li'); li.textContent = `${+i === maal ? 'Mål' : `Post ${i}`}: ${klokke(q.tid - start)}${q.hvordan === 'gps' ? '' : ' (med knappen)'}`; return li; }));
     return;
@@ -80,8 +81,8 @@ async function spor() {
 
 async function begynn() {
   $('start').disabled = true;
-  const pakke = HAV ? eksempel.pakke : lagLoype(eksempel.pakke, her), side = { prove: 1, p: pakke.p, g: pakke.g };
-  try { ta({ side, ...await be('lop.start', { id: crypto.randomUUID(), hvem: 'prove', pakke, side, sti: `/vis?prove=1${HAV ? '&hav=1' : ''}` }) }); } catch (feil) { $('sted').textContent = `Appen kunne ikke starte løpet: «${feil.message}».`; }
+  const pakke = HAV ? eksempel.pakke : lagLoype(eksempel.pakke, her), side = { prove: 1, ...(KART && { kart: +KART, loype: LOYPE }), p: pakke.p, g: pakke.g };
+  try { ta({ side, ...await be('lop.start', { id: crypto.randomUUID(), hvem: KART ? '1-7' : 'prove', pakke, side, sti: KART ? `/vis?k=${KART}&l=${LOYPE}` : `/vis?prove=1${HAV ? '&hav=1' : ''}` }) }); } catch (feil) { $('sted').textContent = `Appen kunne ikke starte løpet: «${feil.message}».`; }
   $('start').disabled = false;
 }
 

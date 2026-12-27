@@ -118,6 +118,8 @@ await del('Fra kode til sending', async () => {
   for (let i = 0; i < 120 && !(await stand(), await jsEller('window.vink', 0)); i++) { if (i % 50 === 0) tjener.folger = tjener.folger ? 0 : 1; await vent(500); }
   skal('siden får et vink når noe er endret', await jsEller('window.vink', 0) > 0);
   tjener.folger = 1;
+  const sendt = tjener.meldinger.length;
+  await til('telefonen har fått vite at treneren er tilbake', () => tjener.meldinger.length >= sendt + 2, 60); // varselet på skjermen kan være fra før vinket, og svaret på den første meldingen kan være på vei
   await til('varselet er tilbake', () => varselet().some(v => v.startsWith('Treneren ser hvor du er')), 40);
   prov('cmd statusbar expand-notifications'); await vent(2000); bilde('01-varselet'); prov('cmd statusbar collapse');
   skal('varselet sier at treneren ser barnet, uten navn', varselet().some(v => /Treneren ser hvor du er · Foresatte også/.test(v)) && !varselet().some(v => /Far|Ulv/.test(v)), varselet().join(' | '));
@@ -141,13 +143,18 @@ await del('Telefonen er låst, i dyp hvile', async () => {
 });
 
 await del('Dekningen er borte, og appen drepes', async () => {
+  // Barnet sto stille, og da måler telefonen bare hvert 20. sekund. Det er ikke noe hull, så vi teller fra den måler hvert sekund igjen
   await vent(25_000);
+  await til('telefonen måler hvert sekund igjen', () => logg().findLast(l => l.includes('trygg leting'))?.includes('FULL'), 60);
+  await vent(5000);
+  const telles = Date.now();
   tjener.steder.clear();
   await vent(21_000);
   await nett(false);
   await vent(65_000);
   skal('varselet sier at treneren ikke ser barnet', varselet().some(v => v.startsWith('Ikke kontakt')), varselet().join(' | '));
   const for_ = koen(), gammel = trygg();
+  const drept = Date.now();
   sh(`kill -9 ${gammel}`);
   si(`drepte prosessen med ${for_} i køen`);
   let svar = '';
@@ -167,7 +174,9 @@ await del('Dekningen er borte, og appen drepes', async () => {
   await til('køen er tom', () => tjener.meldinger.length > fra && !koen(), 90);
   const nye = tjener.meldinger.slice(fra).map(m => m.n), eldre = nye.slice(1).filter(n => n <= nyest);
   skal('den nyeste kommer først, så resten fra den eldste', nye[0] >= nyest && eldre.every((n, i) => !i || n > eldre[i - 1]), nye.join(' '));
-  skal('alt annet enn det appen mistet da den ble drept, kom fram', tjener.hull().filter(h => h > 12_000).length <= 1, `de lengste: ${tjener.hull().slice(0, 3).map(h => Math.round(h / 1000)).join(', ')} s`);
+  // Det som ikke var lagret da den ble drept, er borte, og GPS-en må finne stedet på nytt. Kommer det ett sted imellom, blir det til to hull. Alle andre hull er en feil
+  const tid = [...tjener.steder.keys()].filter(t => t >= telles).sort((a, b) => a - b), hull = tid.slice(1).map((v, i) => [tid[i] - drept, v - drept]).filter(([a, b]) => b - a > 12_000);
+  skal('alt annet enn det appen mistet da den ble drept, kom fram', hull.every(([a, b]) => a > -20_000 && b < 45_000), `hull i sekunder fra den ble drept: ${hull.map(q => q.map(v => Math.round(v / 1000)).join(' til ')).join(', ') || 'ingen'}`);
 });
 
 await del('Et løp samtidig', async () => {

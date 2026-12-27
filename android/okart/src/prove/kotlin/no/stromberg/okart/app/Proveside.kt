@@ -44,10 +44,13 @@ object Proveside {
     /** Når skjermen skal stå stille etter at noen har trykket på hjelpeknappen, og hvor lenge, i ms. Som på en treg telefon. */
     fun travel(ctx: Context): Pair<Long, Long>? = File(ctx.filesDir, "prove-travel").let { f -> if (f.exists()) f.readText().trim().split(' ').map { it.toLong() }.let { it[0] to it[1] } else null }
 
+    /** Svarer på adressene til et ekte kart som om løperen var innlogget. Emulatoren har ingen konto, og uten den sender tjeneren alle til innloggingen. */
+    private fun innlogget(ctx: Context, sti: String): String? = mapOf("/vis" to "bro/prove/lop.html", "/ruter" to "bro/prove/ruter.html")[sti]?.takeIf { File(ctx.filesDir, "prove-innlogget").exists() }
+
     fun svar(ctx: Context, url: String): WebResourceResponse? {
         if (!erVaar(url)) return null
         val sti = sti(url)
-        val fil = if (url.startsWith(VAAR + PROVELOYPA)) "bro/prove/lop.html" else if (url.startsWith(VAAR + AVSPILLING)) "bro/prove/ruter.html" else if (sti.startsWith("/bro/") && ".." !in sti) sti.drop(1).let { if (it.endsWith("/")) "${it}index.html" else it } else return null
+        val fil = if (url.startsWith(VAAR + PROVELOYPA)) "bro/prove/lop.html" else if (url.startsWith(VAAR + AVSPILLING)) "bro/prove/ruter.html" else innlogget(ctx, sti) ?: if (sti.startsWith("/bro/") && ".." !in sti) sti.drop(1).let { if (it.endsWith("/")) "${it}index.html" else it } else return null
         val type = TYPER[fil.substringAfterLast('.')] ?: return null
         if (ctx.getSystemService(ConnectivityManager::class.java).activeNetwork == null) return null
         return try {
