@@ -48,8 +48,10 @@ async function js(kode) {
   } finally { ws.close(); }
 }
 const jsEller = async (k, ellers = null) => { try { return await js(k); } catch { return ellers; } };
-async function side(adresse) { await til(`${adresse} er åpen`, async () => { await jsEller(`location.href === ${JSON.stringify(adresse)} || (location.href = ${JSON.stringify(adresse)}); 1`); await vent(1500); return jsEller(`location.href === ${JSON.stringify(adresse)} && document.documentElement.dataset.klar`); }, 60); }
-const PROVE = `${VAAR}/bro/prove/trygg.html`, stand = () => jsEller('window.stand', {});
+async function side(adresse) { await til(`${adresse} er åpen`, async () => { if (!pid(ID)) apne(); await jsEller(`location.href === ${JSON.stringify(adresse)} || (location.href = ${JSON.stringify(adresse)}); 1`); await vent(1500); return jsEller(`location.href === ${JSON.stringify(adresse)} && document.documentElement.dataset.klar`); }, 60); }
+const PROVE = `${VAAR}/bro/prove/trygg.html`;
+/** Det siden vet. I en ny emulator oppdaterer Google Play-tjenester seg selv, og Android stopper da alle apper med en nettvisning (se lop.mjs). Da åpnes siden igjen. Trygg trening går i en annen prosess, og merker det ikke. */
+async function stand() { if (!pid(ID)) { si('Android stoppet skjermen. Åpner den igjen.'); await side(PROVE); } return jsEller('window.stand', {}); }
 async function bli(kode) { await js(`window.nei = undefined; document.getElementById('kode').value = '${kode}'; document.getElementById('bli').click()`); return til('svar på koden', async () => { const n = await jsEller('window.nei === undefined ? 0 : [window.nei]'); return n || null; }); }
 
 // ---------- barnet ----------
@@ -66,7 +68,7 @@ const krav = [];
 const skal = (navn, ok, maalt = '') => { krav.push([navn, !!ok, String(maalt)]); si(`${ok ? 'ja ' : 'NEI'} ${navn}${maalt === '' ? '' : `: ${maalt}`}`); };
 async function del(navn, f) {
   si(`---------- ${navn}`);
-  try { await f(); } catch (e) { skal(navn, false, e.message.split('\n')[0]); console.log(e.stack); try { const fil = `feil-${navn.replace(/\W+/g, '-')}`; bilde(fil); fs.writeFileSync(path.join(ut, `${fil}.txt`), `${skjerm().map(q => q.tekst).join('\n')}\n${varselet().join('\n')}\n${logg().join('\n')}\n${prov('logcat -d -v time | tail -1500')}`); } catch { /* emulatoren svarer ikke */ } }
+  try { await f(); } catch (e) { skal(navn, false, e.message.split('\n')[0]); console.log(e.stack); try { const fil = `feil-${navn.replace(/\W+/g, '-')}`; bilde(fil); fs.writeFileSync(path.join(ut, `${fil}.txt`), `${skjerm().map(q => q.tekst).join('\n')}\n${varselet().join('\n')}\n${logg().join('\n')}\n${prov(`dumpsys activity exit-info ${ID}`)}\n${prov('logcat -d -v time | tail -1500')}`); } catch { /* emulatoren svarer ikke */ } }
 }
 const sekHull = () => Math.round(tjener.hull()[0] / 100) / 10;
 
