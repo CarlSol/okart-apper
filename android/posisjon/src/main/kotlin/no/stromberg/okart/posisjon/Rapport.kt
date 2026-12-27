@@ -87,10 +87,17 @@ data class Baand(val fraA: Double, val fraB: Double, val hoyre: Boolean) {
  *   Okart,tid,gga,kvalitet,hdop                  kvalitet 2: rettet med EGNOS eller lignende
  *   Okart,tid,filter,lengde,bredde,feil,kilde
  *   Okart,tid,vio,x,y,z,sporer                   kameraets eget kart, i meter. y er opp
- * tid er telefonens egen klokke i ms.
+ *   Okart,tid,satt,id,gruppe,navn,lengde,bredde,feil,høyde,avstand,sikker,ms   en stein pekt ut med kameraet, der telefonen satte den. EUREF89
+ *   Okart,tid,plass,id,lengde,bredde,hvordan     der den er nå. hvordan: rettet, en, alle, angret. Forskjellen fra satt viser hvor mye posisjonen bommer
+ *   Okart,tid,kart,ms,antall                     så lenge flyttingen tok, for så mange steiner
+ *   Okart,tid,tetthet,navn,ord                   hvor fort det går å løpe i et område
+ * tid er telefonens egen klokke i ms. Filter er også i EUREF89. Fix er slik telefonen sa det.
  */
 class Rapport(private val aar: Double? = null) {
     private class Oppgave(val slag: String, val navn: String, val full: Boolean, val fra: Long, var til: Long = Long.MAX_VALUE)
+    private class Satt(val navn: String, val satt: Grader, val ms: Long) {
+        var plass = satt
+    }
     private class Vio(val tid: Long, val x: Double, val y: Double, val sporer: Boolean)
 
     private var plan: Plan? = null
@@ -102,6 +109,8 @@ class Rapport(private val aar: Double? = null) {
     private val her = ArrayList<Pair<Long, String>>()
     private val skritt = ArrayList<Long>()
     private val vio = ArrayList<Vio>()
+    private val satt = LinkedHashMap<String, Satt>()
+    private val kartet = ArrayList<Double>()
     private var raa = 0
     private var fase = 0
     private var brudd = 0
@@ -132,6 +141,9 @@ class Rapport(private val aar: Double? = null) {
                 d[2] == "her" -> her.add(d[1].toLong() to d[3])
                 d[2] == "skritt" -> skritt.add(d[1].toLong())
                 d[2] == "vio" -> vio.add(Vio(d[1].toLong(), d[3].toDouble(), -d[5].toDouble(), d[6] == "1"))
+                d[2] == "satt" -> satt[d[3]] = Satt(d[5], Grader(d[6].toDouble(), d[7].toDouble()), d[12].toLong())
+                d[2] == "plass" -> satt[d[3]]?.plass = Grader(d[4].toDouble(), d[5].toDouble())
+                d[2] == "kart" -> if (d[4].toInt() > 0) kartet.add(d[3].toDouble() / d[4].toInt())
                 d[2] == "sat" -> brukte.add(d[4].toDouble())
                 d[2] == "gga" -> {
                     gga++
@@ -254,6 +266,7 @@ class Rapport(private val aar: Double? = null) {
             if (d != null) feil.getOrPut(maate) { ArrayList() }.add(d)
         }
         var steder = 0
+        val gikk = ArrayList<Double>()
         for (o in alle) {
             val flokk = o.navn.substringBeforeLast(' ')
             val a = sann["$flokk A"]
@@ -271,13 +284,23 @@ class Rapport(private val aar: Double? = null) {
             legg("Vårt filter", ved(uten.naa, o.til)?.til(p))
             legg("Rettet med «Jeg står her nå»", Midling.maal(med.etterpaa.filter { it.tid in o.fra..o.til })?.p?.til(p))
             legg("Kamera fra kjent punkt", kamera(o, feste)?.til(p))
+            val pekt = satt.values.lastOrNull { it.navn == o.navn }
+            legg("Pekt ut med kameraet", pekt?.let { pl.til(it.satt).til(p) })
+            legg("Pekt ut og flyttet for hånd", pekt?.let { pl.til(it.plass).til(p) })
+            oppgaver.lastOrNull { it.slag == "gaa" && it.navn == o.navn && it.til <= o.fra }?.let { gikk.add((it.til - it.fra) / 1000.0 + 10) }
         }
         for ((maate, l) in feil) ut.add("$maate: ${l.count { it <= 5 }} av ${l.size} innen 5 m. Vanlig feil ${m(median(l))}, verst ${m(l.max())}.")
         val ett = feil["Ett trykk"]
-        val best = feil["Rettet med «Jeg står her nå»"]
-        if (steder >= 12 && ett != null && best != null) {
+        for (maate in listOf("Rettet med «Jeg står her nå»", "Pekt ut og flyttet for hånd")) {
+            val best = feil[maate] ?: continue
+            if (steder < 12 || ett == null || best.size < 12) continue
             val inne = best.count { it <= 5 } * 12.0 / best.size
-            ut.add(if (inne >= 10 && median(best) <= 0.7 * median(ett)) "Kravet er nådd: minst 10 av 12 innen 5 m, og minst 30 % bedre enn ett trykk." else if (inne >= 8) "Usikkert. Ta én tur til." else "Kravet er ikke nådd.")
+            ut.add("$maate: " + if (inne >= 10 && median(best) <= 0.7 * median(ett)) "kravet er nådd, minst 10 av 12 innen 5 m og minst 30 % bedre enn ett trykk." else if (inne >= 8) "usikkert. Ta én tur til." else "kravet er ikke nådd.")
+        }
+        val pek = satt.values.filter { it.ms > 0 }.map { it.ms / 1000.0 }
+        if (gikk.isNotEmpty() && pek.isNotEmpty()) {
+            val flytt = if (kartet.isEmpty()) "" else ", og ${tall(median(kartet) / 1000, 0)} s mer med flytting"
+            ut.add("Tid per stein: ${tall(median(gikk), 0)} s å gå dit og trykke, ${tall(median(pek), 0)} s med kameraet$flytt.")
         }
     }
 

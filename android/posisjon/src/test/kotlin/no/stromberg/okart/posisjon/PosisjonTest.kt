@@ -268,7 +268,7 @@ class PosisjonTest {
         assertEquals(12, t.count { it.slag == "stein" })
         assertEquals(Tur.steiner(k), t.filter { it.slag == "stein" }.map { it.navn })
         assertEquals("bare gran prøves uten full måling", listOf("Gran A"), t.filter { !it.full }.map { it.navn })
-        assertTrue("${Tur.minutter(t)} minutter", Tur.minutter(t) in 110..140)
+        assertTrue("${Tur.minutter(t)} minutter", Tur.minutter(t) in 120..140)
         assertTrue(Tur.lag(emptyList()).isEmpty())
         assertEquals(2, Tur.enkel(emptyList()).count { it.slag == "runde" })
     }
@@ -321,6 +321,9 @@ class PosisjonTest {
             gaa(a, b)
             l += "Okart,$t,ferdig"
         }
+        l += "Okart,$t,satt,1,1,Gran 1,${pl.fra(Punkt(stein.x + 6, stein.y)).lon},${pl.fra(stein).lat},7,1.2,15,1,9000"
+        l += "Okart,$t,plass,1,${pl.fra(Punkt(stein.x + 1, stein.y)).lon},${pl.fra(stein).lat},alle"
+        l += "Okart,$t,kart,8000,1"
         l += "Okart,99,fil" // kuttet
         val baand = mapOf("Gran 1" to Baand(a.til(stein), b.til(stein), hoyre = true))
         val ut = Rapport().les(l.asSequence()).lag(baand)
@@ -330,11 +333,84 @@ class PosisjonTest {
         assertTrue(tekst, meter("Snitt i 2 min") in 5.5..8.0)
         assertTrue(tekst, meter("Rettet med «Jeg står her nå»") < 2)
         assertTrue(tekst, meter("Kamera fra kjent punkt") < 1)
+        assertEquals(6.0, meter("Pekt ut med kameraet"), 0.11)
+        assertEquals(1.0, meter("Pekt ut og flyttet for hånd"), 0.11)
+        assertTrue(tekst, "9 s med kameraet, og 8 s mer med flytting" in tekst)
         assertTrue(tekst, "10 s" in tekst && "5 min" in tekst)
         assertTrue(tekst, "100 % på L5" in tekst)
         assertTrue(tekst, "runde 2 lå" in tekst)
         assertTrue(tekst, "Gran 1: skriv inn avstandene" in Rapport().les(l.asSequence()).lag().joinToString("\n"))
         assertNotNull(Rapport().les(emptySequence()).lag().single())
+    }
+
+    @Test
+    fun `pek på stein - avstand og høyde fra to trykk`() {
+        val oye = Rom(2.0, 1.5, 3.0)
+        fun mot(p: Rom) = Rom(p.x - oye.x, p.y - oye.y, p.z - oye.z).let { d -> sqrt(d.x * d.x + d.y * d.y + d.z * d.z).let { Rom(d.x / it, d.y / it, d.z / it) } }
+        val fot = Rom(2.0, 0.0, -7.0) // ti meter rett fram
+        val f = Sikte.finn(oye, mot(fot), mot(Rom(2.0, 1.8, -7.0)), fot)!!
+        assertEquals(10.0, f.avstand, 1e-9)
+        assertEquals(1.8, f.hoyde!!, 1e-9)
+        assertEquals(0.0, f.fram.x, 1e-9)
+        assertEquals(10.0, f.fram.y, 1e-9)
+        val gjett = Sikte.finn(oye, mot(fot), null, null)!!
+        assertFalse(gjett.sikker)
+        assertEquals(10 * 1.4 / 1.5, gjett.avstand, 0.01)
+        assertTrue(Sikte.feil(gjett, 5.0, 10.0) > Sikte.feil(f, 5.0, 10.0))
+        assertNull("mot himmelen", Sikte.finn(oye, Rom(0.0, 0.2, -1.0), null, null))
+        assertNull("for langt unna", Sikte.finn(oye, mot(Rom(2.0, 0.0, -60.0)), null, Rom(2.0, 0.0, -60.0)))
+    }
+
+    @Test
+    fun `kompasset gir dreiningen, med misvisning`() {
+        val k = Kompass()
+        assertNull(k.svar())
+        val r = Random(2)
+        for (i in 0..200) {
+            val v = i / 30.0
+            val sann = Innretting.drei(Punkt(cos(v), sin(v)), 50.0)
+            k.legg(Punkt(cos(v), sin(v)), Innretting.drei(sann, 5.0 + 6 * r.nextGaussian()), 5.0) // misvisningen er 5 grader øst, så nåla peker for langt øst
+        }
+        val d = k.svar()!!
+        assertEquals(50.0, d.grader, 2.0)
+        assertTrue(d.feil >= 8)
+    }
+
+    @Test
+    fun `flytt én eller alle, og rettingen gjelder de neste i nærheten`() {
+        val s = Steiner()
+        val a = s.sett(1, "1", Punkt(10.0, 0.0), 6.0, null, 0)
+        val b = s.sett(1, "2", Punkt(0.0, 10.0), 6.0, null, 0)
+        s.flytt(a.id, Punkt(11.0, 0.0))
+        assertNull("én stein retter ikke de neste", s.gjelder(a.sted, 1000))
+        s.flyttAlle(b.id, Punkt(4.0, 13.0), 1000)
+        assertEquals(Punkt(15.0, 3.0), s.liste[0].sted)
+        assertEquals("der telefonen satte den, blir stående", Punkt(10.0, 0.0), s.liste[0].satt)
+        assertEquals(Punkt(24.0, 23.0), s.sett(2, "3", Punkt(20.0, 20.0), 6.0, null, 60_000).sted)
+        assertEquals("for langt unna", Punkt(500.0, 0.0), s.sett(3, "4", Punkt(500.0, 0.0), 6.0, null, 60_000).sted)
+        assertEquals("for lenge siden", Punkt(20.0, 0.0), s.sett(3, "5", Punkt(20.0, 0.0), 6.0, null, 3_600_000).sted)
+        assertEquals(2, s.angre().size)
+        assertEquals(Punkt(11.0, 0.0), s.liste[0].sted)
+        assertNull(s.retting)
+        s.flyttAlle(b.id, Punkt(4.0, 13.0), 1000)
+        s.glem()
+        assertNull(s.gjelder(b.sted, 1000))
+        s.angre()
+        s.angre()
+        assertFalse(s.kanAngre)
+        assertTrue(s.angre().isEmpty())
+    }
+
+    @Test
+    fun `terrenget dekker punktene med få bilder`() {
+        val pl = Plan(Grader(-30.0, 10.0))
+        val l = listOf(Punkt(0.0, 0.0), Punkt(20.0, 0.0), Punkt(900.0, 0.0)).map(pl::fra)
+        val u = Utsnitt.rundt(l)
+        assertEquals(2, u.size)
+        assertTrue(u[0].dekker(l[1]))
+        val (v, s, o, n) = u[0].kanter()
+        assertEquals(300.0, pl.til(Grader(o, n)).x - pl.til(Grader(v, s)).x, 0.1)
+        assertEquals(300.0, pl.til(Grader(o, n)).y - pl.til(Grader(v, s)).y, 0.1)
     }
 
     @Test

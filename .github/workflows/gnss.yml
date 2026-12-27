@@ -32,7 +32,7 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt2"
           "$AAPT" dump permissions "$EKTE"
           if "$AAPT" dump permissions "$EKTE" | grep -E "CAMERA|ACTIVITY_RECOGNITION|BLUETOOTH|USB"; then echo "Ny tillatelse i den ekte appen"; exit 1; fi
-          if "$AAPT" dump xmltree --file AndroidManifest.xml "$EKTE" | grep -iE "com\.google\.ar|Maalskjerm|MaalTjeneste|hardware\.camera"; then exit 1; fi
+          if "$AAPT" dump xmltree --file AndroidManifest.xml "$EKTE" | grep -iE "com\.google\.ar|Maalskjerm|MaalTjeneste|Steinkamera|hardware\.camera"; then exit 1; fi
           mkdir e && unzip -q "$EKTE" -d e
           if grep -rlaE "com/google/ar/core|okart/posisjon" e; then echo "Kode fra prøveutgaven i den ekte appen"; exit 1; fi
           "$AAPT" dump permissions ut/okart-prove.apk | grep -q CAMERA

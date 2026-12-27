@@ -25,12 +25,11 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import com.google.ar.core.ArCoreApk
-import com.google.ar.core.exceptions.UnavailableException
 import no.stromberg.okart.posisjon.Baand
 import no.stromberg.okart.posisjon.Kjent
 import no.stromberg.okart.posisjon.Rapport
 import no.stromberg.okart.posisjon.Tur
+import no.stromberg.okart.posisjon.Utsnitt
 import java.io.File
 import java.io.IOException
 import java.util.zip.GZIPOutputStream
@@ -68,6 +67,7 @@ class Maalskjerm : Activity() {
             i
         }
         setContentView(rull)
+        lyseIkoner(resources)
     }
 
     override fun onStart() {
@@ -133,6 +133,12 @@ class Maalskjerm : Activity() {
         } else if (s.kamera) {
             knapp("Bruk kameraet på veien", false, ::sporKamera)
         }
+        knapp("Pek ut steiner", s.slag == "pek") { startActivity(Intent(this, Steinkamera::class.java)) }
+        if (t.steiner.liste.isNotEmpty()) knapp("Kartet med steinene", false) { startActivity(Intent(this, Steinkart::class.java)) }
+        if (s.slag == "omraade") knapp("Hvor fort kan du løpe her?") {
+            val ord = arrayOf("Som vanlig", "Litt saktere", "Mye saktere", "Må gå")
+            AlertDialog.Builder(this).setTitle("Hvor fort kan du løpe her?").setItems(ord) { _, i -> t.tetthet(s.navn, ord[i]) }.setNegativeButton("Avbryt", null).show()
+        }
         val kjente = kjente().first
         if (kjente.isNotEmpty()) knapp("Jeg står her nå …", false) {
             val navn = kjente.map { it.navn }.toTypedArray()
@@ -182,16 +188,30 @@ class Maalskjerm : Activity() {
         tekst("Ny tur", 20f, true)
         tekst("Punktene du vet nøyaktig hvor er, ett på hver linje: navn; sone; øst; nord. Tallene finner du på Norgeskart. Med to punkter som heter «Gran A» og «Gran B», blir du ledet til fire steiner rundt dem.")
         val f = felt(husk.getString("kjente", "") ?: "", "Kjente punkter")
+        knapp("Hent terrenget rundt punktene", false) {
+            husk.edit().putString("kjente", f.text.toString()).apply()
+            val (k, feil) = kjente()
+            if (feil.isNotEmpty()) si("Denne linjen kan ikke leses: ${feil.first()}") else if (k.isEmpty()) si("Skriv inn punktene først.") else hentTerreng(k)
+        }
+        tekst("Gjør det hjemme, mens du har nett. Bildene kommer fra Kartverket, som da får vite hvilket område du ser på.")
         knapp("Start turen") {
             husk.edit().putString("kjente", f.text.toString()).apply()
             start()
         }
         tekst("Om", 20f, true)
-        tekst("Hver tur logges i en fil på telefonen: posisjonen, satellittene, skritt og lufttrykk. Kameraet brukes bare når du selv slår det på.")
+        tekst("Hver tur logges i en fil på telefonen: posisjonen, satellittene, skritt og lufttrykk. Kameraet brukes bare når du selv slår det på, og ingen bilder lagres. Terrenget: © Kartverket, CC BY 4.0.")
         tekst("Denne appen bruker Google Play-tjenester for AR (ARCore), som leveres av Google og er underlagt Googles personvernregler og vilkår.")
         knapp("Google Play-tjenester for AR", false) { aapne("https://play.google.com/store/apps/details?id=com.google.ar.core") }
         knapp("Googles personvernregler", false) { aapne("https://policies.google.com/privacy") }
         knapp("Googles vilkår", false) { aapne("https://policies.google.com/terms") }
+    }
+
+    private fun hentTerreng(k: List<Kjent>) {
+        val alle = Utsnitt.rundt(k.map { it.sted })
+        thread {
+            val gikk = alle.count { Terreng.hent(this, it) }
+            hoved.post { if (!isFinishing) si(if (gikk == alle.size) "Terrenget er hentet." else "Fikk ikke hentet terrenget. Prøv igjen når du har nett.") }
+        }
     }
 
     // ---------- start ----------
@@ -230,7 +250,7 @@ class Maalskjerm : Activity() {
     // ---------- kameraet ----------
     private fun sporKamera() {
         AlertDialog.Builder(this).setTitle("Bruke kameraet?")
-            .setMessage("Kameraet måler hvor langt du går fra et kjent punkt til en stein. Ingen bilder lagres. Google Play-tjenester for AR gjør målingen, og kan sende opplysninger om bruken til Google. Kameraet bruker mye strøm.")
+            .setMessage("Kameraet måler hvor langt du går. Ingen bilder lagres. Google Play-tjenester for AR gjør målingen, og kan sende opplysninger om bruken til Google. Kameraet bruker mye strøm.")
             .setPositiveButton("Ja") { _, _ -> if (har(Manifest.permission.CAMERA)) startKamera(true) else requestPermissions(arrayOf(Manifest.permission.CAMERA), LOV_KAMERA) }
             .setNegativeButton("Nei", null).show()
     }
@@ -239,13 +259,13 @@ class Maalskjerm : Activity() {
     private fun startKamera(spor: Boolean) {
         vilHaKamera = false
         if (kamera != null || MaalTjeneste.naa == null) return
-        try {
-            if (ArCoreApk.getInstance().requestInstall(this, spor) == ArCoreApk.InstallStatus.INSTALL_REQUESTED) {
+        when (Kamera.klar(this, spor)) {
+            Kamera.Klar.JA -> Unit
+            Kamera.Klar.HENTES -> {
                 vilHaKamera = true
                 return
             }
-        } catch (e: UnavailableException) {
-            return si("Kameraet kan ikke brukes til dette på denne telefonen. Turen går fint uten.")
+            Kamera.Klar.NEI -> return si("Kameraet kan ikke brukes til dette på denne telefonen. Turen går fint uten.")
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) // kameraet stopper når skjermen går av
         kamera = Kamera(this) { tid, x, y, z, sporer -> MaalTjeneste.naa?.kamera(tid, x, y, z, sporer) }

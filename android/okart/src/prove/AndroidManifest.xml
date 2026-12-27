@@ -8,6 +8,14 @@
         android:name="android.hardware.camera"
         android:required="false" />
 
+    <!-- For å se om Google Play kan hente ARCore -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="market" />
+        </intent>
+    </queries>
+
     <!-- Liksom-tjeneren i prøvene ligger på maskinen emulatoren går på, uten kryptering -->
     <application android:networkSecurityConfig="@xml/prove_nett">
         <!-- Et eget ikon til prøveløypa, som virker uten innlogging -->
@@ -36,6 +44,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".Steinkamera"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+            android:exported="false"
+            android:label="Pek ut steiner"
+            android:screenOrientation="portrait"
+            android:taskAffinity=".maal" />
+        <activity
+            android:name=".Steinkart"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+            android:exported="false"
+            android:label="Steinene på kartet"
+            android:taskAffinity=".maal" />
         <service
             android:name=".MaalTjeneste"
             android:exported="false"

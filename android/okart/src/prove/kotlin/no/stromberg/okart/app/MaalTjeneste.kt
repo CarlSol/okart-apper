@@ -37,7 +37,11 @@ import no.stromberg.okart.posisjon.Kjent
 import no.stromberg.okart.posisjon.Maaling
 import no.stromberg.okart.posisjon.Motor
 import no.stromberg.okart.posisjon.Plan
+import no.stromberg.okart.posisjon.Ramme
+import no.stromberg.okart.posisjon.Sted
 import no.stromberg.okart.posisjon.Steg
+import no.stromberg.okart.posisjon.Stein
+import no.stromberg.okart.posisjon.Steiner
 import no.stromberg.okart.posisjon.gga
 import java.io.File
 import java.io.IOException
@@ -64,7 +68,7 @@ class MaalTjeneste : Service() {
     // Brukes bare på tråden «maal»
     private var ut: Writer? = null
     private var full: Boolean? = null
-    private var plan: Plan? = null
+    @Volatile private var plan: Plan? = null
     private val motor = Motor()
 
     @Volatile private var steg = emptyList<Steg>()
@@ -73,6 +77,11 @@ class MaalTjeneste : Service() {
     @Volatile private var frist: Long? = null
     @Volatile private var sist: Location? = null
     @Volatile private var brukt = 0
+
+    /** Steinene løperen har pekt ut på turen. Brukes bare på tråden til skjermen. */
+    val steiner = Steiner()
+
+    @Volatile private var her: Sted? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -179,6 +188,33 @@ class MaalTjeneste : Service() {
     /** Bevegelsen fra kameraet. */
     fun kamera(tid: Long, x: Float, y: Float, z: Float, sporer: Boolean) = haand.post { skriv("Okart,$tid,vio,$x,$y,$z,${if (sporer) 1 else 0}") }
 
+    fun tetthet(navn: String, ord: String) = haand.post { okart("tetthet", navn, ord) }
+
+    /** Hvor telefonen er nå, i kartets ramme, og kartet stedene er regnet i. null når det ikke er noen fersk posisjon. */
+    fun sted(): Pair<Plan, Sted>? {
+        val p = plan ?: return null
+        val s = her ?: return null
+        return if (SystemClock.elapsedRealtime() - s.tid > 10_000) null else p to s
+    }
+
+    /** En stein er pekt ut. ms er hvor lang tid det tok. */
+    fun satt(s: Stein, ms: Long) {
+        val g = (plan ?: return).fra(s.satt)
+        haand.post { okart("satt", s.id, s.gruppe, s.navn, g.lon, g.lat, s.feil, s.hoyde ?: "", s.avstand ?: "", if (s.sikker) 1 else 0, ms) }
+        if (s.sted != s.satt) plass(listOf(s), "rettet")
+    }
+
+    /** Steiner har fått ny plass på kartet. */
+    fun plass(l: List<Stein>, hvordan: String) {
+        val p = plan ?: return
+        for (s in l) {
+            val g = p.fra(s.sted)
+            haand.post { okart("plass", s.id, g.lon, g.lat, hvordan) }
+        }
+    }
+
+    fun kartet(ms: Long, antall: Int) = haand.post { okart("kart", ms, antall) }
+
     fun slutt() = haand.post(::avslutt)
 
     fun naa(): Naa {
@@ -261,10 +297,12 @@ class MaalTjeneste : Service() {
         override fun onLocationChanged(l: Location) {
             sist = l
             fix("GPS", l)
-            val p = plan ?: Plan(Grader(l.longitude, l.latitude)).also { plan = it }
-            val s = motor.maaling(Maaling(p.til(Grader(l.longitude, l.latitude)), l.accuracy.toDouble(), l.elapsedRealtimeNanos / 1_000_000, Kilde.GPS, if (l.hasSpeed()) l.speed.toDouble() else null, if (l.hasBearing()) l.bearing.toDouble() else null, if (l.hasSpeedAccuracy()) l.speedAccuracyMetersPerSecond.toDouble() else null))
-            val g = p.fra(s.p)
-            okart("filter", g.lon, g.lat, String.format(Locale.ROOT, "%.2f", s.feil), s.kilde.navn)
+            val g = Ramme.tilEuref89(Grader(l.longitude, l.latitude), 1970 + l.time / 31_556_952_000.0)
+            val p = plan ?: Plan(g).also { plan = it }
+            val s = motor.maaling(Maaling(p.til(g), l.accuracy.toDouble(), l.elapsedRealtimeNanos / 1_000_000, Kilde.GPS, if (l.hasSpeed()) l.speed.toDouble() else null, if (l.hasBearing()) l.bearing.toDouble() else null, if (l.hasSpeedAccuracy()) l.speedAccuracyMetersPerSecond.toDouble() else null))
+            her = s
+            val f = p.fra(s.p)
+            okart("filter", f.lon, f.lat, String.format(Locale.ROOT, "%.2f", s.feil), s.kilde.navn)
         }
     }
 

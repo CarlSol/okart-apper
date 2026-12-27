@@ -1,11 +1,14 @@
 package no.stromberg.okart.app
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.GLES11Ext
 import android.opengl.GLES20
 import android.os.SystemClock
+import com.google.ar.core.ArCoreApk
 import com.google.ar.core.Config
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
@@ -94,7 +97,23 @@ class Kamera(private val skjerm: Activity, private val nytt: (tid: Long, x: Floa
         }
     }
 
-    private companion object {
-        const val HVERT = 200L // ms
+    enum class Klar { JA, HENTES, NEI }
+
+    companion object {
+        private const val HVERT = 200L // ms
+
+        /** Er ARCore på telefonen? spor: Google Play kan spørre om å hente det. Skjermen må da prøve igjen når den kommer tilbake. */
+        fun klar(skjerm: Activity, spor: Boolean): Klar {
+            val ar = ArCoreApk.getInstance()
+            val finnes = ar.checkAvailability(skjerm)
+            if (finnes.isUnsupported) return Klar.NEI
+            // Uten Google Play krasjer hentingen til ARCore hele appen
+            if (finnes != ArCoreApk.Availability.SUPPORTED_INSTALLED && Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.google.ar.core")).resolveActivity(skjerm.packageManager) == null) return Klar.NEI
+            return try {
+                if (ar.requestInstall(skjerm, spor) == ArCoreApk.InstallStatus.INSTALLED) Klar.JA else Klar.HENTES
+            } catch (e: UnavailableException) {
+                Klar.NEI
+            }
+        }
     }
 }

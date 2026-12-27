@@ -29,7 +29,11 @@ object Tur {
             }
             ut += Steg("gaa", "$s A", "Gå tilbake til $s A", "Trykk når du står helt inntil punktet.", kamera = true)
             ut += Steg("punkt", "$s A", "Stå ved $s A", "Stå stille.", 30, kamera = true)
+            ut += Steg("pek", "$s A", "Pek ut steinene med kameraet", "Stå ved $s A, eller gå litt nærmere. Trykk «Pek ut steiner», og pek på stein 1 til 4. Dra dem på plass på kartet etterpå. Trykk her når du er ferdig.")
             ut += Steg("baand", s, "Mål med bånd og ta bilder ved $s", "Mål vannrett fra $s A og fra $s B til midten av hver stein. Skriv ned tallene, og om steinen er til høyre eller venstre når du står ved $s A og ser mot $s B. Ta bilder av steinene. Trykk når du er ferdig.")
+        }
+        for ((navn, stein) in listOf("Steinete 1" to true, "Vanlig 1" to false, "Steinete 2" to true, "Vanlig 2" to false)) {
+            ut += Steg("omraade", navn, if (stein) "Finn et område med mye stein" else "Finn vanlig skogbunn uten stein", (if (stein) "Gå rundt kanten av det, hvis det er trygt. Ikke gå ut i ur. " else "") + "Ta tre bilder rett ned og tre framover med kamera-appen. Trykk «Hvor fort kan du løpe her?», og så «Neste».")
         }
         val s = steder.last()
         for (n in 1..2) ut += Steg("runde", "runde $n", "Gå runden, gang $n av 2", if (n == 1) "Gå fra $s A, forbi steinene og $s B, og tilbake. Husk hvor du går. Trykk når du er tilbake." else "Gå nøyaktig den samme veien. Trykk når du er tilbake.")
@@ -47,5 +51,5 @@ object Tur {
     }
 
     /** Så lenge stegene varer til sammen når det går greit å gå mellom dem, i minutter. */
-    fun minutter(l: List<Steg>): Int = l.sumOf { it.sekunder ?: when (it.slag) { "runde" -> 240; "baand" -> 1200; else -> 60 } } / 60
+    fun minutter(l: List<Steg>): Int = l.sumOf { it.sekunder ?: when (it.slag) { "runde" -> 240; "baand" -> 840; "pek" -> 240; "omraade" -> 150; else -> 60 } } / 60
 }

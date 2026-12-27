@@ -77,6 +77,9 @@ Ikonet «O-kart mål nøyaktighet» leder deg gjennom en tur steg for steg, og r
 | `src/prove/…/Maalskjerm.kt` | Skjermen: punktene, stegene, resultatet, og «Om» |
 | `src/prove/…/MaalTjeneste.kt` | Logger GPS, Androids blanding (fused), satellitter, råmålinger, skritt, lufttrykk og vårt filter til en fil |
 | `src/prove/…/Kamera.kt` | Bevegelsen fra ARCore |
+| `src/prove/…/Steinkamera.kt` | «Pek ut steiner»: trykk på foten og toppen i bildet, så regnes avstand, retning og høyde ut |
+| `src/prove/…/Steinkart.kt` | Steinene på laserterrenget, med håndtak til å dra i. «Flytt alle» brukes også på de neste steinene i nærheten |
+| `src/prove/…/Terreng.kt` | Henter terrenget fra Kartverket når noen trykker på knappen. Kartverket ser da hvilket område det gjelder |
 
 - Filteret brukes bare her. Broen, løpet og Trygg trening får posisjonen fra GPS-en som før.
 - Filen viser hvor du har gått. Den ligger i appens egen mappe til du selv lagrer eller deler den.
