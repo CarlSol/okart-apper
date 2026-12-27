@@ -56,18 +56,19 @@ lagring() { # <navn på loggen>
     skjermprove testLagring "$N"
     tell; logg > "$L"; echo "$N: ${SVAR:-Helse svarer ikke}"
     grep -E 'like turer i Trening: ([02-9]|1[0-9])' "$L" && { feil "$N: en tur ligger der flere ganger"; return; }
-    if [ $GIKK = ja ]; then
-      [ "$SVAR" = "til slutt: 12 turer, 12 ulike" ] || feil "$N: turene ligger ikke i Trening én gang hver ($SVAR)"
-      return
+    [ $GIKK = ja ] || grep -q 'HELSE STILLE' "$UT/logg/$N.txt" || { feil "$N gikk galt"; return; }
+    [ $GIKK = ja ] || [ -z "$SVAR" ] || { feil "$N: Helse virker i en ny app, men ikke i den som gikk"; return; }
+    local SKAL=12
+    [ $GIKK = ja ] || SKAL=$(($(grep -c '^LAGRET .*Prøv igjen' "$UT/logg/$N.txt") + 1)) # de som var lagret, og den som venter
+    if [ -z "$SVAR" ]; then
+      xcrun simctl shutdown "$SIM"; xcrun simctl boot "$SIM"; xcrun simctl bootstatus "$SIM" > /dev/null
+      xcrun simctl launch "$SIM" "$ID" > /dev/null || true
+      sleep 45
+      xcrun simctl io "$SIM" screenshot "$UT/bilder/$N-etter-av-og-paa.png" 2> /dev/null || true
+      tell; logg > "$L"; echo "$N: Helse hadde stoppet. Etter at klokka ble slått av og på: $SVAR"
     fi
-    grep -q 'HELSE STILLE' "$UT/logg/$N.txt" && [ -z "$SVAR" ] || { feil "$N gikk galt"; return; }
-    local SKAL=$(($(grep -c '^LAGRET .*Prøv igjen' "$UT/logg/$N.txt") + 1)) # de som var lagret, og den som venter
-    xcrun simctl shutdown "$SIM"; xcrun simctl boot "$SIM"; xcrun simctl bootstatus "$SIM" > /dev/null
-    xcrun simctl launch "$SIM" "$ID" > /dev/null || true
-    sleep 45
-    xcrun simctl io "$SIM" screenshot "$UT/bilder/$N-etter-av-og-paa.png" 2> /dev/null || true
-    tell; logg > "$L"; echo "$N: Helse hadde stoppet. Etter at klokka ble slått av og på: $SVAR"
-    [ "$SVAR" = "til slutt: $SKAL turer, $SKAL ulike" ] || { feil "$N: turen ble ikke lagret da klokka var slått av og på ($SVAR, skulle vært $SKAL)"; return; }
+    [ "$SVAR" = "til slutt: $SKAL turer, $SKAL ulike" ] || { feil "$N: turene ligger ikke i Trening én gang hver ($SVAR, skulle vært $SKAL)"; return; }
+    [ $GIKK = ja ] && return
   done
   feil "$1: Helse stoppet tre ganger på rad"
 }

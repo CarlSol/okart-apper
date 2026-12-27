@@ -401,8 +401,18 @@ final class SkjermProver: XCTestCase {
     private func blirLagret(_ navn: String, ellerMeny: Bool = false, _ linje: UInt = #line) {
         for forsoek in 0..<5 {
             let u = utfall(ellerMeny, linje)
-            if u != "ikkeLagret" { return print("LAGRET \(navn), etter \(forsoek) trykk på «Prøv igjen»") }
+            if u != "ikkeLagret" {
+                print("LAGRET \(navn), etter \(forsoek) trykk på «Prøv igjen»")
+                Thread.sleep(forTimeInterval: 2)
+                for q in [app, XCUIApplication(bundleIdentifier: "com.apple.Carousel")] { // har økten hengt seg, spør klokka om lov til å sende varsler
+                    let k = q.buttons["Tillat"].firstMatch
+                    for _ in 0..<6 where k.exists && !k.isHittable { q.swipeUp(velocity: .slow) }
+                    if k.exists { print("LAGRET: sa ja til varsler"); bilde("56-varsler"); k.tap(); Thread.sleep(forTimeInterval: 1.5); break }
+                }
+                return
+            }
             XCTAssertTrue(app.staticTexts["tiden"].exists, "Tiden mangler", line: linje)
+            if forsoek == 4 { break }
             let k = app.buttons["Prøv igjen"].firstMatch
             if k.exists && k.isHittable { k.tap() } // den kan bli lagret akkurat nå
             Thread.sleep(forTimeInterval: 1.5)

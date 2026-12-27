@@ -160,7 +160,7 @@ final class Motor: ObservableObject, Verden {
         #endif
         if posisjon.nei { return .posisjonNei }
         if posisjon.upresis { return .upresis }
-        return okt.nei ? .helseNei : nil
+        return okt.nei ? .helseNei : (okt.henger ? .helseHenger : nil)
     }
 
     func startOkt(_ tur: String, _ fra: Int64, videre: Bool) {
@@ -197,6 +197,7 @@ final class Motor: ObservableObject, Verden {
         }
         #endif
         let svar = await okt.skriv(tur)
+        if okt.henger { Task { await signal.spoer() } } // neste løp går uten økt, og da kommer varslene som meldinger når armen er nede
         #if DEBUG
         prove.si("lagret \(svar == .lagret) \(okt.siste)")
         if prove.dobbelt, svar == .lagret { // to forsøk som begge kommer fram, uten at noen ser etter først

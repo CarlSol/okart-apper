@@ -27,6 +27,7 @@ public enum Lagresvar: Sendable { case lagret, feil, ikkeLov }
 public enum Hinder: Sendable {
     case posisjonNei
     case upresis // «Nøyaktig posisjon» er av
+    case helseHenger // den forrige treningsøkten lar seg ikke avslutte
     case helseNei // uten Helse stopper klokka appen når armen er nede
 }
 
