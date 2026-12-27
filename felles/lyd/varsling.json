@@ -1,5 +1,5 @@
 {
- "om": "Lyden og ristingen ved postene, lik på alle telefonene. toner er [hertz, ms], der 0 hertz er stille. rist er [fra, ms] i runden. runde er ms, og runden gjentas så mange ganger som runder sier. styrke er av det høyeste en fil kan gi. De samme tallene står i Varsling.swift på iPhone. lydstyrke er trinnene løperen kan velge, det første er det vanlige: db er hvor mye tonene i kraftig dempes i høyttaleren på fullt volum, oret er det samme i hodetelefoner, der utgangspunktet alt er vanlig musikk, og volum er tallet siden får. risting er valgene for seg: monster er hvor ristingen hentes fra, kraft er av det sterkeste, og gjenta er om den kommer i hver runde.",
+ "om": "Lyden og ristingen ved postene, lik på alle telefonene. toner er [hertz, ms], der 0 hertz er stille. rist er [fra, ms] i runden. runde er ms, og runden gjentas så mange ganger som runder sier. igjen er ms fra varselet begynte til det kommer én gang til: riktig post bare når løperen fortsatt står der, og feil post når hen er i nærheten. Begge slutter når løperen er 15 meter unna. Tallene for lengden er de samme som på Garmin. styrke er av det høyeste en fil kan gi. De samme tallene står i Varsling.swift på iPhone. lydstyrke er trinnene løperen kan velge, det første er det vanlige: db er hvor mye tonene i kraftig dempes i høyttaleren på fullt volum, oret er det samme i hodetelefoner, der utgangspunktet alt er vanlig musikk, og volum er tallet siden får. risting er valgene for seg: monster er hvor ristingen hentes fra, kraft er av det sterkeste, og gjenta er om den kommer i hver runde.",
  "lydstyrke": [
   { "navn": "hoyest", "db": 0, "oret": 0, "volum": 100 },
   { "navn": "hoy", "db": -8, "oret": -4, "volum": 75 },
@@ -13,8 +13,8 @@
  ],
  "kraftig": {
   "start": { "toner": [[1500, 900]], "rist": [[0, 900]], "runde": 1000, "runder": 1, "styrke": 1 },
-  "post": { "toner": [[2100, 110], [0, 40], [2800, 110], [0, 40], [2100, 110], [0, 40], [2800, 110], [0, 40], [2100, 110], [0, 40], [2800, 450]], "rist": [[0, 500], [700, 500]], "runde": 1600, "runder": 6, "styrke": 1 },
-  "feil": { "toner": [[1200, 750], [0, 60], [900, 850]], "rist": [[0, 1660]], "runde": 2000, "runder": 5, "styrke": 1 },
+  "post": { "toner": [[2100, 110], [0, 40], [2800, 110], [0, 40], [2100, 110], [0, 40], [2800, 110], [0, 40], [2100, 110], [0, 40], [2800, 450], [0, 150], [2100, 110], [0, 40], [2800, 110], [0, 40], [2100, 110], [0, 40], [2800, 110], [0, 40], [2100, 110], [0, 40], [2800, 450]], "rist": [[0, 800], [900, 800], [1800, 800]], "runde": 2700, "runder": 1, "igjen": 4500, "styrke": 1 },
+  "feil": { "toner": [[1200, 750], [0, 60], [900, 850]], "rist": [[0, 1660]], "runde": 2000, "runder": 1, "igjen": 3600, "styrke": 1 },
   "mål": { "toner": [[1500, 170], [0, 40], [1900, 170], [0, 40], [2300, 170], [0, 40], [3000, 1500]], "rist": [[0, 400], [500, 400], [1000, 400], [1500, 1300]], "runde": 3200, "runder": 3, "styrke": 1 },
   "borte": { "toner": [], "rist": [[0, 900], [1200, 900], [2400, 900]], "runde": 3300, "runder": 1, "styrke": 1 }
  },

@@ -9,10 +9,11 @@ import kotlin.math.pow
 import kotlin.math.sin
 
 /** Lyden og ristingen til én hendelse, fra felles/lyd/varsling.json. Ren Kotlin uten Android. */
-class Varsling private constructor(val toner: List<Tone>, val rist: List<Stot>, val runde: Int, val runder: Int, val styrke: Double) {
+class Varsling private constructor(val toner: List<Tone>, val rist: List<Stot>, val runde: Int, val runder: Int, val styrke: Double, val igjen: Int? = null) {
     data class Tone(val hz: Double, val ms: Int)
     data class Stot(val fra: Int, val ms: Int)
 
+    /** Så lenge varer det én gang. igjen er ms fra det begynte til det kommer én gang til, når løperen fortsatt er der. */
     val ms: Int get() = runde * runder
 
     /** Ristingen i én runde slik Android vil ha den: stille og risting annenhver gang, i ms. */
@@ -56,7 +57,7 @@ class Varsling private constructor(val toner: List<Tone>, val rist: List<Stot>, 
                 val q = s.getJSONObject(navn)
                 Varsling(
                     par(q.getJSONArray("toner")).map { Tone(it.getDouble(0), it.getInt(1)) }, par(q.getJSONArray("rist")).map { Stot(it.getInt(0), it.getInt(1)) },
-                    q.getInt("runde"), q.getInt("runder"), q.getDouble("styrke"),
+                    q.getInt("runde"), q.getInt("runder"), q.getDouble("styrke"), q.optInt("igjen").takeIf { it > 0 },
                 )
             }
         }

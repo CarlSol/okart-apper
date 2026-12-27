@@ -26,6 +26,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Messenger
 import android.os.SystemClock
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.Settings
 import android.view.Gravity
@@ -38,10 +39,12 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
+import android.webkit.MimeTypeMap
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ServiceWorkerClient
 import android.webkit.ServiceWorkerController
 import android.webkit.SslErrorHandler
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -77,6 +80,7 @@ class Skall : Activity(), Skjermen {
     private var vilHaPosisjon = false
     private val spormaal = ArrayDeque<Pair<List<String>, () -> Unit>>() // det første er det telefonen viser nå
     private var filTekst = ""
+    private var filSvar: ValueCallback<Array<Uri>>? = null // siden venter på en fil. Den må alltid få svar, ellers kan den ikke spørre igjen
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -255,6 +259,7 @@ class Skall : Activity(), Skjermen {
             view.destroy()
             side = null
             kanal = null
+            filSvar = null
             folgPosisjon(false)
             lagSide()
             apne(url?.takeIf(::erVaar) ?: "$VAAR/")
@@ -266,6 +271,17 @@ class Skall : Activity(), Skjermen {
         /** For sider som er eldre enn broen, og spør nettleseren om posisjonen. */
         override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
             if (origin.removeSuffix("/") != VAAR) callback.invoke(origin, false, false) else bePosisjon { callback.invoke(origin, it == "ja" || it == "omtrentlig", false) }
+        }
+
+        /** Siden vil åpne en fil, for eksempel et spor. Android kjenner ikke .gpx, .tcx og .fit, og gjør dem grå når vi spør etter bare dem. Derfor kan alle filer velges, og siden sjekker innholdet. */
+        override fun onShowFileChooser(webView: WebView, svar: ValueCallback<Array<Uri>>, valg: WebChromeClient.FileChooserParams): Boolean {
+            filSvar?.onReceiveValue(null)
+            filSvar = svar
+            val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, valg.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE)
+                .putExtra(DocumentsContract.EXTRA_INITIAL_URI, Uri.parse(NEDLASTINGER)) // der appen lagrer sine egne
+            @Suppress("DEPRECATION")
+            prov { startActivityForResult(i, VELG) }.let { if (!it) fikkFiler(null) }
+            return true
         }
     }
 
@@ -543,27 +559,41 @@ class Skall : Activity(), Skjermen {
     /** Viser nummeret i telefonappen. Appen ringer aldri selv. */
     private fun ring(nummer: String) = prov(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", nummer.replace(" ", ""), null)))
 
-    private fun prov(i: Intent) = try {
-        startActivity(i)
+    private fun prov(i: Intent) {
+        prov { startActivity(i) }
+    }
+
+    private fun prov(apne: () -> Unit): Boolean = try {
+        apne()
+        true
     } catch (e: ActivityNotFoundException) {
         Toast.makeText(this, ord.gi("ingen_app"), Toast.LENGTH_LONG).show()
+        false
+    }
+
+    private fun fikkFiler(filer: Array<Uri>?) {
+        filSvar?.onReceiveValue(filer)
+        filSvar = null
     }
 
     override fun lagre(navn: String, type: String, tekst: String) {
         if (Build.VERSION.SDK_INT < 29) { // her må løperen velge stedet selv
             filTekst = tekst
             @Suppress("DEPRECATION")
-            startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type).putExtra(Intent.EXTRA_TITLE, navn), FIL)
+            startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(slag(navn)).putExtra(Intent.EXTRA_TITLE, navn), FIL)
             return
         }
         val felt = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, navn)
-            put(MediaStore.MediaColumns.MIME_TYPE, type)
+            put(MediaStore.MediaColumns.MIME_TYPE, slag(navn))
             put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
         }
         val gikk = try { skriv(contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, felt), tekst) } catch (e: RuntimeException) { false }
         Toast.makeText(this, ord.gi(if (gikk) "lagret" else "ikke_lagret"), Toast.LENGTH_LONG).show()
     }
+
+    /** Det telefonen selv kaller en slik fil. Sier vi noe annet, kan den få et tillegg etter .gpx når det er to med samme navn, og da er den ikke lett å kjenne igjen. */
+    private fun slag(navn: String) = MimeTypeMap.getSingleton().getMimeTypeFromExtension(navn.substringAfterLast('.', "").lowercase()) ?: "application/octet-stream"
 
     private fun skriv(til: Uri?, tekst: String): Boolean = try {
         til != null && contentResolver.openOutputStream(til)?.use { it.write(tekst.toByteArray()) } != null
@@ -571,8 +601,13 @@ class Skall : Activity(), Skjermen {
         false
     }
 
-    @Deprecated("Brukes før Android 10")
+    @Deprecated("Den nye måten krever et bibliotek til")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == VELG) {
+            val flere = data?.clipData
+            val filer = if (flere != null) List(flere.itemCount) { flere.getItemAt(it).uri } else listOfNotNull(data?.data)
+            return fikkFiler(filer.filter { it.scheme == "content" }.toTypedArray().takeIf { resultCode == RESULT_OK && it.isNotEmpty() })
+        }
         if (requestCode == FIL && resultCode == RESULT_OK) Toast.makeText(this, ord.gi(if (skriv(data?.data, filTekst)) "lagret" else "ikke_lagret"), Toast.LENGTH_LONG).show()
     }
 
@@ -586,5 +621,7 @@ class Skall : Activity(), Skjermen {
         private const val MINST = 108 // den eldste nettvisningen siden virker i
         private const val LOV = 1
         private const val FIL = 2
+        private const val VELG = 3
+        private const val NEDLASTINGER = "content://com.android.externalstorage.documents/document/primary%3ADownload"
     }
 }

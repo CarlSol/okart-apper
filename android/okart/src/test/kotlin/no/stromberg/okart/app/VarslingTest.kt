@@ -17,14 +17,18 @@ class VarslingTest {
     private fun db(lyd: ShortArray): Double = lyd.filter { it != 0.toShort() }.map { (it / 32768.0).let { v -> v * v } }.average().let { 10 * log10(it) }
 
     @Test
-    fun `kraftig varer i omtrent ti sekunder, og rister mer enn halve tiden`() {
+    fun `en post varsles i under tre sekunder, nesten uten opphold, og høyst én gang til`() {
         for (navn in listOf("post", "feil", "mål")) {
             val v = kraftig.getValue(navn)
-            assertTrue(navn, v.ms in 9000..10_500 && v.ms < Signal.LENGST)
-            assertTrue(navn, v.rist.sumOf { it.ms } * v.runder > 5000)
-            assertTrue(navn, v.monster.sum() <= v.runde)
+            assertTrue(navn, v.monster.sum() <= v.runde && v.toner.sumOf { it.ms } <= v.runde)
+            assertTrue(navn, v.rist.sumOf { it.ms } * v.runder * 2 > v.ms)
+            assertTrue(navn, v.ms + (v.igjen ?: 0) < Signal.LENGST)
         }
-        assertArrayEquals(longArrayOf(0, 500, 200, 500), kraftig.getValue("post").monster)
+        assertTrue(kraftig.getValue("post").ms in 2500..3000)
+        assertArrayEquals(longArrayOf(0, 800, 100, 800, 100, 800), kraftig.getValue("post").monster)
+        assertEquals(4500, kraftig.getValue("post").igjen)
+        assertTrue(kraftig.getValue("feil").let { it.ms <= 3000 && it.igjen == 3600 })
+        assertEquals("Målet kommer bare én gang", null, kraftig.getValue("mål").igjen)
     }
 
     @Test

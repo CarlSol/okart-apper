@@ -18,6 +18,7 @@ import kotlin.concurrent.thread
  */
 object Proveside {
     private const val PROVELOYPA = "/vis?prove"
+    private const val AVSPILLING = "/ruter?prove" // «Spill av» etter prøveløypa. Den ekte siden trenger innlogging og et kart
     private val TYPER = mapOf("html" to "text/html", "js" to "text/javascript", "css" to "text/css", "json" to "application/json")
 
     /** Siden som hører til ikonet løperen trykket på. */
@@ -46,7 +47,7 @@ object Proveside {
     fun svar(ctx: Context, url: String): WebResourceResponse? {
         if (!erVaar(url)) return null
         val sti = sti(url)
-        val fil = if (url.startsWith(VAAR + PROVELOYPA)) "bro/prove/lop.html" else if (sti.startsWith("/bro/") && ".." !in sti) sti.drop(1).let { if (it.endsWith("/")) "${it}index.html" else it } else return null
+        val fil = if (url.startsWith(VAAR + PROVELOYPA)) "bro/prove/lop.html" else if (url.startsWith(VAAR + AVSPILLING)) "bro/prove/ruter.html" else if (sti.startsWith("/bro/") && ".." !in sti) sti.drop(1).let { if (it.endsWith("/")) "${it}index.html" else it } else return null
         val type = TYPER[fil.substringAfterLast('.')] ?: return null
         if (ctx.getSystemService(ConnectivityManager::class.java).activeNetwork == null) return null
         return try {

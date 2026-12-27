@@ -28,7 +28,7 @@
 
   "varselvalg": "Varsler ved postene",
   "varselvalg_kort": "Varsler",
-  "varselvalg_hvor_lenge": "Telefonen sier fra i ti sekunder. Det slutter når du er 20 meter videre, eller trykker.",
+  "varselvalg_hvor_lenge": "Ved en post varer det i tre sekunder. Det kommer én gang til hvis du står der, og slutter når du løper videre.",
   "varsler_styrke": "Lydstyrke",
   "varsler_styrke_hoyest": "Høyest",
   "varsler_styrke_hoy": "Høy",

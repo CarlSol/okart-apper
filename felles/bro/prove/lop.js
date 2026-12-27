@@ -2,29 +2,9 @@
 // Siden gjør det samme som nettsiden: den husker ingenting om løpet, og spør appen hver gang den vises.
 //   /vis?prove=1        tre poster rundt der du står
 //   /vis?prove=1&hav=1  løypa til havs i bro.json, til emulator og simulator. Den hører til ../../spor/lop.json
+import { be, lagre, lyttere } from '/bro/prove/kall.js';
 const $ = id => document.getElementById(id);
-const kanal = window.okartApp ?? window.webkit?.messageHandlers?.okartApp;
 const HAV = new URLSearchParams(location.search).has('hav');
-
-// ---------- meldingene ----------
-const venter = new Map(), lyttere = {};
-let nummer = Date.now() % 1e9;
-function taImot(tekst) {
-  const melding = JSON.parse(tekst);
-  if ('id' in melding) { venter.get(melding.id)?.(melding); venter.delete(melding.id); } else lyttere[melding.hva]?.(melding.data);
-}
-if (window.okartApp) window.okartApp.onmessage = hendelse => taImot(hendelse.data);
-else window.okartHendelse = taImot;
-
-/** Ber appen om noe. Gir svaret, eller feiler med ordet appen sa. */
-function be(hva, data = {}) {
-  return new Promise((ja, nei) => {
-    const id = ++nummer, frist = hva.endsWith('.be') ? 600_000 : 6000;
-    venter.set(id, svar => (svar.ok ? ja(svar.data) : nei(new Error(svar.feil))));
-    setTimeout(() => nei(new Error('stille')), frist);
-    kanal.postMessage(JSON.stringify({ v: 1, id, hva, data }));
-  });
-}
 
 // ---------- løypa ----------
 const KANT = 2000, METER = 111_320; // desimeter fra kanten til start, og meter per breddegrad
@@ -75,6 +55,7 @@ function ta(l) {
   document.title = slutt ? 'slutt' : lop.gaar ? 'går' : 'stoppet';
   if (slutt) {
     vis('etter');
+    $('spill').href = `/ruter?prove=1#lop=${lop.id}`;
     $('svar').textContent = maal in tatt ? `I mål på ${klokke(slutt - start)}` : `Avsluttet etter ${klokke(slutt - start)}`;
     $('tider').replaceChildren(...Object.entries(tatt).map(([i, q]) => { const li = document.createElement('li'); li.textContent = `${+i === maal ? 'Mål' : `Post ${i}`}: ${klokke(q.tid - start)}${q.hvordan === 'gps' ? '' : ' (med knappen)'}`; return li; }));
     return;
@@ -138,7 +119,7 @@ $('igjen').onclick = () => { lop = null; meg = null; vis('for'); };
 setInterval(() => { if (lop && !lop.tilstand.slutt) $('tid').textContent = klokke(Date.now() - lop.tilstand.start); }, 250);
 setInterval(spor, 3000);
 document.addEventListener('visibilitychange', spor);
-navigator.serviceWorker?.register('/bro/prove/sw.js', { scope: '/vis?prove' }).catch(() => {});
+lagre();
 
 eksempel = (await (await fetch('/bro/bro.json')).json()).kall.find(kall => kall.hva === 'lop.start').send.data;
 const { kan } = await be('app.hei');

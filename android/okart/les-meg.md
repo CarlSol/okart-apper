@@ -33,7 +33,7 @@ Begge har foreløpig en ny nøkkel for hvert bygg. Den ekte nøkkelen lages før
 | `Trygg.kt`, `TryggLager.kt`, `Klokke.kt` | Trygg trening: hva som sendes og når, køen, og klokka. Ren Kotlin uten Android |
 | `TryggTjeneste.kt`, `TryggDor.kt`, `Nett.kt` | Tjenesten, varslene og GPS-en til Trygg trening, veien dit fra skjermen, og det eneste stedet i appen som sender noe |
 | `Tryggskjerm.kt` | Hjelpeknappen når nettsiden ikke kan hentes |
-| `Signal.kt`, `Varsling.kt`, `Varselvalg.kt` | Pip og rist, og innstillingene for dem |
+| `Signal.kt`, `Varsling.kt`, `Videre.kt`, `Varselvalg.kt` | Pip og rist, og innstillingene for dem |
 | `Ord.kt`, `Telefon.kt` | Ordene fra `felles/tekster/`, og det appen må vite om telefonen |
 
 **Hvem får bruke broen:** bare `https://omap.stromberg.no`, og bare siden selv, ikke en ramme i den. Det er låst tre steder: Android legger broen bare inn på den adressen, `Skall` ser etter en gang til for hver melding, og andre adresser åpnes i nettleseren.
@@ -43,7 +43,7 @@ Begge har foreløpig en ny nøkkel for hvert bygg. Den ekte nøkkelen lages før
 **Når telefonen stopper appen:** tilstanden er lagret etter hver hendelse, og sporet hvert femte sekund. Android starter ofte tjenesten igjen. Får den bruke posisjonen, går løpet videre av seg selv. Ellers rister telefonen to ganger, og varselet sier «Telefonen stoppet O-kart». Åpner løperen appen, følger den løpet igjen. Et løp som har gått i tolv timer, er glemt og avsluttes.
 
 ## Lyd og risting
-Kraftig er det vanlige, med de samme tonene og støtene som på iPhone (`felles/lyd/varsling.json`). Det varer til løperen er 20 meter videre, trykker på skjermen eller på volumknappen, åpner appen, eller i omtrent ti sekunder.
+Kraftig er det vanlige, med de samme tonene og støtene som på iPhone (`felles/lyd/varsling.json`). Ved en post varer det i under tre sekunder. Står løperen fortsatt der etter 4,5 sekunder, kommer det én gang til, og aldri mer. Det slutter når løperen er 15 meter videre (`Videre.kt`), trykker på skjermen eller på volumknappen, eller åpner appen. Målet spilles til fanfaren er ferdig.
 
 - **Lyden går i alarmkanalen** på høyeste volum, også når medievolumet er lavt. Volumet settes tilbake med en gang, også hvis appen ble stoppet midt i.
 - **«Ikke forstyrr»** slipper vanligvis alarmer gjennom. Har løperen valgt helt stille, eller slått av alarmer der, kan ikke appen gjøre noe med det.
@@ -62,7 +62,7 @@ Telefonen til et barn sender hvor den er mens en trening går. Avtalen med tjene
 - **Prøveutgaven** sender til den ekte tjeneren, unntatt når prøvene i emulator har lagt en annen adresse i appens egne filer.
 
 ## Prøvene
-`.github/workflows/okart.yml` bygger alt og kjører `prov/lop.mjs` i emulator på Android 11, 14, 16 og 17: alle kallene i broen, fremmede steder, et løp med skjermen av i dyp hvile, et uten nett der appen stoppes to ganger, og et der nettsiden krasjer og appen sveipes bort. Svaret og skjermbildene ligger under kjøringen.
+`.github/workflows/okart.yml` bygger alt og kjører `prov/lop.mjs` i emulator på Android 11, 14, 16 og 17: alle kallene i broen, fremmede steder, et løp med skjermen av i dyp hvile, et uten nett der appen stoppes to ganger og løpet spilles av etterpå, sporet lagret og åpnet igjen fra filvelgeren, og et der nettsiden krasjer og appen sveipes bort. Svaret og skjermbildene ligger under kjøringen.
 
 `prov/trygg.mjs` prøver Trygg trening på Android 14, 16 og 17 mot liksom-tjeneren i `prov/trygg-tjener.mjs`: låst telefon i dyp hvile, dekningen borte, prosessen drept, telefonen slått av og på, klokka stilt, et løp samtidig, hjelp uten dekning, inne, og nei midt i.
 
