@@ -34,20 +34,42 @@ logg() { cat "$(xcrun simctl get_app_container "$SIM" "$ID" data)/Library/Applic
 skjermprove() { # <prøven> <navn på loggen>
   rm -rf "$UT/prove.xcresult"
   xcrun simctl shutdown "$SIM"; xcrun simctl erase "$SIM"; norsk # en tom klokke, for svarene om Helse blir husket selv om appen slettes
-  xcodebuild test-without-building -project Klokke.xcodeproj -scheme OkartKlokke -destination "id=$SIM" -derivedDataPath "$UT/bygg" -resultBundlePath "$UT/prove.xcresult" -parallel-testing-enabled NO -only-testing "Skjermprover/SkjermProver/$1" > "$UT/logg/$2.txt" 2>&1 || feil "$2 gikk galt"
+  xcodebuild test-without-building -project Klokke.xcodeproj -scheme OkartKlokke -destination "id=$SIM" -derivedDataPath "$UT/bygg" -resultBundlePath "$UT/prove.xcresult" -parallel-testing-enabled NO -only-testing "Skjermprover/SkjermProver/$1" > "$UT/logg/$2.txt" 2>&1 && GIKK=ja || GIKK=nei
   echo "== $2"; grep -E 'error:|Test Case|SPØRSMÅL|TJENEREN|HJULET|LAGRET' "$UT/logg/$2.txt" | cut -c1-400 || true
   xcrun xcresulttool export attachments --path "$UT/prove.xcresult" --output-path "$UT/$2" > /dev/null || true
   logg > "$UT/logg/$2-app.txt" && grep -v 'gps feil ' "$UT/logg/$2-app.txt" || true
 }
 
-# Tolv korte turer, noen av dem mens Helse svarer sent, feil eller aldri. Hver skal ligge i Trening nøyaktig én gang
-lagring() { # <navn på loggen>
-  skjermprove testLagring "$1"
-  local L="$UT/logg/$1-app.txt" SVAR=""
+# Teller turene i Trening fra en app som nettopp er startet. Tomt svar betyr at Helse på klokka har stoppet
+tell() {
+  local FRA; FRA=$(logg | wc -l)
   xcrun simctl launch --terminate-running-process "$SIM" "$ID" -tell > /dev/null || true
-  for _ in $(seq 60); do SVAR=$(logg | grep 'til slutt: ' | tail -1 | cut -d' ' -f2-) || true; [ -n "$SVAR" ] && break; sleep 3; done
-  logg > "$L"; echo "$1: $SVAR"
-  [ "$SVAR" = "til slutt: 12 turer, 12 ulike" ] && ! grep -E 'like turer i Trening: ([02-9]|1[0-9])' "$L" || feil "$1: turene ligger ikke i Trening én gang hver ($SVAR)"
+  for _ in $(seq 60); do SVAR=$(logg | tail -n +$((FRA + 1)) | grep 'til slutt: ' | tail -1 | cut -d' ' -f2-) || true; [ -n "$SVAR" ] && return; sleep 3; done
+}
+
+# Tolv korte turer, noen av dem mens Helse svarer sent, feil eller aldri. Hver skal ligge i Trening nøyaktig én gang.
+# En sjelden gang slutter Helse i simulatoren å svare helt, også til en ny app. Da skal turen ligge på klokka, og bli lagret når klokka er slått av og på.
+lagring() { # <navn på loggen>
+  local N L SVAR
+  for FORSOK in 1 2 3; do
+    N="$1$([ $FORSOK = 1 ] || echo "-igjen$FORSOK")"; L="$UT/logg/$N-app.txt"; SVAR=""
+    skjermprove testLagring "$N"
+    tell; logg > "$L"; echo "$N: ${SVAR:-Helse svarer ikke}"
+    grep -E 'like turer i Trening: ([02-9]|1[0-9])' "$L" && { feil "$N: en tur ligger der flere ganger"; return; }
+    if [ $GIKK = ja ]; then
+      [ "$SVAR" = "til slutt: 12 turer, 12 ulike" ] || feil "$N: turene ligger ikke i Trening én gang hver ($SVAR)"
+      return
+    fi
+    grep -q 'HELSE STILLE' "$UT/logg/$N.txt" && [ -z "$SVAR" ] || { feil "$N gikk galt"; return; }
+    local SKAL=$(($(grep -c '^LAGRET .*Prøv igjen' "$UT/logg/$N.txt") + 1)) # de som var lagret, og den som venter
+    xcrun simctl shutdown "$SIM"; xcrun simctl boot "$SIM"; xcrun simctl bootstatus "$SIM" > /dev/null
+    xcrun simctl launch "$SIM" "$ID" > /dev/null || true
+    sleep 45
+    xcrun simctl io "$SIM" screenshot "$UT/bilder/$N-etter-av-og-paa.png" 2> /dev/null || true
+    tell; logg > "$L"; echo "$N: Helse hadde stoppet. Etter at klokka ble slått av og på: $SVAR"
+    [ "$SVAR" = "til slutt: $SKAL turer, $SKAL ulike" ] || { feil "$N: turen ble ikke lagret da klokka var slått av og på ($SVAR, skulle vært $SKAL)"; return; }
+  done
+  feil "$1: Helse stoppet tre ganger på rad"
 }
 
 if [ -n "${LAGRE_GANGER:-}" ]; then # bare lagringen, mange ganger på rad
@@ -83,7 +105,7 @@ echo "::group::En hel tur med trykk"
 xcrun simctl uninstall "$SIM" "$ID"
 node prov/tjener.mjs "$SIM" > "$UT/logg/tjener.txt" 2>&1 & TJENER=$!
 lagring testLagring
-for P in testEnHelTur testUtenHelse testNettetSvikter; do skjermprove "$P" "$P"; done
+for P in testEnHelTur testUtenHelse testNettetSvikter; do skjermprove "$P" "$P"; [ $GIKK = ja ] || feil "$P gikk galt"; done
 kill $TJENER || true
 cat "$UT/logg/tjener.txt"
 echo "::endgroup::"

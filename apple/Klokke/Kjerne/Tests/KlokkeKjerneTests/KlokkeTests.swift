@@ -228,6 +228,7 @@ final class KlokkeTests: XCTestCase {
         k.lagreTuren()
         await venter(l, .ikkeLagret)
         XCTAssertTrue(k.ikkeLov)
+        XCTAssertFalse(k.slaaAvOgPaa)
         l.verden.helse = "ja"
         k.lagreTuren()
         await venter(l, .lagret)
@@ -262,6 +263,12 @@ final class KlokkeTests: XCTestCase {
         l.verden.fristUte()
         await venter(l, .ikkeLagret)
         XCTAssertEqual(l.verden.turer.count, 1) // aldri et nytt forsøk mens det første kan komme fram
+        XCTAssertFalse(k.slaaAvOgPaa)
+        k.lagreTuren()
+        await ro()
+        l.verden.fristUte()
+        await venter(l, .ikkeLagret)
+        XCTAssertTrue(k.slaaAvOgPaa)
         l.verden.helse = "ja"
         l.omstart(etter: 60_000) // turen ligger på klokka fortsatt
         await venter(l, .lagret)

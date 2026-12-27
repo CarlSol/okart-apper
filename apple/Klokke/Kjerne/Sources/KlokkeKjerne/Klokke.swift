@@ -104,6 +104,7 @@ public final class Klokke {
     private var iTrening = false // og turen ligger der
     private var skriver: String? // turen Helse ikke har svart om ennå
     private var forsoek = 0
+    private var ganger = 0 // så mange ganger er den samme turen prøvd lagret
     public private(set) var ikkeLov = false // Helse sa nei
     private var gpsFra: Int64 = 0
     private var gpsPaa = false
@@ -853,6 +854,9 @@ public final class Klokke {
         gaa(lagreskjerm)
     }
 
+    /// Har løperen prøvd igjen to ganger uten hell, er det Helse på klokka som har stoppet. Da hjelper det bare å slå klokka av og på.
+    public var slaaAvOgPaa: Bool { return !ikkeLov && ganger >= 3 }
+
     private var lagreskjerm: Skjerm { return iTrening ? .lagret : (lagres ? .ikkeLagret : .lagre) }
 
     /// Merket turen får i Helse. Det er på fra start, for klokka kan lagre en økt selv når den avsluttes.
@@ -870,6 +874,7 @@ public final class Klokke {
         guard let t = tur else { return }
         if iTrening { return gaa(.lagret) }
         let foer = lagres
+        ganger = foer ? ganger + 1 : 1
         lagres = true
         ikkeLov = false
         lagreLopet()

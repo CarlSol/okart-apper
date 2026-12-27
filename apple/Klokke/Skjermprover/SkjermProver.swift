@@ -407,8 +407,11 @@ final class SkjermProver: XCTestCase {
             if k.exists && k.isHittable { k.tap() } // den kan bli lagret akkurat nå
             Thread.sleep(forTimeInterval: 1.5)
         }
-        bilde("feil-lagret")
-        XCTFail("Turen ble ikke lagret: \(navn)", line: linje)
+        // Helse på klokka kan ha stoppet helt. prov.sh ser om det stemmer, starter klokka på nytt, og ser at turen da blir lagret
+        for _ in 0..<4 where !(app.staticTexts["av-og-paa"].exists && app.staticTexts["av-og-paa"].isHittable) { app.swipeUp(velocity: .slow) }
+        bilde("55-av-og-paa")
+        XCTAssertTrue(app.staticTexts["av-og-paa"].exists, "Løperen får ikke vite hva som hjelper", line: linje)
+        XCTFail("HELSE STILLE: \(navn)", line: linje)
     }
 
     private func paaNytt(_ helse: String) {
