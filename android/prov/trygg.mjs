@@ -109,7 +109,13 @@ await del('Fra kode til sending', async () => {
   tjener.koblet = true;
   await til('det første stedet', () => tjener.steder.size, 40);
   await til('siden vet det', async () => (await stand()).nytt);
-  skal('siden får et vink når noe er endret', await js('window.vink') > 0);
+  // Siden kan være åpnet på nytt siden sist, og teller da fra null
+  const foer = await js('window.vink');
+  tjener.folger = 0;
+  await til('siden får et vink når treneren lukker siden sin', async () => (await jsEller('window.vink', 0)) > foer && (await stand()).folger === 0, 40);
+  skal('siden får et vink når noe er endret', true);
+  tjener.folger = 1;
+  await til('varselet er tilbake', () => varselet().some(v => v.startsWith('Treneren ser hvor du er')), 40);
   prov('cmd statusbar expand-notifications'); await vent(2000); bilde('01-varselet'); prov('cmd statusbar collapse');
   skal('varselet sier at treneren ser barnet, uten navn', varselet().some(v => /Treneren ser hvor du er · Foresatte også/.test(v)) && !varselet().some(v => /Far|Ulv/.test(v)), varselet().join(' | '));
 });
