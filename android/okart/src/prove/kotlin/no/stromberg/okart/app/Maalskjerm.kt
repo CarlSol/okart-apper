@@ -133,7 +133,10 @@ class Maalskjerm : Activity() {
         } else if (s.kamera) {
             knapp("Bruk kameraet på veien", false, ::sporKamera)
         }
-        knapp("Pek ut steiner", s.slag == "pek") { startActivity(Intent(this, Steinkamera::class.java)) }
+        knapp("Pek ut steiner", s.slag == "pek") {
+            stoppKamera() // bare én kan bruke kameraet om gangen
+            startActivity(Intent(this, Steinkamera::class.java))
+        }
         if (t.steiner.liste.isNotEmpty()) knapp("Kartet med steinene", false) { startActivity(Intent(this, Steinkart::class.java)) }
         if (s.slag == "omraade") knapp("Hvor fort kan du løpe her?") {
             val ord = arrayOf("Som vanlig", "Litt saktere", "Mye saktere", "Må gå")
