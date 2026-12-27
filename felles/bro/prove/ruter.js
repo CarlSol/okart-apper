@@ -1,7 +1,9 @@
 // Spiller av prøveløypa, slik /ruter på nettsiden spiller av et ekte løp: med en gang, og uten nett. Løpet og sporet hentes fra appen.
 //   /ruter?prove=1#lop=<id>   løpet som nettopp er over. Uten id: det siste
+//   /ruter?k=12&l=3#lop=<id>  det samme for en innlogget løper. Bare når prøvene i emulator ber om det
 import { be, lagre } from '/bro/prove/kall.js';
 const $ = id => document.getElementById(id);
+const KART = new URLSearchParams(location.search).get('k');
 const FART = 10; // ganger så fort som løpet
 let punkter = [], lengde = 0, naa = 0, gaar = false, pakke = null, prikk = null, hale = null;
 
@@ -102,7 +104,7 @@ $('lagre').onclick = () => be('fil.lagre', { navn: `Prøveløype ${new Date(punk
 lagre();
 
 await be('app.hei');
-const alle = (await be('lop.alle', { hvem: 'prove' })).filter(l => l.side?.g), id = /^#lop=(.+)$/.exec(location.hash)?.[1], lop = id ? alle.find(l => l.id === id) : alle.sort((a, b) => b.tilstand.start - a.tilstand.start)[0];
+const alle = (await be('lop.alle', { hvem: KART ? '1-7' : 'prove' })).filter(l => l.side?.g && (!KART || l.side.kart === +KART)), id = /^#lop=(.+)$/.exec(location.hash)?.[1], lop = id ? alle.find(l => l.id === id) : alle.sort((a, b) => b.tilstand.start - a.tilstand.start)[0];
 if (!lop) { $('om').textContent = 'Fant ikke løpet.'; document.title = 'tomt'; } else {
   pakke = lop.side;
   const hele = [];

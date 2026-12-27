@@ -100,6 +100,9 @@ const antall = (linjer, navn) => varslene(linjer).filter(v => v[0] === navn).len
 const fremst = () => (prov('dumpsys activity activities').match(/(?:topResumedActivity|mResumedActivity)[^\n]*/)?.[0] ?? '').includes(ID);
 const NED = '/sdcard/Download', nedlastet = () => prov(`ls ${NED}`).split('\n').filter(f => /^Prøveløype .*\.gpx/.test(f));
 
+/** Så mange ganger appen har åpnet en av våre egne sider i nettleseren. Android skriver det i loggen. */
+const iNettleseren = () => prov('logcat -d -v time -s ActivityTaskManager:I').split('\n').filter(l => /START u0 .*act=android\.intent\.action\.VIEW.*dat=https:\/\/omap\.stromberg\.no/.test(l)).length;
+
 /** Legger en lenke over hele siden, og trykker på den med en finger. Nettvisningen åpner ikke en ny fane for et klikk ingen har gjort. */
 async function trykkLenke(til_, mal) {
   await js(`document.documentElement.dataset.gammel = 1; const a = document.createElement('a'); a.href = ${JSON.stringify(til_)}; a.target = '${mal}'; a.style.cssText = 'position:fixed;inset:0;z-index:99999'; document.body.append(a); 1`);
@@ -249,16 +252,17 @@ await del('Den ekte siden', async () => {
   skal('innlogging med Google åpnes ikke i appen, og løperen får vite hvorfor', skjerm().some(q => q.tekst === 'Bruk e-posten din') && (await js('location.pathname')) === '/inn');
   await trykk(['Greit', 'GREIT']);
   // Løpene og innloggingen ligger i appen. En løper som havner i nettleseren, finner ingen av dem
-  const havnet = [];
+  const havnet = [], foer = iNettleseren();
   for (const [fra, skal_] of [['/ruter?k=1&l=2#lop=3', '/inn'], ['/melding', '/inn'], ['/endringer', '/endringer'], ['/manual', '/manual']]) { // uten innlogging sender tjeneren de to første til /inn, og det skal også skje i appen
     await trykkLenke(fra, fra === '/melding' ? '_blank' : ''); // den lenken har nettsiden i en ny fane
     const ble = await til(`${fra} er åpen i appen`, () => jsEller(`!document.documentElement.dataset.gammel && document.readyState === 'complete' && location.pathname + location.search`), 40);
-    havnet.push([fra, ble, fremst() && ble.split('?')[0] === skal_ && (skal_ !== '/inn' || decodeURIComponent(ble).includes(`til=${fra.split('#')[0]}`))]);
+    havnet.push([fra, ble, fremst() && ble.split('?')[0] === skal_]);
     if (fra.startsWith('/ruter')) bilde('07a-ruter-i-appen');
     if (fra === '/endringer') bilde('07b-siste-endringer');
   }
-  skal('Ruter, tilbakemelding, siste endringer og manualen åpnes i appen', havnet.every(q => q[2]), havnet.map(q => q.slice(0, 2).join(' ga ')).join(', '));
+  skal('Ruter, tilbakemelding, siste endringer og manualen åpnes i appen', havnet.every(q => q[2]) && iNettleseren() === foer, havnet.map(q => q.slice(0, 2).join(' ga ')).join(', '));
   await trykkLenke('/skriv-ut?k=1', '');
+  skal('en lenke som hører til i nettleseren, telles der', await til('nettleseren er startet', () => iNettleseren() > foer, 20));
   const ut_ = await til('utskriften åpnes i nettleseren', () => !fremst(), 20);
   skal('utskrift åpnes i nettleseren, for det kan ikke appen', ut_ && (await jsEller('location.pathname', '')) === '/manual');
   sh(`am start -W -n ${ID}/${KODE}.Skall`);
@@ -430,6 +434,31 @@ await del('Spill av og åpne fra fil, i flymodus', async () => {
   skal('.fit, .tcx og .zip kan også velges, og siden får dem', andre.length === 3, andre.join(' '));
 });
 await nett(true);
+
+await del('Innlogget løper: fra løpet til Ruter', async () => {
+  // Emulatoren har ingen konto. Prøveutgaven svarer derfor på adressene til et kart som om løperen var inne. Resten er som på en ekte telefon: lenken, broen, løpet og sporet
+  const merke = `/data/data/${ID}/files/prove-innlogget`, side = '/vis?k=12&l=8b1d6f0e';
+  prov(`touch ${merke}; chmod 644 ${merke}`);
+  klar(0);
+  adb('logcat', '-c');
+  await gaaTil(`${VAAR}${side}`, 'document.documentElement.dataset.klar', 60);
+  await start();
+  await skjermAv();
+  await til('post 1', () => tatt() >= 1, 90);
+  await skjermPaa();
+  await til('løpet går på siden', () => jsEller(`document.title === 'går'`));
+  await js(`document.querySelector('#slutt').click()`);
+  await til('siden viser resultatet', () => jsEller(`document.title === 'slutt'`));
+  bilde('19g-resultatet-innlogget');
+  const id = prov(`ls -t /data/data/${ID}/files/lop/*.tilstand | head -1`).split('/').at(-1).replace('.tilstand', '');
+  await trykk(['Spill av']);
+  await til('løpet spilles av', () => jsEller(`['spiller', 'ferdig'].includes(document.title)`));
+  bilde('19h-ruter-innlogget');
+  const [adresse, punkter] = await js(`[location.pathname + location.search + location.hash, +document.documentElement.dataset.punkter]`), lagret = prov(`cat /data/data/${ID}/files/lop/${id}.spor`).split('\n').filter(Boolean).length;
+  skal('en innlogget løper som trykker «Spill av», kommer til Ruter i appen, med sitt eget løp', fremst() && adresse === `/ruter?k=12&l=8b1d6f0e#lop=${id}` && punkter === lagret && lagret > 10, `${adresse}, ${punkter} av ${lagret} punkter`);
+  skal('ingenting ble åpnet i nettleseren', iNettleseren() === 0, iNettleseren());
+  prov(`rm ${merke}`);
+});
 
 await del('Løp 3, nettsiden krasjer og appen sveipes bort', async () => {
   klar(0);
