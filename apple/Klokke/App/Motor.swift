@@ -60,6 +60,9 @@ final class Motor: ObservableObject, Verden {
         #if DEBUG
         posisjon.feilet = { [weak self] e in self?.prove.si("gps feilet \(e)") }
         #endif
+        #if DEBUG
+        okt.sier = { [weak self] t in self?.prove.si(t) }
+        #endif
         posisjon.retning = { [weak self] r in
             self?.klokke.kompass = r
             Klokke.endring.send()

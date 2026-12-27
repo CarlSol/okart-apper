@@ -47,7 +47,7 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
     /// Svarer false når klokka ikke lar appen ha en økt.
     func start(_ fra: Int64, videre: Bool) async -> Bool {
         guard HKHealthStore.isHealthDataAvailable(), !gaar else { return gaar }
-        if videre, okt == nil, let gammel = try? await innen(Okt.kort, { try await self.helse.recoverActiveWorkoutSession() }) { // appen krasjet, men klokka holdt økten i gang
+        if videre, okt == nil, let gammel = try? await innen(8, { try await self.helse.recoverActiveWorkoutSession() }) { // appen krasjet, men klokka holdt økten i gang
             okt = gammel
             bygger = gammel.associatedWorkoutBuilder()
             hel = abs((bygger?.startDate?.timeIntervalSince1970 ?? 0) - Double(fra) / 1000) < 5
@@ -66,7 +66,7 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
             let start = Date()
             ny.startActivity(with: start)
             do {
-                try await innen(Okt.kort) { try await b.beginCollection(at: start) }
+                try await innen(8) { try await b.beginCollection(at: start) }
                 if okt === ny { hel = !videre }
             } catch is Treg { siste = "treg start" } // økten går likevel. Turen lages da av det appen selv vet
             return gaar || okt === ny
@@ -92,7 +92,7 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
 
     // ---------- lagre turen ----------
     // Helse svarer av og til sent, og en sjelden gang ikke i det hele tatt. Derfor har hvert kall en frist.
-    private static let kort = 8.0
+    private static let kort = 4.0 // to slike og litt til er kortere enn løperen venter
     private static let lang = 30.0 // selve lagringen. Løperen venter ikke så lenge, men kommer svaret, sier klokka fra
 
     /// Så mange turer med dette merket ligger i Trening. En app får alltid se det den har lagret selv. nil når Helse ikke svarer.
@@ -118,49 +118,85 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
     /// Merket er det samme hver gang. Kommer to forsøk fram, beholder Helse bare det ene.
     func skriv(_ tur: Tur) async -> Lagresvar {
         guard status == .sharingAuthorized else { siste = "ikke lov"; return .ikkeLov }
-        let start = Date(ms: tur.start), slutt = Date(ms: tur.slutt), levende = hel ? bygger : nil, gammel = okt
+        let levende = hel ? bygger : nil, gammel = okt
         if levende == nil { kast() } // økten ble avbrutt, for eksempel fordi klokka gikk tom. Da lages turen av det appen selv vet
         okt = nil
         bygger = nil
         hel = false
-        defer { if levende != nil { gammel?.delegate = nil; gammel?.end() } }
+        var ferdig: Klar?
+        if let levende, let gammel {
+            do {
+                ferdig = try await avslutt(gammel, levende, tur)
+            } catch { // økten henger av og til her. Ingenting er skrevet ennå, så turen lages på nytt av det appen selv vet
+                siste = "\(error)"
+                steg("økten henger: \(error)")
+                gammel.delegate = nil
+                gammel.end()
+                levende.discardWorkout()
+            }
+        }
+        defer { if ferdig?.levende == true { gammel?.delegate = nil; gammel?.end() } }
         do {
-            let b: HKWorkoutBuilder
-            if let levende, let gammel {
-                if gammel.state == .running || gammel.state == .paused {
-                    gammel.stopActivity(with: Date())
-                    for _ in 0..<30 where gammel.state != .stopped && gammel.state != .ended { try? await Task.sleep(for: .milliseconds(100)) }
-                }
-                b = levende
-            } else {
-                b = HKWorkoutBuilder(healthStore: helse, configuration: oppsett, device: .local())
-                try await innen(Okt.kort) { try await b.beginCollection(at: start) }
-            }
-            var runder: [HKWorkoutEvent] = [], forrige = b.startDate ?? start
-            for t in tur.poster.map({ Date(ms: $0) }) where t > forrige && t <= slutt {
-                runder.append(HKWorkoutEvent(type: .lap, dateInterval: DateInterval(start: forrige, end: t), metadata: nil))
-                forrige = t
-            }
-            let alle = runder
-            if !alle.isEmpty { try await innen(Okt.kort) { try await b.addWorkoutEvents(alle) } }
-            try await innen(Okt.kort) { try await b.addMetadata([HKMetadataKeySyncIdentifier: tur.id, HKMetadataKeySyncVersion: 1]) }
-            try await innen(Okt.kort) { try await b.endCollection(at: slutt) }
+            let q: Klar
+            if let ferdig { q = ferdig } else { q = try await lagSelv(tur) }
+            steg("lagrer")
             let trening = try await innen(Okt.lang) { () async throws -> HKWorkout? in
                 #if DEBUG
-                return try await Prove.helse { try await b.finishWorkout() }
+                return try await Prove.helse { try await q.b.finishWorkout() }
                 #else
-                return try await b.finishWorkout()
+                return try await q.b.finishWorkout()
                 #endif
             }
             guard let trening else { siste = "klokka var låst"; return .lagret } // turen er lagret, men sporet kan ikke legges til nå
-            siste = "\(Int(trening.duration)) s, \(alle.count) runder"
-            if (try? await innen(Okt.kort / 2, { try await self.leggSpor(tur, trening) })) == true { siste += ", spor" }
+            siste = "\(Int(trening.duration)) s, \(q.runder) runder\(q.levende ? "" : ", laget selv")"
+            steg("sporet")
+            if (try? await innen(Okt.kort, { try await self.leggSpor(tur, trening) })) == true { siste += ", spor" }
             return .lagret
         } catch {
             siste = "\(error)"
             return .feil
         }
     }
+
+    /// En tur som er klar til å lagres.
+    private struct Klar { let b: HKWorkoutBuilder; let runder: Int; let levende: Bool }
+
+    private func avslutt(_ gammel: HKWorkoutSession, _ b: HKLiveWorkoutBuilder, _ tur: Tur) async throws -> Klar {
+        steg("stopper økten")
+        if gammel.state == .running || gammel.state == .paused {
+            gammel.stopActivity(with: Date())
+            for _ in 0..<20 where gammel.state != .stopped && gammel.state != .ended { try? await Task.sleep(for: .milliseconds(100)) }
+        }
+        return try await innen(Okt.kort) { try await self.fyll(b, tur, true) }
+    }
+
+    private func lagSelv(_ tur: Tur) async throws -> Klar {
+        let b = HKWorkoutBuilder(healthStore: helse, configuration: oppsett, device: .local())
+        steg("lager turen selv")
+        return try await innen(Okt.kort) {
+            try await b.beginCollection(at: Date(ms: tur.start))
+            return try await self.fyll(b, tur, false)
+        }
+    }
+
+    private func fyll(_ b: HKWorkoutBuilder, _ tur: Tur, _ levende: Bool) async throws -> Klar {
+        let slutt = Date(ms: tur.slutt)
+        var runder: [HKWorkoutEvent] = [], forrige = b.startDate ?? Date(ms: tur.start)
+        for t in tur.poster.map({ Date(ms: $0) }) where t > forrige && t <= slutt {
+            runder.append(HKWorkoutEvent(type: .lap, dateInterval: DateInterval(start: forrige, end: t), metadata: nil))
+            forrige = t
+        }
+        steg("runder")
+        if !runder.isEmpty { try await b.addWorkoutEvents(runder) }
+        steg("merket")
+        try await b.addMetadata([HKMetadataKeySyncIdentifier: tur.id, HKMetadataKeySyncVersion: 1])
+        steg("slutten")
+        try await b.endCollection(at: slutt)
+        return Klar(b: b, runder: runder.count, levende: levende)
+    }
+
+    var sier: (String) -> Void = { _ in }
+    private func steg(_ t: String) { sier("Helse: \(t)") }
 
     private func leggSpor(_ tur: Tur, _ trening: HKWorkout) async throws -> Bool {
         guard helse.authorizationStatus(for: HKSeriesType.workoutRoute()) == .sharingAuthorized, tur.spor.count > 1 else { return false }

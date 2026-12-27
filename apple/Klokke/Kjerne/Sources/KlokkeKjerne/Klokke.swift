@@ -121,7 +121,7 @@ public final class Klokke {
 
     static let spoerHvert: Int64 = 4000 // ms mellom hver gang klokka spør om løypa er kommet
     static let liste: Int64 = 30_000 // så lenge en liste står åpen under løpet, så ingen løper videre uten kart
-    static let lagrefrist: Int64 = 10_000 // så lenge venter løperen på Helse før klokka sier at turen ikke er lagret ennå
+    static let lagrefrist: Int64 = 12_000 // så lenge venter løperen på Helse før klokka sier at turen ikke er lagret ennå
     static let sperre: Int64 = 700 // så lenge «Avslutt» og «Slett» er sperret, så et dobbelt trykk ikke avgjør noe
 
     public init(_ verden: Verden, _ lager: Lager, bredde: Double, hoyde: Double) {

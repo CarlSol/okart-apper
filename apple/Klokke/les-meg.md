@@ -21,7 +21,7 @@ Klokka henter en løype med fire sifre, og er med hele løpet: kart, risting og 
    - «Jeg er ved posten», «Her er jeg», «Hopp over posten» og «Avslutt». Alle spør en gang til.
 6. Etterpå kommer tid per strekk. Turen lagres i Trening bare når løperen sier ja, med én runde per post og sporet på kartet.
 
-   Apple Helse kan svare sent eller aldri. Tidene vises derfor med en gang. Etter ti sekunder står det «Turen er ikke lagret i Trening ennå», med «Prøv igjen» og «Hopp over». Turen ligger på klokka til den er bekreftet lagret eller løperen hopper over, også når appen starter på nytt. Den har et fast merke i Helse, og klokka ser etter merket før hvert nytt forsøk, så den aldri ligger der to ganger.
+   Apple Helse kan svare sent eller aldri. Tidene vises derfor med en gang. Etter tolv sekunder står det «Turen er ikke lagret i Trening ennå», med «Prøv igjen» og «Hopp over». Turen ligger på klokka til den er bekreftet lagret eller løperen hopper over, også når appen starter på nytt. Den har et fast merke i Helse, og klokka ser etter merket før hvert nytt forsøk, så den aldri ligger der to ganger.
 
 Stopper appen eller klokka midt i løpet, går det videre når appen åpnes igjen. Er det gått mer enn seks timer, vises resultatet.
 
