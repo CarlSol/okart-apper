@@ -123,7 +123,23 @@ Gruppen `logg`. Eksemplene står i `logg.json` til nettsiden bruker dem, og flyt
 - **Slik våkner siden:** `logg.tilstand`, så `logg.punkter` fra det nummeret som står i `side`, og hvert sted gjennom det samme som `posisjon.ny`. Bare stedene fra `logg.punkter` skal bli til stier og ruter. Ellers kommer noen to ganger.
 - **`logg.endret`** kommer når turen er slutt, også når løperen trykker «Stopp» i varselet. **`logg.gps`** kommer når posisjonen blir borte eller kommer tilbake. Appen rister selv, for skjermen er av.
 - **Uten nett** er alt som før: kartet og sidene ligger i nettvisningens lager, og sporet i appens filer. Appen sender aldri sporet noe sted.
-- **Trykk på varselet**, eller på appen mens en tur går, åpner `sti`.
+- **Trykk på varselet**, eller på appen mens en tur går, åpner `sti`. Den må begynne med `/vis?`, og siden må selv gå rett tilbake i innsamlingen når `logg.tilstand` sier at en tur går på kartet.
+
+**Når siden bruker dem:**
+
+| Når | Kall |
+|---|---|
+| Løperen begynner på «Samle inn» | `posisjon.be`, `varsler.be`, og så `logg.start` med en ny `id`. Den samme turen dekker hele innsamlingen: «Logg sti», «Husk hvor vi har vært», «gå rundt» og stein-modus |
+| Siden åpnes, lastes på nytt eller vises igjen | `logg.tilstand`, og så `logg.punkter` fra det siden har brukt |
+| Mens siden synes | `logg.punkter` hvert annet sekund eller så. `posisjon.ny` brukes bare til prikken på kartet og til siktet |
+| Løperen begynner på, bytter eller slutter med en sti, og hver gang siden har brukt nye steder | `logg.merk`, etter at stien er lagret som kladd. Da blir ikke steder brukt to ganger om siden lukkes imens |
+| `logg.endret` med `gaar: false` | Hent resten av stedene, lagre det som er gått, og vis at innsamlingen er slutt |
+| Innsamlingen avsluttes | `logg.stopp`, hent resten, lagre, og så `logg.slett` |
+
+- **`hvem`** er den som er logget inn. Er `hvem` i svaret en annen, skal siden ikke vise eller bruke turen.
+- **Tid:** `tid` er klokka på telefonen i ms, og stedene kommer i rekkefølge. Et opphold på mer enn 15 sekunder er et hull. Regn aldri hvor gammelt et sted fra `logg.punkter` er: `Posisjon.ta()` ville kastet alt som er eldre enn ti sekunder.
+- **Uten app, eller uten `logg` i `kan`:** alt er som i dag. Siden bruker nettleserens posisjon, holder skjermen på, og sier det til løperen. Tekster om at skjermen må være på, skal bare vises da.
+- **Svarer appen `posisjon-nei` eller `posisjon-av`**, vises den samme hjelpen som ellers når posisjonen er av. Svarer den `fullt`, må løperen få vite at telefonen er full.
 
 ## Når den ene er eldre enn den andre
 1. Ukjente felter overses, begge veier. Et kall fjernes aldri, og et felt skifter aldri betydning.
