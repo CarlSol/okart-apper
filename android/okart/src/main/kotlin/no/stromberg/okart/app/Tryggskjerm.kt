@@ -102,6 +102,7 @@ class Tryggskjerm(ctx: Context, private val ord: Ord, foran: (Boolean) -> Unit, 
                     lyd.begynn()
                     haand.removeCallbacks(fremdrift)
                     fremdrift.run()
+                    Proveside.underveis(context)
                     Proveside.travel(context)?.let { (om, ms) -> haand.postDelayed({ Thread.sleep(ms) }, om) }
                 }
                 MotionEvent.ACTION_MOVE -> if (e.x < -luft || e.y < -luft || e.x > v.width + luft || e.y > v.height + luft) slutt("sluppet", e.eventTime)

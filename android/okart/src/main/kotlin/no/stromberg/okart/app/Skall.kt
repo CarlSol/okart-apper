@@ -150,6 +150,7 @@ class Skall : Activity(), Skjermen {
             allowContentAccess = false
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             setSupportMultipleWindows(false)
+            mediaPlaybackRequiresUserGesture = false // hjelpeknappen på siden piper fra fingeren treffer, før det regnes som et trykk. Bare vår egen side vises her
             textZoom = skrift()
         }
         v.setBackgroundColor(getColor(R.color.papir))

@@ -15,6 +15,9 @@ object Proveside {
     fun hodetelefoner(ctx: Context): Boolean = false
 
     @Suppress("UNUSED_PARAMETER")
+    fun underveis(ctx: Context) = Unit
+
+    @Suppress("UNUSED_PARAMETER")
     fun travel(ctx: Context): Pair<Long, Long>? = null
 
     @Suppress("UNUSED_PARAMETER")

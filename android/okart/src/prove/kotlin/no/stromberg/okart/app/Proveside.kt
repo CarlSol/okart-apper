@@ -2,9 +2,15 @@ package no.stromberg.okart.app
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.os.Handler
+import android.os.Looper
+import android.os.Messenger
+import android.util.Log
 import android.webkit.WebResourceResponse
+import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import kotlin.concurrent.thread
 
 /**
  * Sidene i felles/bro/prove ligger i prøveutgaven, og appen svarer selv på adressene deres. Slik er adressen den samme som ellers, og låsen på broen trenger ikke noe unntak.
@@ -22,6 +28,17 @@ object Proveside {
 
     /** En emulator har ingen hodetelefoner. Prøvene legger en fil her for å late som. */
     fun hodetelefoner(ctx: Context): Boolean = File(ctx.filesDir, "prove-hodetelefoner").exists()
+
+    /** Et varsel om en post tre sekunder etter at noen begynte å holde hjelpeknappen, når prøvene ber om det. */
+    fun underveis(ctx: Context) {
+        if (!File(ctx.filesDir, "prove-post").exists()) return
+        val ingen = Messenger(Handler(Looper.getMainLooper()))
+        thread {
+            Thread.sleep(3000)
+            val svar = try { LopDor.spor(ctx, LopDor.PROV, JSONObject().put("hva", "post"), ingen).toString() } catch (e: Nei) { e.feil }
+            Log.i("okart", "prove post $svar")
+        }
+    }
 
     /** Når skjermen skal stå stille etter at noen har trykket på hjelpeknappen, og hvor lenge, i ms. Som på en treg telefon. */
     fun travel(ctx: Context): Pair<Long, Long>? = File(ctx.filesDir, "prove-travel").let { f -> if (f.exists()) f.readText().trim().split(' ').map { it.toLong() }.let { it[0] to it[1] } else null }

@@ -87,6 +87,7 @@ await til('appen er åpen', () => jsEller('document.documentElement.dataset.klar
 await del('Delen er av', async () => {
   await side(PROVE);
   skal('siden får vite at appen kan Trygg trening', await js('window.kan.trygg') === 1);
+  skal('siden kan spille lyd uten at noen har trykket først', await js(`(async () => { const c = new AudioContext(); await new Promise(ok => setTimeout(ok, 500)); const s = c.state; c.close(); return s; })()`) === 'running');
   tjener.paa = false;
   skal('er delen av på tjeneren, starter ingenting', (await bli(KODE))[0] === 'stengt' && !filer().length && !fremst(), JSON.stringify(filer()));
   tjener.paa = true;
@@ -110,10 +111,8 @@ await del('Fra kode til sending', async () => {
   await til('det første stedet', () => tjener.steder.size, 40);
   await til('siden vet det', async () => (await stand()).nytt);
   // Siden kan være åpnet på nytt siden sist, og teller da fra null
-  const foer = await js('window.vink');
-  tjener.folger = 0;
-  await til('siden får et vink når treneren lukker siden sin', async () => (await jsEller('window.vink', 0)) > foer && (await stand()).folger === 0, 40);
-  skal('siden får et vink når noe er endret', true);
+  for (let i = 0; i < 120 && !(await stand(), await jsEller('window.vink', 0)); i++) { if (i % 50 === 0) tjener.folger = tjener.folger ? 0 : 1; await vent(500); }
+  skal('siden får et vink når noe er endret', await jsEller('window.vink', 0) > 0);
   tjener.folger = 1;
   await til('varselet er tilbake', () => varselet().some(v => v.startsWith('Treneren ser hvor du er')), 40);
   prov('cmd statusbar expand-notifications'); await vent(2000); bilde('01-varselet'); prov('cmd statusbar collapse');
@@ -161,7 +160,7 @@ await del('Dekningen er borte, og appen drepes', async () => {
   await vent(25_000);
   const fra = tjener.meldinger.length, nyest = Math.max(...prov(`ls ${MAPPE}/trygg/ko`).split('\n').map(Number).filter(Boolean));
   await nett(true);
-  await til('køen er tom', () => tjener.meldinger.length > fra && koen() <= 1, 90);
+  await til('køen er tom', () => tjener.meldinger.length > fra && !koen(), 90);
   const nye = tjener.meldinger.slice(fra).map(m => m.n), eldre = nye.slice(1).filter(n => n <= nyest);
   skal('den nyeste kommer først, så resten fra den eldste', nye[0] >= nyest && eldre.every((n, i) => !i || n > eldre[i - 1]), nye.join(' '));
   skal('alt annet enn det appen mistet da den ble drept, kom fram', tjener.hull().filter(h => h > 12_000).length <= 1, `de lengste: ${tjener.hull().slice(0, 3).map(h => Math.round(h / 1000)).join(', ')} s`);
@@ -223,16 +222,17 @@ await del('Hjelp uten dekning', async () => {
   // Nesten lenge nok, med en finger som flytter seg litt, og en post som blir tatt samtidig
   prov('cmd media_session volume --stream 4 --set 1');
   adb('logcat', '-c');
+  prov(`touch ${MAPPE}/prove-post; chmod 644 ${MAPPE}/prove-post`);
   const k = staar('Jeg trenger hjelp'), halvt = new Promise(ja => { execFile('adb', ['-s', 'emulator-5554', 'shell', `input swipe ${k.x} ${k.y} ${k.x + 90} ${k.y + 60} 8000`], ja); });
   await vent(2500);
-  prov(`content call --uri content://${ID}.lop --method lyd.prov --extra 'tekst:s:{"hva":"post"}'`);
   const under = lyden();
   bilde('03c-holder');
   await halvt; await vent(1500);
+  prov(`rm ${MAPPE}/prove-post`);
   const pip = lyder();
   skal('knappen piper mens den holdes, også når fingeren flytter seg litt', pip.filter(l => l === 'pip').length === 7 && pip.filter(l => l === 'slutt').length >= 1 && !pip.includes('ikke'), `${pip.join(' ')} · ${knappen()}`);
   skal('pipene høres på et vanlig volum, og volumet settes tilbake', under >= 4 && under < 7 && lyden() === 1, `${under}, så ${lyden()}`);
-  skal('hjelpen går foran varselet om en post', logg().some(l => /signal post dempet=hjelp/.test(l)) && !logg().some(l => /signal post spilt/.test(l)));
+  skal('hjelpen går foran varselet om en post', logg().some(l => /signal post dempet=hjelp/.test(l)) && !logg().some(l => /signal post spilt/.test(l)), logg().filter(l => /post/.test(l)).map(l => l.split('): ')[1]).join(' | '));
   skal('sluppet etter åtte sekunder er ikke hjelp', hjelpen() === 0 && /^sluppet holdt=[78]\d{3}$/.test(knappen()), knappen());
   await til('knappen er som før', () => staar('Jeg trenger hjelp'), 15);
   prov(`echo '8500 4000' > ${travel}; chmod 644 ${travel}`);

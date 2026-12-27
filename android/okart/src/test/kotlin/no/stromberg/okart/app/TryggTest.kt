@@ -665,6 +665,23 @@ class TryggTest {
         assertEquals(emptyList<String>(), filer())
     }
 
+    @Test
+    fun `drept før nummeret ble lagret, og ingen melding skriver over en annen`() {
+        ute()
+        v.nett = "nei"
+        gaa(45)
+        val okt = File(mappe.root, "trygg/okt")
+        val gammel = JSONObject(okt.readText())
+        okt.writeText(gammel.put("n", gammel.getLong("n") - 1).toString())
+        val foer = File(mappe.root, "trygg/ko").list()!!.toSet()
+        val siste = File(mappe.root, "trygg/ko/${foer.maxOf { it.toLong() }}").readText()
+        begynn()
+        gaa(45)
+        val etter = File(mappe.root, "trygg/ko").list()!!.toSet()
+        assertTrue(etter.containsAll(foer) && etter.size > foer.size)
+        assertEquals(siste, File(mappe.root, "trygg/ko/${foer.maxOf { it.toLong() }}").readText())
+    }
+
     // ---------- ordene ----------
     @Test
     fun `skjermen og varselet sier bare det vi vet`() {

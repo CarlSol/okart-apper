@@ -97,6 +97,7 @@ class Trygg(private val lager: TryggLager, private val klokke: Klokke, private v
                     hvilFra = o.getLong("hvilFra")
                 }
                 ko = lager.koen()
+                okt?.let { if (ko.isNotEmpty()) it.n = maxOf(it.n, ko.lastKey()) } // ble den drept rett etter at en melding ble lagt i køen, skal ikke den neste få det samme nummeret
             }
         } catch (e: JSONException) {
             okt = null
