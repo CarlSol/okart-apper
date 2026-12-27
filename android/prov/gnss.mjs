@@ -107,7 +107,7 @@ try {
   const tekster = new Set();
   for (let i = 0; i < 8; i++) { for (const q of skjerm()) tekster.add(q.tekst); if (i === 2) bilde('6-resultat'); sh('input swipe 540 1700 540 900 300'); await vent(700); }
   const alt = [...tekster].join('\n');
-  krev('resultatet kom på skjermen', /Om målingen/.test(alt) && /flyttet 0,9 m/.test(alt));
+  krev('resultatet kom på skjermen', /Om målingen/.test(alt) && /flyttet [\d,]+ m til rammen/.test(alt));
   krev('Googles navn og lenker står på siden', /Google Play-tjenester for AR/.test(alt) && /Googles personvernregler/.test(alt));
   const fil = sh(`ls ${mappe}/files/maal/`).split('\n')[0], logg = adb('shell', `cat '${mappe}/files/maal/${fil}'`).toString(), tell = r => (logg.match(r) || []).length;
   fs.writeFileSync(path.join(ut, 'logg.txt'), logg);

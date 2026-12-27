@@ -311,7 +311,9 @@ class PosisjonTest {
             l += "Okart,$t,ferdig"
         }
         staa("staa", "Gran A", a, 300)
+        l += "Okart,$t,oppgave,gaa,Gran 1,1"
         gaa(a, stein)
+        l += "Okart,$t,ferdig"
         staa("stein", "Gran 1", stein, 120)
         gaa(stein, b)
         staa("punkt", "Gran B", b, 30)
