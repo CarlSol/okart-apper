@@ -47,7 +47,7 @@ Siden viser alt, og appen er fasit. Har `app.hei` `trygg` i `kan`, skal siden **
 |---|---|
 | `trygg.bli` | Blir med på koden. Kan ta åtte sekunder, så siden må vente i minst tolv. Lov til posisjonen må være gitt først, med `posisjon.be` og `varsler.be` |
 | `trygg.tilstand` | Sier hvordan det står. Ble appen stoppet, går den videre når siden spør |
-| `trygg.hjelp` | Barnet har holdt inne knappen i to sekunder. Siden passer på tiden. To kall er som ett |
+| `trygg.hjelp` | Barnet har holdt inne knappen i ti sekunder. Siden passer på tiden. To kall er som ett |
 | `trygg.lukk` | Barnet har sett at det er slutt. Da er `hva` `kode` igjen |
 
 Alle svarer med det samme. Fra appen, av seg selv: `trygg.endret`, som et vink om å spørre med en gang.
@@ -78,6 +78,8 @@ Alle svarer med det samme. Fra appen, av seg selv: `trygg.endret`, som et vink o
 ## Når siden ikke kan hentes
 Et barn som har gått seg bort, åpner telefonen der det ikke er dekning. Da kan ikke siden hentes, men hjelpeknappen må være der. Appen viser derfor sin egen skjerm med det samme innholdet, uten kart. Den kommer når siden ikke er hentet på tre sekunder, og byttes ut når den er det, men aldri mens noen holder inne knappen.
 
-**Et kort trykk er aldri hjelp, heller ikke på en treg telefon.** Tiden regnes fra fingeren traff til den slapp, ikke fra da appen fikk vite det. Når to sekunder er gått, venter knappen 0,1 sekund til, så et slipp som ligger i kø, leses først. Et langt trykk går heller ikke tapt.
+**Et kort trykk er aldri hjelp, heller ikke på en treg telefon.** Tiden regnes fra fingeren traff til den slapp, ikke fra da appen fikk vite det. Når tiden er ute, venter knappen 0,1 sekund til, så et slipp som ligger i kø, leses først. Et langt trykk går heller ikke tapt.
+
+**Knappen holdes inne i ti sekunder.** Tallene, pipene og ristingen står i `felles/lyd/hjelp.json`, og er de samme som på nettsiden. Pipene går i alarmkanalen på minst et vanlig volum, og volumet settes tilbake etterpå. Så lenge knappen holdes, og mens «sendt» eller «ikke sendt» spilles, er varslene om poster stille. Posten blir tatt som vanlig.
 
 «Ring treneren» åpner telefonappen med nummeret. Appen ringer aldri selv.

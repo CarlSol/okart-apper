@@ -61,6 +61,9 @@ class Varsling private constructor(val toner: List<Tone>, val rist: List<Stot>, 
             }
         }
 
+        /** Bare noen toner, én gang. */
+        fun av(toner: JSONArray, styrke: Double): Varsling = par(toner).map { Tone(it.getDouble(0), it.getInt(1)) }.let { t -> Varsling(t, emptyList(), t.sumOf { it.ms }, 1, styrke) }
+
         private fun par(a: JSONArray) = (0 until a.length()).map { a.getJSONArray(it) }
 
         /** Så mye lyden må dempes i hodetelefoner når løperen har skrudd dem over det vanlige. dB for volumet nå, og for det vanlige. */

@@ -61,6 +61,14 @@ class Signal(private val ctx: Context) {
 
     fun hodetelefoner(): Boolean = Proveside.hodetelefoner(ctx) || lyd.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in I_ORET }
 
+    /** Så mye lyden i hodetelefoner må dempes når løperen har skrudd dem høyt. */
+    fun demping(): Float {
+        val m = AudioManager.STREAM_MUSIC
+        if (Build.VERSION.SDK_INT < 28) return minOf(1f, VANLIG * lyd.getStreamMaxVolume(m) / maxOf(1, lyd.getStreamVolume(m)))
+        val ut = AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+        return Varsling.demping(lyd.getStreamVolumeDb(m, lyd.getStreamVolume(m), ut), lyd.getStreamVolumeDb(m, (lyd.getStreamMaxVolume(m) * VANLIG).toInt(), ut))
+    }
+
     // ---------- begynne og slutte ----------
     /** Gir nummeret til et nytt varsel. Det som går, slutter. */
     @Synchronized
@@ -88,9 +96,13 @@ class Signal(private val ctx: Context) {
         foer.delete()
     }
 
-    private fun hev() {
+    /** Alarmen til et vanlig volum, når den er lavere. Med hodetelefoner røres den ikke. */
+    fun hevTilVanlig() {
+        if (!hodetelefoner()) hev(kotlin.math.ceil(lyd.getStreamMaxVolume(AudioManager.STREAM_ALARM) * VANLIG).toInt())
+    }
+
+    private fun hev(mest: Int = lyd.getStreamMaxVolume(AudioManager.STREAM_ALARM)) {
         val naa = lyd.getStreamVolume(AudioManager.STREAM_ALARM)
-        val mest = lyd.getStreamMaxVolume(AudioManager.STREAM_ALARM)
         if (naa >= mest) return
         try {
             if (!foer.exists()) foer.writeText(naa.toString()) // først, så det kan settes tilbake om appen stoppes nå
@@ -201,13 +213,6 @@ class Signal(private val ctx: Context) {
         /** Løperen trykket på knappen på siden. Det har samme mening som et trykk på skjermen. De fleste telefoner endrer da medievolumet, også mens en alarm går. */
         fun lydknapp() = alarm && (lyd.getStreamVolume(AudioManager.STREAM_ALARM) < volum || lyd.getStreamVolume(AudioManager.STREAM_MUSIC) != media)
 
-        private fun demping(): Float {
-            val m = AudioManager.STREAM_MUSIC
-            if (Build.VERSION.SDK_INT < 28) return minOf(1f, VANLIG * lyd.getStreamMaxVolume(m) / maxOf(1, lyd.getStreamVolume(m)))
-            val ut = AudioDeviceInfo.TYPE_WIRED_HEADPHONES
-            return Varsling.demping(lyd.getStreamVolumeDb(m, lyd.getStreamVolume(m), ut), lyd.getStreamVolumeDb(m, (lyd.getStreamMaxVolume(m) * VANLIG).toInt(), ut))
-        }
-
         /** Venter til det er plass. */
         fun skriv(b: ShortArray, del: Int): Boolean {
             val fra = del * BIT * (Varsling.HZ / 100) / 10
@@ -242,6 +247,8 @@ class Signal(private val ctx: Context) {
     /** Ett mønster med risting og stille annenhver gang, som begynner med risting. */
     fun rist(monster: List<Long>): Boolean = rist((listOf(0L) + monster).toLongArray(), 255)
 
+    fun stans() = rister.cancel()
+
     /** Merket som alarm: den typen er lov også fra bakgrunnen og i strømsparing. styrke er 1 til 255. */
     @Suppress("DEPRECATION") // den gamle måten er den eneste før Android 13
     private fun rist(monster: LongArray, styrke: Int): Boolean {
@@ -261,7 +268,7 @@ class Signal(private val ctx: Context) {
         const val LENGST = 11_000L
         private const val ROLIG = "rolige-varsler"
         private const val BIT = 100 // ms lyd om gangen. Så fort kan det stoppes
-        private const val VANLIG = 0.6f // av fullt volum i hodetelefoner
+        private const val VANLIG = 0.6f // av fullt volum
 
         /** Et bluetooth-anlegg i bilen ser likt ut. Da er det bedre å være forsiktig. */
         private val I_ORET = setOf(

@@ -1,0 +1,12 @@
+{
+ "om": "Hjelpeknappen i Trygg trening: hvor lenge den holdes inne, og lyden og ristingen til den. Likt på nettsiden og i appene. toner er [hertz, ms] som firkantbølge, og rist er ms med risting og stille annenhver gang. utenfor er hvor langt utenfor knappen fingeren kan være, i punkter. ko er ms knappen venter når tiden er ute. staar er ms beskjeden står når knappen slippes for tidlig.",
+ "sekunder": 10,
+ "utenfor": 80,
+ "ko": 100,
+ "staar": 6000,
+ "styrke": 0.9,
+ "pip": { "toner": [[880, 120]], "rist": [60], "hver": 1000 },
+ "slutt": { "toner": [[1320, 120]], "rist": [60], "hver": 500, "sekunder": 3 },
+ "sendt": { "toner": [[660, 150], [990, 150], [1320, 150], [1760, 600]], "rist": [200, 100, 200, 100, 600] },
+ "ikke": { "toner": [[440, 350], [220, 700]], "rist": [600, 200, 600] }
+}

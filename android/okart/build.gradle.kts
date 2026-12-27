@@ -22,7 +22,7 @@ abstract class Felles : DefaultTask() {
         val ut = til.get().asFile
         val felles = fra.get().asFile
         ut.deleteRecursively()
-        felles.resolve("lyd/varsling.json").copyTo(ut.resolve("lyd/varsling.json"))
+        for (fil in listOf("varsling.json", "hjelp.json")) felles.resolve("lyd/$fil").copyTo(ut.resolve("lyd/$fil"))
         felles.resolve("tekster/nb.json").copyTo(ut.resolve("tekster/nb.json"))
         if (medBroen.get()) {
             felles.resolve("bro/bro.json").copyTo(ut.resolve("bro/bro.json"))

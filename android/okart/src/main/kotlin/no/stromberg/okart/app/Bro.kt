@@ -82,6 +82,9 @@ class Bro(private val skall: Skall, private val skjerm: Skjermen, private val fr
     /** Løperen har trykket eller åpnet appen. Da er varselet sett. */
     fun stille() = iKo { try { LopDor.spor(skall, LopDor.STILLE, JSONObject(), fraLopet) } catch (e: Nei) { return@iKo } }
 
+    /** Hjelpeknappen går foran varslene fra løpet, så lenge paa er sann. */
+    fun hjelp(paa: Boolean, hev: Boolean) = iKo { try { LopDor.spor(skall, LopDor.HJELP, JSONObject().put("paa", paa).put("hev", hev), fraLopet) } catch (e: Nei) { return@iKo } }
+
     private fun gjor(hva: String, d: JSONObject): Any? = when (hva) {
         "app.hei" -> {
             hoved.post { skjerm.nySide() }

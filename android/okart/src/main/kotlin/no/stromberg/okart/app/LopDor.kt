@@ -37,6 +37,12 @@ class LopDor : ContentProvider() {
             legg(ctx, ut, JSONArray().put(JSONObject().put("hort", try { hort.get(VENT, TimeUnit.SECONDS) } catch (e: TimeoutException) { false })).toString())
             return ut
         }
+        if (method == HJELP) {
+            val d = JSONObject(hent(ctx, extras) ?: "{}")
+            motor.hjelp(d.getBoolean("paa"), d.getBoolean("hev"))
+            legg(ctx, ut, "[null]")
+            return ut
+        }
         if (method == STILLE) {
             motor.stille("trykk")
             legg(ctx, ut, "[null]")
@@ -67,6 +73,7 @@ class LopDor : ContentProvider() {
         const val STI = "sti"
         const val PROV = "lyd.prov"
         const val STILLE = "lyd.stille"
+        const val HJELP = "lyd.hjelp"
         private const val SKJERM = "skjerm"
         private const val FEIL = "feil"
         private const val TEKST = "tekst"

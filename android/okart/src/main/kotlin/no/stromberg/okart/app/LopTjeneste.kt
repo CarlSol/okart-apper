@@ -107,7 +107,13 @@ class Motor private constructor(private val ctx: Context) : Verden {
         begynn(navn)
     }
 
+    private var hjelper = false // et barn holder inne hjelpeknappen, eller hører svaret
+
     private fun begynn(navn: String, enRunde: Boolean = false, svar: (Boolean) -> Unit = {}) {
+        if (hjelper) { // hjelpen går foran. Posten er tatt som vanlig, og står i løpet
+            Log.i("okart", "signal $navn dempet=hjelp")
+            return svar(false)
+        }
         val nr = signal.ny()
         lyd.post { signal.spill(nr, navn, enRunde, svar) }
         try {
@@ -124,6 +130,24 @@ class Motor private constructor(private val ctx: Context) : Verden {
             varsletVed = null
             begynn(navn, enRunde, svar)
         }
+    }
+
+    /** Hjelpeknappen går foran varslene fra løpet. hev: løft alarmen til et vanlig volum. Slutter av seg selv hvis skjermen blir borte. */
+    fun hjelp(paa: Boolean, hev: Boolean) {
+        haand.post {
+            haand.removeCallbacks(hjelpSlutt)
+            if (!paa) return@post hjelpSlutt.run()
+            hjelper = true
+            varsletVed = null
+            signal.stopp("hjelp")
+            if (hev) lyd.post { signal.hevTilVanlig() }
+            haand.postDelayed(hjelpSlutt, 20_000)
+        }
+    }
+
+    private val hjelpSlutt = Runnable {
+        if (hjelper) lyd.post { signal.senk() }
+        hjelper = false
     }
 
     /** Løperen har trykket på skjermen eller åpnet appen. */

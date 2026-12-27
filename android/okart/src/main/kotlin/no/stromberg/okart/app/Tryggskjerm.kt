@@ -1,6 +1,7 @@
 package no.stromberg.okart.app
 
 import android.annotation.SuppressLint
+import android.app.AlertDialog
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -11,10 +12,15 @@ import android.graphics.drawable.LayerDrawable
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.text.SpannableString
+import android.text.style.RelativeSizeSpan
+import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -26,7 +32,7 @@ import org.json.JSONObject
  * Hver setning er noe vi vet, ikke noe vi tror.
  */
 @SuppressLint("ViewConstructor")
-class Tryggskjerm(ctx: Context, private val ord: Ord, private val hjelp: () -> Unit, private val ring: (String) -> Unit) : LinearLayout(ctx) {
+class Tryggskjerm(ctx: Context, private val ord: Ord, foran: (Boolean) -> Unit, private val hjelp: () -> Unit, private val ring: (String) -> Unit) : LinearLayout(ctx) {
     private val dp = { v: Int -> (v * resources.displayMetrics.density).toInt() }
     private val tittel = tekst(30f, true)
     private val under = tekst(21f)
@@ -36,7 +42,12 @@ class Tryggskjerm(ctx: Context, private val ord: Ord, private val hjelp: () -> U
     private val knapp = Button(ctx)
     private val fyll = ClipDrawable(ColorDrawable(0xFF5E0806.toInt()), Gravity.START, ClipDrawable.HORIZONTAL)
     private val haand = Handler(Looper.getMainLooper())
-    private val hold = Hold()
+    private val tall = Hjelpetall(JSONObject(ctx.assets.open("lyd/hjelp.json").use { it.readBytes().decodeToString() }))
+    private val hold = Hold(tall)
+    private val lyd = Hjelpelyd(ctx, tall, foran)
+    private var beskjed: Pair<String, String>? = null // det som står på knappen når den er sluppet for tidlig
+    private var ropte = false // ropet kom fra denne skjermen
+    private var forrige: String? = null
     private var nummer: String? = null
 
     /** Holder noen inne hjelpeknappen nå? */
@@ -64,62 +75,147 @@ class Tryggskjerm(ctx: Context, private val ord: Ord, private val hjelp: () -> U
             setOnClickListener { nummer?.let(ring) }
         }
         bort.text = ord.gi("trygg_bort")
-        lagKnappen()
     }
 
     private fun tekst(storrelse: Float, fet: Boolean = false) = TextView(context).apply { textSize = storrelse; if (fet) setTypeface(typeface, Typeface.BOLD); setLineSpacing(0f, 1.15f) }
 
-    /** Må holdes inne i to sekunder, så den ikke trykkes i lomma. Tiden går uten animasjon, for de kan være slått av på telefonen. */
+    private fun gi(navn: String) = ord.gi(navn, "sekunder" to tall.sekunder)
+
+    /** Må holdes inne lenge, så den ikke trykkes i lomma. Tiden går uten animasjon, for de kan være slått av på telefonen. Bare den første fingeren teller, og den kan flytte seg litt. */
     @SuppressLint("ClickableViewAccessibility")
     private fun lagKnappen() = knapp.apply {
-        text = "${ord.gi("trygg_knapp")}\n${ord.gi("trygg_knapp_hold")}"
-        textSize = 24f
+        textSize = 19f
         isAllCaps = false
-        minHeight = dp(104)
+        height = dp(150) // den samme høyden hele tiden, så den ikke flytter seg under fingeren
         setTypeface(typeface, Typeface.BOLD)
         setTextColor(Color.WHITE)
         background = LayerDrawable(arrayOf(ColorDrawable(ROD), fyll))
+        accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
         setOnTouchListener { v, e ->
+            val luft = dp(tall.utenfor)
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    haand.removeCallbacks(ro)
+                    beskjed = null
                     hold.ned(e.eventTime) // da fingeren traff, ikke da vi fikk vite det
+                    v.keepScreenOn = true
+                    lyd.begynn()
                     haand.removeCallbacks(fremdrift)
-                    haand.post(fremdrift)
-                    Proveside.travel(context).let { ms -> if (ms > 0) haand.postDelayed({ Thread.sleep(ms) }, 300) }
+                    fremdrift.run()
+                    Proveside.travel(context)?.let { (om, ms) -> haand.postDelayed({ Thread.sleep(ms) }, om) }
                 }
-                MotionEvent.ACTION_MOVE -> if (e.x < 0 || e.y < 0 || e.x > v.width || e.y > v.height) slippes()
-                MotionEvent.ACTION_UP -> {
-                    val rop = hold.opp(e.eventTime)
-                    slippes()
-                    if (rop) hjelp()
+                MotionEvent.ACTION_MOVE -> if (e.x < -luft || e.y < -luft || e.x > v.width + luft || e.y > v.height + luft) slutt("sluppet", e.eventTime)
+                MotionEvent.ACTION_UP -> if (hold.holder) {
+                    val holdt = hold.holdt(e.eventTime)
+                    if (hold.opp(e.eventTime)) rop(holdt) else slutt("sluppet", holdt = holdt)
                 }
-                MotionEvent.ACTION_CANCEL -> slippes()
+                MotionEvent.ACTION_CANCEL -> slutt("avbrutt", e.eventTime)
             }
             true
         }
-    }
-
-    private val fremdrift = object : Runnable {
-        override fun run() {
-            if (!hold.holder) return
-            val naa = SystemClock.uptimeMillis() // den samme klokka som i hendelsene
-            fyll.level = (hold.andel(naa) * 10_000).toInt()
-            if (hold.tikk(naa)) {
-                slippes()
-                hjelp()
-            } else {
-                haand.postDelayed(this, 30)
+        // Skjermleser og tastatur trykker uten å holde. Da er det et spørsmål først
+        setOnClickListener { spor() }
+        accessibilityDelegate = object : AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.addAction(AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, ord.gi("trygg_uten_hold")))
             }
         }
     }
 
-    private fun slippes() {
-        hold.avbryt()
+    private val fremdrift: Runnable = object : Runnable {
+        override fun run() {
+            if (!hold.holder) return
+            val naa = SystemClock.uptimeMillis() // den samme klokka som i hendelsene
+            val holdt = hold.holdt(naa)
+            if (hold.tikk(naa)) return rop(holdt)
+            hold.pip(naa)?.let(lyd::spill)
+            fyll.level = (hold.andel(naa) * 10_000).toInt()
+            skriv(ord.gi("trygg_knapp_teller", "igjen" to hold.igjen(naa)), gi("trygg_knapp_hold"), 2.2f)
+            haand.postDelayed(this, 30)
+        }
+    }
+
+    /** Den øverste linjen er stor. */
+    private fun skriv(stor: String, liten: String, ganger: Float = 1.45f) {
+        val t = "$stor\n$liten"
+        if (knapp.text.toString() == t) return
+        knapp.text = SpannableString(t).apply { setSpan(RelativeSizeSpan(ganger), 0, stor.length, 0) }
+    }
+
+    /** Slik knappen er når ingen holder den. */
+    private val ro: Runnable = Runnable {
+        beskjed = null
+        if (!hold.holder) iRo()
+    }
+
+    private fun iRo() {
+        val (a, b) = beskjed ?: (ord.gi("trygg_knapp") to gi("trygg_knapp_hold"))
         fyll.level = 0
+        skriv(a, b)
+        if (knapp.contentDescription != "$a. $b") knapp.contentDescription = "$a. $b" // leses opp når det er nytt
+    }
+
+    private fun rop(holdt: Long) {
+        ferdig(holdt, "rop")
+        iRo()
+        ropte = true
+        hjelp()
+    }
+
+    /** Sluppet for tidlig, eller avbrutt av telefonen. Null når det ikke er noe å si. */
+    private fun slutt(hvorfor: String?, naar: Long = SystemClock.uptimeMillis(), holdt: Long = hold.holdt(naar)) {
+        if (!hold.holder && holdt == 0L) return
+        ferdig(holdt, hvorfor ?: "skjult")
+        if (hvorfor == null) return iRo()
+        beskjed = ord.gi("trygg_$hvorfor") to gi("trygg_${hvorfor}_tekst")
+        iRo()
+        haand.postDelayed(ro, tall.staar)
+    }
+
+    private fun ferdig(holdt: Long, hva: String) {
+        hold.avbryt()
+        knapp.keepScreenOn = false
+        lyd.stopp()
+        Log.i("okart", "hjelpeknapp $hva holdt=$holdt")
+    }
+
+    /** To bevisste valg i stedet for å holde. «Nei» er valgt fra før. */
+    private fun spor() {
+        if (hold.holder) return
+        val d = AlertDialog.Builder(context).setTitle(ord.gi("trygg_sikker")).setNegativeButton(ord.gi("trygg_sikker_nei"), null)
+            .setPositiveButton(ord.gi("trygg_sikker_ja")) { _, _ -> ropte = true; hjelp() }.create()
+        d.show()
+        d.getButton(AlertDialog.BUTTON_NEGATIVE)?.requestFocus()
+    }
+
+    /** En samtale, varsellisten eller noe annet la seg over. */
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        if (!hasWindowFocus && hold.holder) slutt("avbrutt")
+    }
+
+    /** «Sendt» og «ikke sendt» høres én gang for hvert rop. */
+    private fun svaret(rop: String?) {
+        if (rop == "ikke" && ropte && forrige != "ikke") {
+            lyd.svar("ikke")
+            ropte = false
+        } else if (rop in listOf("sendt", "kommer") && (ropte || forrige in listOf("sender", "ikke"))) {
+            lyd.svar("sendt")
+            ropte = false
+        }
+        forrige = rop
+    }
+
+    init {
+        lagKnappen() // etter at alt den bruker, er laget
+        iRo()
     }
 
     override fun onDetachedFromWindow() {
-        slippes()
+        slutt(null)
+        haand.removeCallbacksAndMessages(null)
+        lyd.lukk()
         super.onDetachedFromWindow()
     }
 
@@ -144,7 +240,8 @@ class Tryggskjerm(ctx: Context, private val ord: Ord, private val hjelp: () -> U
         nummer = t.tekst("telefon")
         ringer.visibility = if (nummer != null && (rop != null || !t.getBoolean("kontakt") || t.tekst("grunn") in listOf("nei", "fjernet"))) VISIBLE else GONE
         val ute = hva == "send" && rop == null
-        if (!ute) slippes()
+        if (!ute) slutt(null)
+        svaret(rop)
         knapp.visibility = if (ute) VISIBLE else GONE
         bort.visibility = knapp.visibility
     }

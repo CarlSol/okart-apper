@@ -23,8 +23,8 @@ object Proveside {
     /** En emulator har ingen hodetelefoner. Prøvene legger en fil her for å late som. */
     fun hodetelefoner(ctx: Context): Boolean = File(ctx.filesDir, "prove-hodetelefoner").exists()
 
-    /** Så mange ms skjermen skal stå stille rett etter at noen har trykket på hjelpeknappen, som på en treg telefon. */
-    fun travel(ctx: Context): Long = File(ctx.filesDir, "prove-travel").let { if (it.exists()) it.readText().trim().toLongOrNull() ?: 0 else 0 }
+    /** Når skjermen skal stå stille etter at noen har trykket på hjelpeknappen, og hvor lenge, i ms. Som på en treg telefon. */
+    fun travel(ctx: Context): Pair<Long, Long>? = File(ctx.filesDir, "prove-travel").let { f -> if (f.exists()) f.readText().trim().split(' ').map { it.toLong() }.let { it[0] to it[1] } else null }
 
     fun svar(ctx: Context, url: String): WebResourceResponse? {
         if (!erVaar(url)) return null
