@@ -39,6 +39,8 @@
   HTMLAnchorElement.prototype.click = function () { if (this.isConnected || !tar(this)) klikk.call(this); }; // siden klikker også på lenker som ikke står på siden
 
   // ---------- utskrift ----------
+  // Nettvisningen sier selv «afterprint» hver gang telefonen tegner arkene, og det gjør den på nytt når løperen bytter papir. Tar siden bort arkene da, blir resten blank. Derfor får den bare våre
+  for (const hva of ['beforeprint', 'afterprint']) addEventListener(hva, hendelse => { if (hendelse.isTrusted) hendelse.stopImmediatePropagation(); }, true);
   window.print = () => {
     dispatchEvent(new Event('beforeprint'));
     const ark = document.querySelector('.ark'), side = ark && getComputedStyle(ark).page, slutt = () => dispatchEvent(new Event('afterprint')); // siden sier selv hvor stort arket er, i @page

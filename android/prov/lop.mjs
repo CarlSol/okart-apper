@@ -105,7 +105,7 @@ const iNettleseren = () => prov('logcat -d -v time -s ActivityTaskManager:I').sp
 
 /** Legger en lenke over hele siden, og trykker på den med en finger. Nettvisningen åpner ikke en ny fane for et klikk ingen har gjort. */
 async function trykkLenke(til_, mal) {
-  await js(`document.documentElement.dataset.gammel = 1; const a = document.createElement('a'); a.href = ${JSON.stringify(til_)}; a.target = '${mal}'; a.style.cssText = 'position:fixed;inset:0;z-index:99999'; document.body.append(a); 1`);
+  await js(`document.documentElement.dataset.gammel = 1; { const a = document.createElement('a'); a.href = ${JSON.stringify(til_)}; a.target = '${mal}'; a.style.cssText = 'position:fixed;inset:0;z-index:99999'; a.onclick = () => setTimeout(() => a.remove()); document.body.append(a); } 1`);
   await vent(500);
   sh('input tap 540 1200');
 }
@@ -214,7 +214,7 @@ await del('Det nettvisningen ikke har selv', async () => {
   const sum = await js('window.sum');
   skal('en fil siden lager, lastes ned hel', prov(`sha256sum '${NED}/Kart 1-10000.pdf'`).startsWith(sum));
   // En lenke som står på siden, og som løperen trykker på
-  await js(`const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['PK'])); a.download = 'klubb.omap'; a.style.cssText = 'position:fixed;inset:0;z-index:99999'; a.onclick = () => a.remove(); document.body.append(a); 1`);
+  await js(`{ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['PK'])); a.download = 'klubb.omap'; a.style.cssText = 'position:fixed;inset:0;z-index:99999'; a.onclick = () => a.remove(); document.body.append(a); } 1`);
   await vent(500);
   sh('input tap 540 1200');
   await til('kartfilen er lagret', () => prov(`cat ${NED}/klubb.omap`) === 'PK', 20);
@@ -244,8 +244,10 @@ await del('Det nettvisningen ikke har selv', async () => {
   const igjen = await jsEller('window.etter', 'ikke svar');
   sh('input keyevent 4');
   await til('appen er tilbake', fremst, 15);
-  await til('siden vet at utskriften er over', () => jsEller('window.etter === 1'), 15);
-  skal('siden kan skrive ut, og får vite når det er over', igjen === 0 || igjen === 'ikke svar', igjen);
+  await til('siden vet at utskriften er over', () => jsEller('window.etter > 0'), 15).catch(() => {});
+  await vent(1000);
+  const slutt_ = await js('window.etter');
+  skal('siden kan skrive ut, og får vite det én gang, når det er over', igjen === 0 && slutt_ === 1, `${igjen} mens den var oppe, ${slutt_} etterpå`);
 });
 
 await del('Fremmede steder', async () => {
@@ -269,7 +271,7 @@ await del('Fremmede steder', async () => {
   });
   skal('et fremmed sted ser ikke broen', fremmed === 'https://example.com undefined', fremmed);
   // En lenke til et fremmed sted åpnes i nettleseren, og ikke i appen
-  await js(`document.getElementById('fremmed').remove(); const a = document.createElement('a'); a.href = 'https://example.com/'; a.textContent = 'x'; document.body.append(a); a.click(); 1`);
+  await js(`document.getElementById('fremmed').remove(); { const a = document.createElement('a'); a.href = 'https://example.com/'; a.textContent = 'x'; document.body.append(a); a.click(); } 1`);
   await vent(6000);
   const oppe = prov('dumpsys activity activities').match(/(?:topResumedActivity|mResumedActivity)[^\n]*/)?.[0] ?? '';
   const her = await jsEller('location.href', 'fikk ikke svar');
@@ -308,7 +310,7 @@ await del('Den ekte siden', async () => {
   // En ny fane, som «Gi tilbakemelding» og «Logg inn i en ny fane»
   await js(`window.merke = 'siden under'; 1`);
   await trykkLenke('/melding', '_blank');
-  const fane = await til('den nye fanen er åpen', () => jsEller(`!window.merke && document.readyState === 'complete' && location.pathname`), 40);
+  const fane = await til('den nye fanen er åpen', () => jsEller(`!window.merke && location.protocol === 'https:' && document.readyState === 'complete' && location.pathname`), 40);
   bilde('07c-ny-fane');
   sh('input keyevent 4');
   await til('siden under er tilbake', () => jsEller(`window.merke === 'siden under'`), 15);
@@ -550,7 +552,7 @@ await del('Synfaring: låst, uten nett, og med siden og appen drept', async () =
   bilde('30-siden-har-sporet');
   prov('cmd statusbar expand-notifications');
   await vent(2000);
-  if (!skjerm().some(q => /^stopp$/i.test(q.tekst))) { const v = skjerm().find(q => q.tekst === 'O-kart husker hvor du går'); if (v) sh(`input swipe ${v.x} ${v.y} ${v.x} ${v.y + 500} 300`); await vent(1500); } // varselet er foldet sammen
+  if (!skjerm().some(q => /^stopp$/i.test(q.tekst))) { const v = skjerm().find(q => q.tekst === 'O-kart husker hvor du går'); if (v) sh(`input tap ${Number(/(\d+)x/.exec(sh('wm size'))[1]) - 116} ${v.y + 28}`); await vent(1500); bilde('31-varselet-foldet-ut'); } // varselet er foldet sammen
   await trykk(['Stopp', 'STOPP']);
   prov('cmd statusbar collapse');
   await til('turen er slutt', () => jsEller(`document.title === 'slutt'`), 15);
