@@ -65,11 +65,11 @@ const gaaTil = async (adresse, klar, sekunder = 30) => { await js(`setTimeout(()
 
 // ---------- løperen ----------
 /** Følger punktene i et spor, ett i sekundet. Uten et spor står løperen stille ved starten. */
-const loper = { punkter: LOP[0].punkter, nr: 0, staar: true };
+const loper = { punkter: LOP[0].punkter, nr: 0, staar: true, fart: 1 };
 let feilet = 0;
 setInterval(() => {
   const { punkter } = loper, [, lon, lat] = punkter[Math.min(loper.nr, punkter.length - 1)];
-  if (!loper.staar) loper.nr++;
+  if (!loper.staar) loper.nr += loper.fart;
   execFile('adb', ['-s', 'emulator-5554', 'emu', 'geo', 'fix', String(lon), String(lat), '10', '12'], { timeout: 5000 }, e => { if (e) feilet++; });
 }, 1000).unref();
 const klar = nr => Object.assign(loper, { punkter: LOP[nr].punkter, nr: 0, staar: true });
@@ -267,7 +267,7 @@ await del('Løp 1, skjermen av og dyp hvile', async () => {
   const post = l.filter(q => /signal (post|feil) /.test(q)), sek = q => Number(/sek=([\d.]+)/.exec(q)?.[1]);
   skal('låst, med lavt volum og «Ikke forstyrr», går varslene i alarmkanalen på høyeste volum', post.length === 4 && post.every(q => /volum=100 kanal=alarm/.test(q)) && hoyest === ALARM, `høyest ${hoyest} av ${ALARM}`);
   skal('volumet settes tilbake etterpå', etterpaa === 1, `${etterpaa}`);
-  skal('varselet slutter når løperen er 20 meter videre, eller etter ti sekunder', post.every(q => /slutt=(videre|tid|nytt)/.test(q) && sek(q) <= 11) && post.some(q => /slutt=videre/.test(q)), post.map(q => q.split('kanal=alarm ')[1]).join(' | '));
+  skal('varselet slutter etter omtrent ti sekunder', post.every(q => /slutt=(videre|tid|nytt)/.test(q) && sek(q) <= 11), post.map(q => q.split('kanal=alarm ')[1]).join(' | '));
   skal('GPS-en hadde ingen hull', !t.hull.length && lengst < 6, `${tider.length} målinger, lengst ${lengst} s mellom to`);
   skal('tjenesten slutter når løpet er slutt', !/isForeground=true/.test(prov(`dumpsys activity services ${ID}`)));
   prov('dumpsys deviceidle unforce');
@@ -348,6 +348,7 @@ await del('Løp 3, nettsiden krasjer og appen sveipes bort', async () => {
   await gaaTil(HAV, 'document.documentElement.dataset.klar');
   if (await js(`document.title === 'slutt'`)) await js(`document.querySelector('#igjen').click()`);
   await start();
+  loper.fart = 2; // hen løper fort, omtrent fire meter i sekundet
   const appen = pid(ID), siden = prov('ps -A -o PID,NAME').split('\n').filter(l => /sandboxed_process/.test(l)).map(l => l.trim().split(/\s+/)[0]);
   si(`stopper nettsiden: ${siden.join(' ')}`);
   for (const p of siden) prov(`kill -9 ${p}`);
@@ -370,6 +371,10 @@ await del('Løp 3, nettsiden krasjer og appen sveipes bort', async () => {
   sh('input keyevent 3');
   await skjermAv();
   await til('løpet er slutt', () => tilstand()?.tilstand.slutt, 180);
+  loper.fart = 1;
+  await vent(12_000);
+  const s = logg().filter(q => /signal post /.test(q)).map(q => q.split('signal post ')[1]);
+  skal('varselet slutter når løperen er 20 meter videre', s.some(q => /slutt=videre/.test(q)), s.join(' | '));
   const t = tilstand().tilstand;
   skal('løpet går videre når appen sveipes bort', borte && Object.values(t.tatt).length === 4, `${borte ? 'sveipet bort' : 'fikk ikke sveipet den bort'}, ${Object.values(t.tatt).length} av 4, ${t.hull.length} hull`);
   await skjermPaa();
@@ -403,6 +408,7 @@ await del('Mørk og stor skrift', async () => {
 await del('Innstillingene for varslene', async () => {
   const sist = () => logg().filter(q => q.includes('signal ')).at(-1) ?? '', nye = () => logg().filter(q => q.includes('signal ')).length;
   const knapp = ord => skjerm().find(q => q.tekst === ord), tap = q => sh(`input tap ${q.x} ${q.y}`), valg = () => sh(`am start -W -n ${ID}/${KODE}.Varselvalg`);
+  await vent(12_000); // varselet fra forrige løp er slutt
   prov('cmd media_session volume --stream 3 --set 5');
   prov('cmd media_session volume --stream 4 --set 2');
   valg();

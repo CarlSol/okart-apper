@@ -2,14 +2,17 @@ package no.stromberg.okart.app
 
 import android.app.Activity
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -48,6 +51,19 @@ class Varselvalg : Activity() {
                 i
             }
         })
+        ikonene()
+    }
+
+    /** Klokka og ikonene øverst skal kunne leses på lys bakgrunn. */
+    private fun ikonene() {
+        val lys = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK != Configuration.UI_MODE_NIGHT_YES
+        if (Build.VERSION.SDK_INT >= 30) {
+            val begge = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if (lys) begge else 0, begge)
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = if (lys) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else 0
+        }
     }
 
     private fun tekst(navn: String, storrelse: Float, fet: Boolean = false) = TextView(this).apply { text = ord.gi(navn); textSize = storrelse; if (fet) setTypeface(typeface, Typeface.BOLD); setTextColor(getColor(R.color.tekst)); setLineSpacing(0f, 1.15f) }
@@ -66,6 +82,11 @@ class Varselvalg : Activity() {
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
         if (e.actionMasked == MotionEvent.ACTION_DOWN) motor.stille("trykk")
         return super.dispatchTouchEvent(e)
+    }
+
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        if (e.action == KeyEvent.ACTION_DOWN && (e.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || e.keyCode == KeyEvent.KEYCODE_VOLUME_UP)) motor.stille("lydknapp")
+        return super.dispatchKeyEvent(e)
     }
 
     override fun onStop() {

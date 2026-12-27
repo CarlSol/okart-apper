@@ -147,7 +147,7 @@ class Signal(private val ctx: Context) {
                 for (del in 0 until (v.runde + BIT - 1) / BIT) {
                     if (nr != nummer) break@runde
                     if (del % 2 == 1 && hodetelefoner() != iOret) continue@runde // satt i eller tatt ut nå. Neste runde går riktig vei
-                    if (s != null && s.skruddNed()) {
+                    if (s != null && s.lydknapp()) {
                         stopp("lydknapp")
                         break@runde
                     }
@@ -186,6 +186,7 @@ class Signal(private val ctx: Context) {
             .setBufferSizeInBytes(maxOf(Varsling.HZ * 2 / 5, AudioTrack.getMinBufferSize(Varsling.HZ, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT))).build()
         private var skrevet = 0
         private val volum: Int
+        private val media = lyd.getStreamVolume(AudioManager.STREAM_MUSIC)
 
         init {
             if (alarm) hev()
@@ -197,8 +198,8 @@ class Signal(private val ctx: Context) {
 
         val kommet: Int get() = spor.playbackHeadPosition
 
-        /** Løperen trykket på knappen på siden. Den har samme mening som et trykk. */
-        fun skruddNed() = alarm && lyd.getStreamVolume(AudioManager.STREAM_ALARM) < volum
+        /** Løperen trykket på knappen på siden. Det har samme mening som et trykk på skjermen. De fleste telefoner endrer da medievolumet, også mens en alarm går. */
+        fun lydknapp() = alarm && (lyd.getStreamVolume(AudioManager.STREAM_ALARM) < volum || lyd.getStreamVolume(AudioManager.STREAM_MUSIC) != media)
 
         private fun demping(): Float {
             val m = AudioManager.STREAM_MUSIC
