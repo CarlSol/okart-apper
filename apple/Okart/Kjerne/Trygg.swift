@@ -67,7 +67,7 @@ final class Trygg {
     private var okt: Okt?
     private var ko: [Int64: Melding] = [:]
     private var slutt: Json?
-    private var sluttTelefon: String? // bare i minnet
+    private var sluttTelefon: String? // bare i minnet, og borte med resten etter ti minutter
 
     // Kallet som er på vei
     private var underveis: Underveis?
@@ -386,7 +386,7 @@ final class Trygg {
     private func avslutt(_ grunn: String) {
         guard let o = okt else { return }
         let g = Trygg.GRUNNER.contains(grunn) ? grunn : "gammel", s = Json.objekt([.init(navn: "grunn", verdi: .tekst(g)), .init(navn: "tid", verdi: .nr(klokke.naa()))])
-        sluttTelefon = o.svar.ordet("telefon")
+        sluttTelefon = ["nei", "fjernet"].contains(g) ? o.svar.ordet("telefon") : nil // da må barnet kunne ringe. Ellers trengs det ikke lenger
         slutt = s
         okt = nil
         ko = [:]
@@ -464,16 +464,16 @@ extension Json {
 }
 
 extension Ord {
-    /// Tittel og tekst til varselet og skjermen. navnene: navnene på foresatte er med. De skal ikke stå på en låst skjerm.
-    func trygg(_ t: Json, navnene: Bool = false) -> (tittel: String, tekst: String) {
+    /// Tittel og tekst til varselet og skjermen. skjermen: med navnene på foresatte, som ikke skal stå på en låst telefon, og med det som hører til knappene.
+    func trygg(_ t: Json, skjermen: Bool = false) -> (tittel: String, tekst: String) {
         let ser = (t["ser"]?.somListe ?? []).compactMap { v -> String? in if case .tekst(let s) = v { return s } else { return nil } }
-        let hvem = ser.isEmpty ? nil : !navnene ? gi("trygg_foresatte") : ser.count == 1 ? ser[0] : ser.dropLast().joined(separator: ", ") + " og " + ser[ser.count - 1]
+        let hvem = ser.isEmpty ? nil : !skjermen ? gi("trygg_foresatte") : ser.count == 1 ? ser[0] : ser.dropLast().joined(separator: ", ") + " og " + ser[ser.count - 1]
         let hva = t.ordet("hva") ?? "", kontakt = t.erSann("kontakt"), av = t.ordet("gps") == "av"
         if hva == "slutt" {
             let g = t.ordet("grunn").map { ["nei", "fjernet"].contains($0) ? $0 : "ferdig" } ?? "ferdig"
             return (gi("trygg_\(g)"), gi("trygg_\(g)_tekst"))
         }
-        if let hjelp = t.ordet("hjelp") { return (gi("trygg_hjelp_\(hjelp)"), gi(hjelp == "ikke" && t.ordet("telefon") != nil ? "trygg_bli_ring" : "trygg_bli")) } // uten et nummer kan ikke barnet ringe
+        if let hjelp = t.ordet("hjelp") { return (gi("trygg_hjelp_\(hjelp)"), gi(hjelp == "ikke" && skjermen && t.ordet("telefon") != nil ? "trygg_ikke_tekst" : "trygg_bli")) } // «Ring treneren» står bare der knappen er
         if hva == "hvil" { return (gi("trygg_inne"), gi("trygg_inne_tekst")) }
         if hva == "vent" { return (gi("trygg_navn", ["navn": t.ordet("navn") ?? ""]), gi(av ? "trygg_av" : kontakt ? "trygg_navn_tekst" : "trygg_vent_borte")) }
         if !kontakt { return (gi("trygg_borte"), gi("trygg_ser_ikke")) }

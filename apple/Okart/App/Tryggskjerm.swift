@@ -56,7 +56,7 @@ final class Tryggskjerm: UIView {
     required init?(coder: NSCoder) { nil }
 
     func vis(_ t: Json) {
-        let v = ord.trygg(t, navnene: true), hva = t.ordet("hva"), rop = t.ordet("hjelp"), kontakt = t.erSann("kontakt")
+        let v = ord.trygg(t, skjermen: true), hva = t.ordet("hva"), rop = t.ordet("hjelp"), kontakt = t.erSann("kontakt")
         let usikkert = !kontakt || !t.erSann("nytt") || t.ordet("gps") == "av" || (t["folger"]?.somHeltall ?? 0) == 0
         let (bak, foran): (UIColor, UIColor) = {
             switch rop {
@@ -92,12 +92,11 @@ final class Tryggskjerm: UIView {
     /// Må holdes inne i to sekunder, så den ikke trykkes i lomma. Tiden går også når animasjoner er slått av på telefonen.
     private final class Holdeknapp: UIControl {
         static let ROD = Tryggskjerm.farge(0xb3130f)
-        private static let HOLD = 2.0
         private let gjor: () -> Void
         private let fyll = UIView()
-        private var fra: TimeInterval?
+        private var hold: Hold?
         private var klokke: Timer?
-        var holder: Bool { fra != nil }
+        var holder: Bool { hold != nil }
 
         init(_ tittel: String, _ under: String, _ gjor: @escaping () -> Void) {
             self.gjor = gjor
@@ -130,24 +129,24 @@ final class Tryggskjerm: UIView {
         required init?(coder: NSCoder) { nil }
 
         private func trykkes() {
-            fra = ProcessInfo.processInfo.systemUptime
+            hold = Hold(ProcessInfo.processInfo.systemUptime)
             klokke?.invalidate()
             let t = Timer(timeInterval: 0.03, repeats: true) { [weak self] _ in self?.gaar() }
             RunLoop.main.add(t, forMode: .common)
             klokke = t
+            if Krok.har("travel") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { Thread.sleep(forTimeInterval: 4) } } // prøven av en treg telefon
         }
 
         private func gaar() {
-            guard let fra else { return }
-            let del = (ProcessInfo.processInfo.systemUptime - fra) / Holdeknapp.HOLD
-            fyll.frame = CGRect(x: 0, y: 0, width: bounds.width * min(1, del), height: bounds.height)
-            if del < 1 { return }
+            guard let ferdig = hold?.gaar(ProcessInfo.processInfo.systemUptime) else { return }
+            fyll.frame = CGRect(x: 0, y: 0, width: bounds.width * (hold?.del ?? 0), height: bounds.height)
+            if !ferdig { return }
             slippes()
             gjor()
         }
 
         func slippes() {
-            fra = nil
+            hold = nil
             klokke?.invalidate()
             klokke = nil
             fyll.frame = .zero

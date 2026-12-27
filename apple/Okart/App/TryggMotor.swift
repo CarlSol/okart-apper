@@ -139,6 +139,7 @@ final class TryggMotor: TryggVerden {
         stans()
         skalKjennes = false
         let v = ord.trygg(trygg.tilstand())
+        ko.asyncAfter(deadline: .now() + .milliseconds(Int(Trygg.SLUTT_SYNES) + 1000)) { [weak self] in self?.trygg.tikk() } // tar bort grunnen og nummeret
         DispatchQueue.main.async { [self] in
             // Når GPS-en slippes, setter telefonen appen på vent. Varselet må fram først
             var jobb = UIBackgroundTaskIdentifier.invalid

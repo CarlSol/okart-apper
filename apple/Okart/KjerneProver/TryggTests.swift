@@ -515,6 +515,7 @@ final class TryggTests: XCTestCase {
         gaa(11 * 60 + 5)
         XCTAssertEqual(stand("hva"), "slutt", "Uten nett slutter den av seg selv når barnet er inne")
         XCTAssertEqual(v.slutt, ["ferdig"])
+        XCTAssertNil(stand("telefon"), "Nummeret til treneren er slettet når treningen er slutt")
     }
 
     func testNeiFraForesatteMidtIStopperSendingenInnenEttMinuttOgSletterAlt() {
@@ -532,11 +533,13 @@ final class TryggTests: XCTestCase {
         XCTAssertNil(innhold("slutt").range(of: "Ulv|Far|Gul|65\\.|b7-|\\+47", options: .regularExpression))
         XCTAssertEqual(v.leter, .av)
         for felt in ["barn", "billett", "navn"] { XCTAssertNil(stand(felt)) }
+        XCTAssertNotNil(stand("telefon"), "Barnet må kunne ringe treneren rett etter et nei")
         v.sendt = []
         gaa(120)
         XCTAssertEqual(v.sendt.count, 0, "Ingenting sendes etterpå")
         begynn()
         XCTAssertEqual(stand("hva"), "slutt")
+        XCTAssertNil(stand("telefon"), "Nummeret ligger aldri på telefonen etterpå")
         v.ekte += 11 * 60_000
         v.trygg.tikk()
         XCTAssertEqual(stand("hva"), "kode")
@@ -652,6 +655,36 @@ final class TryggTests: XCTestCase {
         }
     }
 
+    // ---------- hjelpeknappen ----------
+    /// Holder fingeren nede så lenge. Appen ser etter hvert 30. millisekund, unntatt i oppholdene [fra, til]. Et slipp i et opphold blir først lest 50 ms etter at appen går igjen.
+    private func holder(_ sekunder: Double, _ opphold: [(Double, Double)] = []) -> Bool {
+        var h = Hold(100), t = 0.0
+        while t < 20 {
+            t += 0.03
+            var slippet = sekunder
+            for (fra, til) in opphold {
+                if t > fra, t < til { t = til }
+                if sekunder >= fra, sekunder <= til { slippet = til + 0.05 }
+            }
+            if t >= slippet { return false }
+            if h.gaar(100 + t) { return true }
+        }
+        return false
+    }
+
+    func testEtKortTrykkErAldriEtRopOmHjelp() {
+        XCTAssertTrue(holder(2.2))
+        XCTAssertFalse(holder(1.9))
+        for slapp in stride(from: 0.05, to: 1.98, by: 0.05) {
+            XCTAssertFalse(holder(slapp), "\(slapp)")
+            for stille in [0.2, 0.5, 2, 8] {
+                for foer in [0.0, 0.03, 0.1, 0.5] { XCTAssertFalse(holder(slapp, [(max(0, slapp - foer), slapp + stille)]), "Slapp etter \(slapp) s, mens appen sto stille i \(stille) s") }
+            }
+        }
+        XCTAssertTrue(holder(9, [(0.5, 3)]), "Den som fortsatt holder, får hjelp")
+        XCTAssertTrue(holder(9, [(1.9, 5)]))
+    }
+
     // ---------- ordene ----------
     /// Orienteringsløpere i Norge bruker ikke fløyte.
     func testIngenTekstNevnerFloyte() throws {
@@ -661,7 +694,7 @@ final class TryggTests: XCTestCase {
     func testSkjermenOgVarseletSierBareDetViVet() throws {
         let ord = Ord(try lesTekst("felles/tekster/nb.json"))
         func tittel() -> String { ord.trygg(v.trygg.tilstand()).tittel }
-        func tekst(_ navnene: Bool = false) -> String { ord.trygg(v.trygg.tilstand(), navnene: navnene).tekst }
+        func tekst(_ skjermen: Bool = false) -> String { ord.trygg(v.trygg.tilstand(), skjermen: skjermen).tekst }
         XCTAssertNil(bli())
         gaa(1)
         XCTAssertEqual(tittel(), "Denne telefonen heter Gul 3")
@@ -682,8 +715,9 @@ final class TryggTests: XCTestCase {
         XCTAssertEqual(tittel(), "Ikke kontakt")
         try v.trygg.hjelp()
         svarene()
-        XCTAssertEqual([tittel(), tekst()], ["Ikke sendt", "Bli der du er. Ring treneren."])
-        XCTAssertEqual(ord.trygg(v.trygg.tilstand().byttet("telefon", .null)).tekst, "Bli der du er.", "Uten et nummer kan ikke barnet ringe")
+        XCTAssertEqual([tittel(), tekst(true)], ["Ikke sendt", "Bli der du er. Ring treneren."])
+        XCTAssertEqual(tekst(), "Bli der du er.", "Knappen er ikke på låst skjerm")
+        XCTAssertEqual(ord.trygg(v.trygg.tilstand().byttet("telefon", .null), skjermen: true).tekst, "Bli der du er.", "Uten et nummer kan ikke barnet ringe")
         v.nett = "ja"
         gaa(6)
         XCTAssertEqual([tittel(), tekst()], ["Sendt", "Bli der du er."])
