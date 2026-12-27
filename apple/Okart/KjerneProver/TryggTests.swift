@@ -533,13 +533,12 @@ final class TryggTests: XCTestCase {
         XCTAssertNil(innhold("slutt").range(of: "Ulv|Far|Gul|65\\.|b7-|\\+47", options: .regularExpression))
         XCTAssertEqual(v.leter, .av)
         for felt in ["barn", "billett", "navn"] { XCTAssertNil(stand(felt)) }
-        XCTAssertNotNil(stand("telefon"), "Barnet må kunne ringe treneren rett etter et nei")
+        XCTAssertNil(stand("telefon"), "Nummeret til treneren er slettet med en gang")
         v.sendt = []
         gaa(120)
         XCTAssertEqual(v.sendt.count, 0, "Ingenting sendes etterpå")
         begynn()
         XCTAssertEqual(stand("hva"), "slutt")
-        XCTAssertNil(stand("telefon"), "Nummeret ligger aldri på telefonen etterpå")
         v.ekte += 11 * 60_000
         v.trygg.tikk()
         XCTAssertEqual(stand("hva"), "kode")

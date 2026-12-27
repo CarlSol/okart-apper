@@ -95,7 +95,7 @@ final class Tryggskjerm: UIView {
         sett(merk, rop == "ikke" ? ord.gi("trygg_prover") : rop == "sendt" ? ord.gi("trygg_ikke_sett") : "")
         if ny, window != nil { UIAccessibility.post(notification: .announcement, argument: "\(v.0). \(v.1)") }
         nummer = t.ordet("telefon")
-        ringer.isHidden = nummer == nil || !(rop != nil || !kontakt && hva != "slutt" || ["nei", "fjernet"].contains(t.ordet("grunn")))
+        ringer.isHidden = nummer == nil || !(rop != nil || !kontakt) // er treningen slutt, er nummeret slettet
         let ute = hva == "send" && rop == nil
         if !ute { knapp.stopp() }
         knapp.isHidden = !ute

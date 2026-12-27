@@ -68,7 +68,6 @@ final class Trygg {
     private var okt: Okt?
     private var ko: [Int64: Melding] = [:]
     private var slutt: Json?
-    private var sluttTelefon: String? // bare i minnet, og borte med resten etter ti minutter
 
     // Kallet som er på vei
     private var underveis: Underveis?
@@ -140,7 +139,6 @@ final class Trygg {
         ko = [:]
         lager.slettAlt(nil)
         slutt = nil
-        sluttTelefon = nil
         feilet = false
         sistLaget = klokke.naa()
         okt = Okt(billett: billett, svar: s)
@@ -178,7 +176,6 @@ final class Trygg {
     func lukk() {
         if okt != nil { return }
         slutt = nil
-        sluttTelefon = nil
         lager.slettAlt(nil)
     }
 
@@ -386,9 +383,8 @@ final class Trygg {
     }
 
     private func avslutt(_ grunn: String) {
-        guard let o = okt else { return }
+        guard okt != nil else { return }
         let g = Trygg.GRUNNER.contains(grunn) ? grunn : "gammel", s = Json.objekt([.init(navn: "grunn", verdi: .tekst(g)), .init(navn: "tid", verdi: .nr(klokke.naa()))])
-        sluttTelefon = ["nei", "fjernet"].contains(g) ? o.svar.ordet("telefon") : nil // da må barnet kunne ringe. Ellers trengs det ikke lenger
         slutt = s
         okt = nil
         ko = [:]
@@ -424,7 +420,7 @@ final class Trygg {
             .init(navn: "folger", verdi: .nr(s?["folger"]?.somHeltall ?? 0)),
             .init(navn: "ser", verdi: .liste(s?["ser"]?.somListe ?? [])),
             .init(navn: "hjelp", verdi: ord(ropet(naa))),
-            .init(navn: "telefon", verdi: ord(s?.ordet("telefon") ?? sluttTelefon)),
+            .init(navn: "telefon", verdi: ord(s?.ordet("telefon"))),
             .init(navn: "kart", verdi: .bool(kart)),
             .init(navn: "kontakt", verdi: .bool(okt.map { naa - $0.sistSvar < Trygg.KONTAKT } ?? false)),
             .init(navn: "nytt", verdi: .bool(okt != nil && naa - sistSted < Trygg.NYTT)),
