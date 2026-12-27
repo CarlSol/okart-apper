@@ -141,4 +141,21 @@ class TurerTest {
         verden.klokke += Turer.BEHOLD + 1000
         assertEquals(0, turer().alle().size)
     }
+
+    /** Svarene skal ha de samme feltene som eksemplene nettsiden prøves mot. */
+    @Test
+    fun `svarene ligner eksemplene i avtalen`() {
+        val alle = JSONObject(File("../../felles/bro/logg.json").readText()).getJSONArray("kall")
+        val t = turer()
+        for (i in 0 until alle.length()) {
+            val k = alle.getJSONObject(i)
+            val svar = t.kall(k.getString("hva"), JSONObject(k.getJSONObject("send").getJSONObject("data").toString()))
+            when (val skal = k.getJSONObject("svar").get("data")) {
+                is JSONObject -> assertEquals(k.getString("hva"), skal.keys().asSequence().toSet(), (svar as JSONObject).keys().asSequence().toSet())
+                is JSONArray -> assertEquals(skal.getJSONArray(0).length(), (svar as JSONArray).getJSONArray(0).length())
+                else -> assertNull(k.getString("hva"), svar)
+            }
+            if (i == 0) t.gaa(12)
+        }
+    }
 }

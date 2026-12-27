@@ -261,6 +261,6 @@ class LopeneTest {
 
     @Test
     fun `appen sier at den kan alt i eksemplet`() {
-        assertEquals(kall("app.hei").getJSONObject("svar").getJSONObject("data").getJSONObject("kan").navn() + "trygg", Bro.KAN.toSet()) // trygg er forklart i felles/trygg
+        assertEquals(kall("app.hei").getJSONObject("svar").getJSONObject("data").getJSONObject("kan").navn() + "trygg" + "logg", Bro.KAN.toSet()) // trygg er forklart i felles/trygg, og logg i logg.json
     }
 }
