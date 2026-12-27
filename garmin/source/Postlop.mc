@@ -390,6 +390,7 @@ class Postlop {
     var slutt as Number?;
     var hull as Array<Number>; // [fra, til, fra, til, …]
     var hjelp as Array<Number>; // når løperen brukte «Her er jeg». Settes av skjermen, og står i resultatet
+    var vei as Array<Number>; // og når hun fikk vist veien tilbake
     private var _p as Pakke;
     private var _r as Regler;
     private var _naer as Naer;
@@ -408,6 +409,7 @@ class Postlop {
         feil = fyll(n, -1);
         hull = [] as Array<Number>;
         hjelp = [] as Array<Number>;
+        vei = [] as Array<Number>;
         _tak = new [n] as Array<Float>;
         for (var i = 0; i < n; i++) {
             _tak[i] = -1.0;
@@ -571,7 +573,7 @@ class Postlop {
 
     //! Det som må lagres for å fortsette etter at appen har stoppet. Kan legges rett i Storage
     function tilstand() as Array {
-        return [start, slutt, maate, tid, avstand, feil, hull, hjelp];
+        return [start, slutt, maate, tid, avstand, feil, hull, hjelp, vei];
     }
 
     //! Fortsetter der tilstand() ble lagret. Løypa må være den samme
@@ -584,6 +586,9 @@ class Postlop {
         feil = t[5] as Array<Number>;
         hull = t[6] as Array<Number>;
         hjelp = t[7] as Array<Number>;
+        if (t.size() > 8) { // de første utgavene hadde ikke denne
+            vei = t[8] as Array<Number>;
+        }
         var s = start;
         _fra = s == null ? 0 : s;
         for (var i = 0; i < maate.size(); i++) {
@@ -607,31 +612,27 @@ class Postlop {
             return ut;
         }
         var forrige = s;
-        var i = nesteRad(INGEN_POST);
-        while (i != INGEN_POST) {
+        var rad = [] as Array<Number>; // sorteres mens den fylles. Å lete etter den neste hver gang tok så lang tid med 60 poster at klokka stoppet appen
+        for (var k = 0; k < maate.size(); k++) {
+            if (_p.slag[k] == SLAG_START || (_p.slag[k] == SLAG_MAAL && !tatt(k))) {
+                continue;
+            }
+            rad.add(k);
+            for (var n = rad.size() - 1; n > 0 && foer(k, rad[n - 1]); n--) {
+                rad[n] = rad[n - 1];
+                rad[n - 1] = k;
+            }
+        }
+        for (var n = 0; n < rad.size(); n++) {
+            var i = rad[n];
             if (tatt(i)) {
                 ut.add([i, tid[i] - forrige, tid[i] - s]);
                 forrige = tid[i];
             } else {
                 ut.add([i, -1, -1]);
             }
-            i = nesteRad(i);
         }
         return ut;
-    }
-
-    //! Raden som kommer etter post i i resultatet
-    private function nesteRad(i as Number) as Number {
-        var best = INGEN_POST;
-        for (var k = 0; k < maate.size(); k++) {
-            if (_p.slag[k] == SLAG_START || (_p.slag[k] == SLAG_MAAL && !tatt(k))) {
-                continue;
-            }
-            if ((i == INGEN_POST || foer(i, k)) && (best == INGEN_POST || foer(k, best))) {
-                best = k;
-            }
-        }
-        return best;
     }
 
     private function foer(i as Number, k as Number) as Boolean {

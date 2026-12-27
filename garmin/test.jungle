@@ -1,0 +1,5 @@
+# Enhetsprøvene, med hele fasiten som ressurser
+project.manifest = manifest.xml
+base.sourcePath = source;test;ut/fasit
+base.resourcePath = resources;ut/fasit
+base.excludeAnnotations = prove
