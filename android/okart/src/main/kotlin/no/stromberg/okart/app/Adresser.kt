@@ -15,9 +15,10 @@ enum class Vei {
 /** Skjermen på telefonen til et barn på Trygg trening. Er delen av på tjeneren, finnes ikke siden. Utgaven til Google Play viser den aldri i appen. */
 const val TRYGG = "/trygg/barn"
 
-private val HER = Regex("/(vis|inn|konto|slett|vilkar|personvern|manual|forside|flyttet|trygg/barn)?(\\.html)?")
+/** Løpene og innloggingen ligger i appen, og ikke i nettleseren. Derfor må alt en løper trenger, vises her. */
+private val HER = Regex("/(vis|ruter|inn|konto|slett|melding|vilkar|personvern|manual|hjelp|endringer|forside|flyttet|trygg/barn)?(\\.html)?")
 private val NUMMER = Regex("tel:\\+?[0-9 ]{3,20}")
-private val HER_UNDER = Regex("/(manual|forside)/.*")
+private val HER_UNDER = Regex("/(manual|forside|endringer)/.*")
 private val INNLOGGING = Regex("/(logginn|inn/(google|microsoft)(/.*)?)")
 private val UUID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 private val STI = Regex("/vis\\?[^#\\s\\\\]{1,600}")
@@ -37,7 +38,7 @@ fun vei(url: String, prove: Boolean = false): Vei {
             INNLOGGING.matches(sti) -> Vei.INNLOGGING
             sti.removeSuffix(".html") == TRYGG && !BuildConfig.TRYGG -> Vei.UT
             HER.matches(sti) || HER_UNDER.matches(sti) || (prove && sti.startsWith("/bro/")) -> Vei.HER
-            else -> Vei.UT // tegning, utskrift og resten er laget for en større skjerm
+            else -> Vei.UT // tegning og utskrift er laget for en større skjerm, og nettvisningen kan ikke skrive ut
         }
     }
     if (NUMMER.matches(url)) return Vei.RING

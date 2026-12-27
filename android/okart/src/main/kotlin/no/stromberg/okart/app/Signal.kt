@@ -99,7 +99,7 @@ class Signal(private val ctx: Context) {
     fun senk() {
         val v = try { if (foer.exists()) foer.readText().toIntOrNull() else return } catch (e: IOException) { null }
         if (v != null) still(v)
-        foer.delete()
+        if (v == null || lyd.getStreamVolume(AudioManager.STREAM_ALARM) == v) foer.delete() // slår løperen på helt stille «Ikke forstyrr» midt i, tar ikke telefonen imot. Da prøver vi igjen neste gang
     }
 
     /** Alarmen til et vanlig volum, når den er lavere. Med hodetelefoner røres den ikke. */
@@ -133,8 +133,11 @@ class Signal(private val ctx: Context) {
     // ---------- selve varselet ----------
     enum class Bare { LYD, RISTING }
 
-    /** svar får vite om lyden går og kan høres, når det har vart i et øyeblikk. bare: spill bare lyden, eller bare ristingen. */
-    fun spill(nr: Int, navn: String, enRunde: Boolean = false, bare: Bare? = null, svar: (Boolean) -> Unit = {}) {
+    /** Så mange ms etter at varselet begynte, kommer det én gang til. null når det bare kommer én gang. */
+    fun igjen(navn: String): Long? = alle.getValue("kraftig").getValue(navn).igjen?.toLong()
+
+    /** svar får vite om lyden går og kan høres, når det har vart i et øyeblikk. bare: spill bare lyden, eller bare ristingen. igjen: det kommer for andre gang. */
+    fun spill(nr: Int, navn: String, enRunde: Boolean = false, bare: Bare? = null, igjen: Boolean = false, svar: (Boolean) -> Unit = {}) {
         if (nr != nummer) return svar(false)
         val valg = valg
         val v = alle.getValue("kraftig").getValue(navn)
@@ -165,7 +168,7 @@ class Signal(private val ctx: Context) {
                     kanal = if (s.alarm) "alarm" else "hode"
                     volum = prosent(if (s.alarm) AudioManager.STREAM_ALARM else AudioManager.STREAM_MUSIC)
                 }
-                if (monster != null && (r == 0 || valg.risting.gjenta) && rist(monster, valg.risting.kraft)) ristet = true
+                if (monster != null && (r == 0 && !igjen || valg.risting.gjenta) && rist(monster, valg.risting.kraft)) ristet = true
                 val lyden = if (s == null) null else bolge(navn, iOret)
                 for (del in 0 until (v.runde + BIT - 1) / BIT) {
                     if (nr != nummer) break@runde

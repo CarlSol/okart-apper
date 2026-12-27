@@ -47,7 +47,8 @@ class Motor private constructor(private val ctx: Context) : Verden {
     var skjerm: Messenger? = null
 
     private var siste: Location? = null
-    private var varsletVed: Location? = null // der løperen var da varselet begynte
+    private val videre = Videre()
+    private var gjelder: String? = null // varselet om en post, til løperen er videre eller har trykket
     private var prove = false // det som spilles, er bare en prøve
 
     init {
@@ -103,19 +104,47 @@ class Motor private constructor(private val ctx: Context) : Verden {
 
     override fun signal(navn: String) {
         prove = false
-        varsletVed = if (navn == "post" || navn == "feil") siste else null
+        glemPosten()
         begynn(navn)
+        if (hjelper || navn != "post" && navn != "feil") return
+        videre.begynn()
+        gjelder = navn
+        passPaa()
+        signal.igjen(navn)?.let { haand.postDelayed(enTil, it) }
+    }
+
+    /** Varselet slutter når løperen er på vei videre. Posisjonen kommer én gang i sekundet, så vi regner ut når det er. */
+    private fun passPaa() {
+        haand.removeCallbacks(forbi)
+        videre.igjen(SystemClock.elapsedRealtime())?.let { haand.postDelayed(forbi, it) }
+    }
+
+    private val forbi = Runnable {
+        glemPosten()
+        signal.stopp("videre")
+    }
+
+    /** Én gang til, og aldri mer. Riktig post bare når løperen står der, og feil post når hen fortsatt er i nærheten. */
+    private val enTil = Runnable {
+        val navn = gjelder ?: return@Runnable
+        if (if (navn == "post") videre.staar() else (videre.igjen(SystemClock.elapsedRealtime()) ?: 0) > 1000) begynn(navn, igjen = true) else glemPosten()
+    }
+
+    private fun glemPosten() {
+        gjelder = null
+        haand.removeCallbacks(forbi)
+        haand.removeCallbacks(enTil)
     }
 
     private var hjelper = false // et barn holder inne hjelpeknappen, eller hører svaret
 
-    private fun begynn(navn: String, enRunde: Boolean = false, bare: Signal.Bare? = null, svar: (Boolean) -> Unit = {}) {
+    private fun begynn(navn: String, enRunde: Boolean = false, bare: Signal.Bare? = null, igjen: Boolean = false, svar: (Boolean) -> Unit = {}) {
         if (hjelper) { // hjelpen går foran. Posten er tatt som vanlig, og står i løpet
             Log.i("okart", "signal $navn dempet=hjelp")
             return svar(false)
         }
         val nr = signal.ny()
-        lyd.post { signal.spill(nr, navn, enRunde, bare, svar) }
+        lyd.post { signal.spill(nr, navn, enRunde, bare, igjen, svar) }
         try {
             skjerm?.send(Message.obtain(null, VARSLER)) // så et trykk på skjermen stopper det
         } catch (e: RemoteException) {
@@ -127,8 +156,8 @@ class Motor private constructor(private val ctx: Context) : Verden {
     fun prov(navn: String, enRunde: Boolean = false, bare: Signal.Bare? = null, svar: (Boolean) -> Unit = {}) {
         haand.post {
             prove = true
-            varsletVed = null
-            begynn(navn, enRunde, bare, svar)
+            glemPosten()
+            begynn(navn, enRunde, bare, svar = svar)
         }
     }
 
@@ -139,7 +168,7 @@ class Motor private constructor(private val ctx: Context) : Verden {
             if (ms <= 0 || !hev) hjelpSlutt.run()
             if (ms <= 0) return@post
             hjelper = true
-            varsletVed = null
+            glemPosten()
             signal.stopp("hjelp")
             if (hev) lyd.post { signal.hevTilVanlig() }
             haand.postDelayed(hjelpSlutt, ms)
@@ -155,7 +184,7 @@ class Motor private constructor(private val ctx: Context) : Verden {
     fun stille(grunn: String, bareProve: Boolean = false) {
         haand.post {
             if (bareProve && !prove) return@post
-            varsletVed = null
+            glemPosten()
             signal.stopp(grunn)
         }
     }
@@ -197,12 +226,8 @@ class Motor private constructor(private val ctx: Context) : Verden {
     private val mottar = object : LocationListener {
         override fun onLocationChanged(l: Location) {
             siste = l
-            varsletVed?.let {
-                if (l.distanceTo(it) > VIDERE) {
-                    varsletVed = null
-                    signal.stopp("videre")
-                }
-            }
+            videre.sted(l.longitude, l.latitude, l.elapsedRealtimeNanos / 1_000_000)
+            if (gjelder != null) passPaa()
             lopene.sted(l.longitude, l.latitude, if (l.hasAccuracy()) l.accuracy.toDouble() else Double.NaN, l.elapsedRealtimeNanos / 1_000_000 + forskjell)
         }
 
@@ -278,7 +303,6 @@ class Motor private constructor(private val ctx: Context) : Verden {
         private const val POST = "post"
         private const val LOPET = 1
         const val BESKJED = 2
-        private const val VIDERE = 20f // meter
 
         /** Til skjermen: et varsel begynner nå. */
         const val VARSLER = 1

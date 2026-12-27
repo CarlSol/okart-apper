@@ -9,7 +9,7 @@ import org.junit.Test
 class AdresserTest {
     @Test
     fun `bare vår egen adresse vises i appen`() {
-        for (sti in listOf("", "/", "/vis?k=12&l=3#samle", "/inn", "/inn#kode", "/inn.html", "/konto", "/konto#slett", "/slett", "/slett.html", "/vilkar?til=%2F", "/personvern", "/manual", "/manual/bilder/1.webp", "/forside")) assertEquals(sti, Vei.HER, vei(VAAR + sti))
+        for (sti in listOf("", "/", "/vis?k=12&l=3#samle", "/inn", "/inn#kode", "/inn.html", "/konto", "/vilkar?til=%2F", "/personvern", "/manual", "/manual/bilder/1.webp", "/forside", "/ruter?k=12&l=3#lop=3f0c8a52", "/ruter", "/endringer", "/endringer/bilder/1.webp", "/melding?side=%2Fvis&k=12", "/slett", "/slett.html", "/konto#slett", "/hjelp")) assertEquals(sti, Vei.HER, vei(VAAR + sti))
         for (sti in listOf("/trygg/barn", "/trygg/barn#135790", "/trygg/barn.html")) assertEquals(sti, if (BuildConfig.TRYGG) Vei.HER else Vei.UT, vei(VAAR + sti))
         val fremmede = listOf(
             "https://omap.stromberg.no.eksempel.no/", VAAR + "@" + "eksempel.no/", "https://omap.stromberg.no:8443/", "https://eksempel.no/https://omap.stromberg.no/", "https://o-kart.stromberg.no/",
@@ -35,7 +35,7 @@ class AdresserTest {
 
     @Test
     fun `sidene for større skjermer og for innlogging hos andre`() {
-        for (sti in listOf("/rediger?k=1", "/loyper?k=1&skriv=1", "/skriv-ut", "/nytt", "/styring", "/api/kart", "/bro/prove/", "/visning", "/slette", "/slett/alt", "/trygg/trener", "/trygg/", "/ja")) assertEquals(sti, Vei.UT, vei(VAAR + sti))
+        for (sti in listOf("/rediger?k=1", "/loyper?k=1&skriv=1", "/skriv-ut", "/nytt", "/styring", "/api/kart", "/bro/prove/", "/visning", "/ruterne", "/ruter/ruter.js", "/meldinger", "/slette", "/slett/alt", "/trygg/trener", "/trygg/", "/ja")) assertEquals(sti, Vei.UT, vei(VAAR + sti))
         for (sti in listOf("/inn/google?til=%2F", "/inn/microsoft", "/inn/google/svar?code=x", "/logginn?til=%2F")) assertEquals(sti, Vei.INNLOGGING, vei(VAAR + sti))
         assertEquals(Vei.HER, vei("$VAAR/bro/prove/", prove = true))
     }
