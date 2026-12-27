@@ -329,7 +329,7 @@ function tilbake(logg as Test.Logger) as Boolean {
     return ok;
 }
 
-//! Klokka tar høyst åtte deler i en risting. Alle varslene er forskjellige, og riktig post har nesten ingen pauser mens feil post har lange
+//! Klokka tar høyst åtte deler i en risting. Alle varslene er forskjellige, og riktig post er ferdig på tre sekunder, nesten uten pauser
 (:test)
 function varslene(logg as Test.Logger) as Boolean {
     var tone = Storage.getValue("tone");
@@ -351,16 +351,13 @@ function varslene(logg as Test.Logger) as Boolean {
         for (var i = 0; i < m.size(); i += 2) {
             paa += m[i];
         }
-        var runder = (Varsel.LENGE + Varsel.hver(Varsel.POST)) / Varsel.hver(Varsel.POST);
-        logg.debug("riktig post " + (valg + 1) + ": " + runder + " runder, " + runder * Varsel.hver(Varsel.POST) + " ms, rister " + 100 * paa / Varsel.lengde(m) + " %");
-        ok = ok && paa * 100 / Varsel.lengde(m) >= 75 && Varsel.hver(Varsel.POST) == Varsel.lengde(m) && runder * Varsel.hver(Varsel.POST) <= 11500;
+        ok = ok && paa * 100 / Varsel.lengde(m) >= 75 && Varsel.lengde(m) * Varsel.POSTBITER[valg] <= 3000 && Varsel.lengde(Varsel.PIP[Varsel.POST]) > 0;
     }
-    ok = ok && Varsel.FEIL_HVER - Varsel.lengde(Varsel.RIST[Varsel.FEIL]) >= 1500 && Varsel.hver(Varsel.GPS) == 0;
     Varsel.settTone(3); // den som har valgt selv, beholder valget
     Varsel._rolig = null;
     ok = ok && Varsel.tone() == 3 && Varsel.postrist() == Varsel.POSTRIST.size() - 1;
     Varsel.settRolig(true);
-    ok = ok && Varsel.rolig() && Varsel.hver(Varsel.POST) == 0 && Varsel.monster(Varsel.POST).size() == 3;
+    ok = ok && Varsel.rolig() && Varsel.monster(Varsel.POST).size() == 3;
     Varsel.settRolig(false);
     Storage.setValue("tone", tone);
     Storage.setValue("rist", rist);

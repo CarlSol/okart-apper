@@ -156,11 +156,16 @@ class Klokke {
     private var _nord as Float = 0.0; // nord på kartet er dit kompassnåla peker. Dette er hvor mye det er til siden for det GPS-en kaller nord
     private var _veikart as Utsnitt? = null;
     private var _varslet as Number = 0;
-    private var _igjenHva as Number = -1; // varselet som gjentas til løperen har merket det
-    private var _igjenTid as Timer.Timer = new Timer.Timer(); // egen, for et sekund fra eller til ville gitt pauser i ristingen
-    private var _igjenGaatt as Number = 0;
-    private var _igjenX as Float = 0.0;
-    private var _igjenY as Float = 0.0;
+    private var _varsel as Number = -1; // varselet som går i biter, eller kan komme igjen
+    private var _varselTid as Timer.Timer = new Timer.Timer(); // egen, for et sekund fra eller til ville gitt pauser i ristingen
+    private var _varselBit as Number = 0;
+    private var _varselRunde as Number = 0;
+    private var _varselRist as Number = 0; // plassen i Varsel.POSTRIST
+    private var _varselX as Float = 0.0;
+    private var _varselY as Float = 0.0;
+    private var _varselProve as Boolean = false; // løperen prøver det i innstillingene
+    private var _varselLyd as Boolean = true;
+    private var _fart as Fart = new Fart();
     var spiller as Number = 0; // den som prøves nå
     private var _forStrekk as Float = 0.0; // strekkMeter før den siste posten, til den angres
     var spillRist as Boolean = false; // ristingen, ikke lyden
@@ -643,11 +648,11 @@ class Klokke {
             case S_PROVRIST:
             case S_KJENN:
             case S_SIDER:
-                Varsel.stans();
+                stans();
                 gaa(S_INNST);
                 break;
             case S_SPILLER:
-                Varsel.stans();
+                stans();
                 gaa(spillRist ? S_PROVRIST : S_PROV);
                 break;
             case S_VENTER:
@@ -825,7 +830,7 @@ class Klokke {
             valg = linjer(S_SIDER);
         } else if (hva == :rolig) {
             Varsel.settRolig(!Varsel.rolig());
-            Varsel.gi(Varsel.POST);
+            provVarsel(Varsel.POST);
             valg = linjer(S_INNST);
         } else if (hva == :prov) {
             gaa(S_PROV);
@@ -837,10 +842,10 @@ class Klokke {
             spiller = 0;
             spillRist = true;
             gaa(S_SPILLER);
-            Varsel.rist(Varsel.POSTRIST[0]);
+            provRist(0);
         } else if (hva == :ristingen) {
             Varsel.settPostrist(n);
-            Varsel.rist(Varsel.POSTRIST[n]);
+            provRist(n);
             valg = linjer(S_PROVRIST);
         } else if (hva == :spill) {
             spiller = 0;
@@ -852,7 +857,7 @@ class Klokke {
             Varsel.prov(n);
             valg = linjer(S_PROV);
         } else if (hva == :hor_varsel) {
-            Varsel.gi(n);
+            provVarsel(n);
         } else if (hva == :ved) {
             vedPost();
         } else if (hva == :spor_ved) {
@@ -1213,7 +1218,8 @@ class Klokke {
         if (feil <= p.regler.grov) {
             gaar(xy[0], xy[1], feil, t);
         }
-        if (_igjenHva >= 0 && Regning.avstand(xy[0], xy[1], _igjenX, _igjenY) > 15.0 + feil) { // hun er på vei videre
+        _fart.legg(xy[0], xy[1], t);
+        if (_varsel >= 0 && !_varselProve && varselBorte() > VARSEL_METER) {
             stans();
         }
         var l = lop;
@@ -1242,40 +1248,110 @@ class Klokke {
         return brukbar() ? sted : null;
     }
 
-    //! Et varsel som kommer igjen til løperen trykker på en knapp eller er på vei videre, men høyst i ti sekunder
+    //! Et varsel under løpet. Riktig post og feil post slutter når løperen er på vei videre, eller trykker på en knapp
     private function varsle(hva as Number) as Void {
-        _igjenTid.stop();
-        Varsel.gi(hva);
+        stans();
         var s = sted;
-        var ms = Varsel.hver(hva);
-        _igjenHva = ms > 0 ? hva : -1;
-        if (ms > 0) {
-            _igjenGaatt = ms;
-            _igjenX = s == null ? 0.0 : s[0];
-            _igjenY = s == null ? 0.0 : s[1];
-            _igjenTid.start(method(:igjenNaa), ms, false);
+        _varselX = s == null ? 0.0 : s[0];
+        _varselY = s == null ? 0.0 : s[1];
+        _varselProve = false;
+        if (Varsel.rolig()) {
+            Varsel.gi(hva);
+        } else if (hva == Varsel.POST) {
+            spillPost(Varsel.postrist(), true);
+        } else {
+            Varsel.gi(hva);
+            if (hva == Varsel.FEIL) {
+                _varsel = hva;
+                _varselTid.start(method(:varselVidere), Varsel.FEIL_HVER, false);
+            }
         }
     }
 
-    //! En runde til av varselet
-    function igjenNaa() as Void {
-        if (_igjenHva < 0 || !iGang() || _igjenGaatt > Varsel.LENGE) {
-            _igjenHva = -1;
+    //! Varselet for riktig post, én bit om gangen
+    private function spillPost(rist as Number, lyd as Boolean) as Void {
+        _varselRist = rist;
+        _varsel = Varsel.POST;
+        _varselBit = 0;
+        _varselRunde = 0;
+        _varselLyd = lyd;
+        varselVidere();
+    }
+
+    //! Slik det er i løpet, men uten å se på hvor løperen er
+    private function provVarsel(hva as Number) as Void {
+        stans();
+        _varselProve = true;
+        if (hva == Varsel.POST && !Varsel.rolig()) {
+            spillPost(Varsel.postrist(), true);
+        } else {
+            Varsel.gi(hva);
+        }
+    }
+
+    //! Bare ristingen, uten lyd
+    private function provRist(nr as Number) as Void {
+        stans();
+        _varselProve = true;
+        spillPost(nr, false);
+    }
+
+    private function varselBorte() as Float {
+        var s = sted;
+        return s == null ? 0.0 : Regning.avstand(s[0], s[1], _varselX, _varselY);
+    }
+
+    //! Neste bit, eller varselet én gang til
+    function varselVidere() as Void {
+        if (_varsel < 0 || !_varselProve && !iGang()) {
+            _varsel = -1;
             return;
         }
-        var ms = Varsel.hver(_igjenHva);
-        if (ms > 0) {
-            _igjenGaatt += ms;
-            _igjenTid.start(method(:igjenNaa), ms, false); // først tiden, så varselet, så rundene ikke glir fra hverandre
-            Varsel.gi(_igjenHva);
+        var fart = _fart.naa();
+        var borte = varselBorte();
+        var siden = sted == null ? 0 : Tid.ms() - stedTid;
+        if (_varsel == Varsel.FEIL) {
+            _varsel = -1;
+            if (Postvarsel.videre(borte, fart, siden, 1000)) {
+                Varsel.gi(Varsel.FEIL);
+            }
+            return;
         }
+        var bit = Varsel.POSTRIST[_varselRist];
+        var ms = Varsel.lengde(bit);
+        var antall = Varsel.POSTBITER[_varselRist];
+        var forste = _varselBit == 0 && _varselRunde == 0;
+        if (!forste && !_varselProve && !(_varselBit == 0 ? Postvarsel.staar(borte, fart) : Postvarsel.videre(borte, fart, siden, ms))) {
+            Prove.si("varsel slutt " + borte.format("%.0f") + " m " + fart.format("%.1f") + " m/s");
+            _varsel = -1;
+            return;
+        }
+        Prove.si((_varselBit == 0 ? "varsel " + Varsel.POST : "bit " + (_varselBit + 1)) + " " + borte.format("%.0f") + " m");
+        Varsel.rist(bit);
+        if (_varselLyd && _varselBit < Varsel.POSTPIP) {
+            Varsel.pip(Varsel.PIP[Varsel.POST], Varsel.TONER[Varsel.tone()]);
+        }
+        if (_varselBit == 0) {
+            Varsel.lys();
+        }
+        _varselBit++;
+        if (_varselBit == antall) {
+            _varselBit = 0;
+            _varselRunde++;
+            ms = Varsel.POSTIGJEN - ms * (antall - 1);
+            if (_varselRunde == 2 || _varselProve) {
+                _varsel = -1;
+                return;
+            }
+        }
+        _varselTid.start(method(:varselVidere), ms, false);
     }
 
     //! Slutter med en gang. Rører ikke varsler som bare kommer én gang
     function stans() as Void {
-        if (_igjenHva >= 0) {
-            _igjenHva = -1;
-            _igjenTid.stop();
+        if (_varsel >= 0) {
+            _varsel = -1;
+            _varselTid.stop();
             Varsel.stans();
         }
     }
@@ -1289,14 +1365,14 @@ class Klokke {
                 _nyeste = _nyeste.slice(1, null) as Array<Array<Numeric>>;
             }
         }
-        if (skjerm == S_SPILLER && t - fra >= (spillRist ? 6000 : 2000)) {
+        if (skjerm == S_SPILLER && t - fra >= (spillRist ? 4500 : 2000)) {
             spiller++;
             if (spiller >= (spillRist ? Varsel.POSTRIST.size() : Varsel.TONER.size())) {
                 gaa(spillRist ? S_PROVRIST : S_PROV);
             } else {
                 fra = t;
                 if (spillRist) {
-                    Varsel.rist(Varsel.POSTRIST[spiller]);
+                    provRist(spiller);
                 } else {
                     Varsel.prov(spiller);
                 }

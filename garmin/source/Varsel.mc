@@ -23,13 +23,11 @@ module Varsel {
     const TONER = [2000, 2500, 3000, 3500, 4000, 4500] as Array<Number>; // hertz
     const VANLIG = 1; // plassen i TONER når løperen ikke har valgt. Den de fleste likte best på en ekte klokke
 
-    // Mønstrene for riktig post som løperen kan velge mellom. ms på og av, og de gjentas uten opphold. 0 av er ett langt støt: Garmin sier ikke hvor lang én del kan være
-    const POSTRIST = [
-        [800, 100, 800, 100, 800, 100, 800, 100],
-        [1800, 0, 1800, 0],
-        [1650, 150, 1650, 150],
-        [350, 100, 350, 100, 350, 100, 350, 100]
-    ] as Array<Array<Number>>;
+    // Ristingen for riktig post som løperen kan velge mellom: én bit, i ms på og av. Bitene kommer rett etter hverandre, og er til sammen under tre sekunder
+    const POSTRIST = [[800, 100], [900], [1300, 100], [350, 100, 350, 100]] as Array<Array<Number>>;
+    const POSTBITER = [3, 3, 2, 3] as Array<Number>;
+    const POSTPIP = 2; // bare de første bitene har lyd: kort–lang to ganger er nok til å kjenne den igjen
+    const POSTIGJEN = 4500; // ms fra varselet begynte til det kommer igjen, og bare når løperen fortsatt står der
     const POSTNAVN = ["lange støt", "uten stopp", "veldig lange støt", "raske støt"] as Array<String>;
 
     // ms, annethvert på og av
@@ -46,9 +44,9 @@ module Varsel {
     // prosent av tonen løperen har valgt, og ms. Oppover er bra, og nedover er feil
     const PIP = [
         [100, 1000],
-        [75, 150, 100, 350, 75, 150, 100, 350, 75, 150, 100, 350],
+        [75, 150, 100, 350], // én bit
         [70, 200, 80, 200, 90, 200, 100, 900, 70, 200, 80, 200, 90, 200, 100, 900],
-        [100, 700, 75, 900, 100, 700, 75, 900],
+        [100, 700, 75, 900],
         [100, 400, 75, 400, 100, 400, 75, 400, 100, 400, 75, 400],
         [100, 300],
         [70, 250, 85, 250, 100, 700],
@@ -57,8 +55,7 @@ module Varsel {
     const RIST_ROLIG = [[300], [250, 100, 250], [200, 80, 200, 80, 200, 80, 800], [600], [450, 150, 450, 150, 450], [150], [250, 120, 250, 120, 250], [200, 100, 200]] as Array<Array<Number>>;
     const PIP_ROLIG = [[100, 300], [75, 100, 100, 150], [75, 100, 90, 100, 100, 400], [75, 400], [75, 200, 75, 200], [100, 100], [75, 100, 100, 300], [85, 100, 85, 100]] as Array<Array<Number>>;
 
-    const FEIL_HVER = 3600; // ms fra feil post begynner til den begynner igjen: tre støt, og så nesten to sekunder stille
-    const LENGE = 9500; // ingen ny runde begynner etter så mange ms. Da er det slutt etter rundt ti sekunder
+    const FEIL_HVER = 3600; // ms fra feil post begynner til den kommer igjen, én gang, når løperen fortsatt er i nærheten
 
     var _rolig as Boolean? = null;
     var _tone as Number = VANLIG;
@@ -122,14 +119,6 @@ module Varsel {
         return ms;
     }
 
-    //! ms til varselet skal begynne igjen, eller 0 når det bare kommer én gang. Riktig post går videre med en gang den er ferdig
-    function hver(hva as Number) as Number {
-        if (rolig()) {
-            return 0;
-        }
-        return hva == POST ? lengde(monster(POST)) : (hva == FEIL ? FEIL_HVER : 0);
-    }
-
     //! Slutter å riste. Garmin sier ikke om et nytt mønster tar over for det som går. Må det vente, slutter ristingen når runden er ferdig
     function stans() as Void {
         if (Attention has :vibrate) {
@@ -143,6 +132,10 @@ module Varsel {
         var r = rolig();
         rist(monster(hva));
         pip((r ? PIP_ROLIG : PIP)[hva], TONER[tone()]);
+        lys();
+    }
+
+    function lys() as Void {
         try {
             Attention.backlight(true);
         } catch (e) {

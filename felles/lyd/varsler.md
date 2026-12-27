@@ -7,8 +7,8 @@ Risting er millisekunder på og av, annenhver gang. Lyd er prosent av tonen løp
 
 | Når | Slik kjennes det | Risting | Slik høres det ut | Lyd |
 |---|---|---|---|---|
-| Riktig post | Lange støt nesten uten pause, til løperen reagerer | 800, 100, fire ganger, og på nytt med en gang | Tre ganger kort–lang, oppover | 75 % 150, 100 % 350, tre ganger |
-| Feil post | Tre støt, og så nesten to sekunder stille | 500, 200, 500, 200, 500 | Lang sirene, nedover to ganger | 100 % 700, 75 % 900, to ganger |
+| Riktig post | Tre lange støt nesten uten pause | 800, 100, tre ganger | To ganger kort–lang, oppover | 75 % 150, 100 % 350, i de to første støtene |
+| Feil post | Tre støt, og så nesten to sekunder stille | 500, 200, 500, 200, 500 | Lang sirene, nedover | 100 % 700, 75 % 900 |
 | I mål | Tre lange og ett på to sekunder | 600, 150, 600, 150, 600, 150, 2000 | Fanfare oppover, to ganger | 70, 80 og 90 % 200, 100 % 900, to ganger |
 | GPS-en er borte | To små, pause, to små | 300, 150, 300, 800, 300, 150, 300 | Fire korte pip | 85 % 150, 100 % 150, to ganger |
 | Start | Ett langt | 1000 | Ett langt | 100 % 1000 |
@@ -19,23 +19,33 @@ Risting er millisekunder på og av, annenhver gang. Lyd er prosent av tonen løp
 - **Lengden og rytmen skiller varslene, ikke styrken.** Garmin Forerunner har bare én styrke. Andre klokker og telefoner bruker den høyeste.
 - **Oppover er bra, nedover er feil.**
 
-## Gjentas til løperen har merket det
-| Når | Gjentas |
-|---|---|
-| Riktig post | med en gang mønsteret er ferdig: tre runder på 3,6 sekunder |
-| Feil post | hvert 3,6. sekund, tre runder |
+## Varselet skal være ferdig innen 15 meter
+Eieren løp med en utgave som gjentok varselet for riktig post. Den pep 4–5 ganger, og fortsatt 50 meter etter posten. Den stoppet først etter 15 meter **pluss** det GPS-en kan bomme (8 til 18 meter), og pipene som alt var satt i gang, gikk ferdig. Nå er det slik:
 
-**Nesten uten pause er riktig, lange pauser er feil.** Det slutter når løperen trykker på en knapp, eller er kommet 15 meter videre, pluss det GPS-en kan bomme. Det varer aldri mer enn rundt ti sekunder. De andre varslene kommer én gang. «GPS-en er borte» kommer høyst én gang i minuttet, for under trær kommer og går den.
+- **Riktig post varer 2,7 sekunder**, i tre biter på 0,9 sekunder. Appen spiller én bit om gangen.
+- **Før hver bit** regner appen ut hvor langt løperen er kommet når biten er ferdig: avstanden fra stedet der varselet begynte + farten × (tiden siden siste GPS-punkt + biten). Blir det over 15 meter, slutter varselet. GPS-feilen legges ikke til.
+- **Farten** er avstanden mellom det nyeste GPS-punktet og det som er minst 1,9 sekunder eldre. Vet appen den ikke, regner den med 3 meter i sekundet.
+- **Igjen, bare én gang:** 4,5 sekunder etter at varselet begynte, og bare når løperen fortsatt står der: høyst 8 meter unna, og under 1,5 meter i sekundet.
+- **Feil post** kommer også bare én gang til, etter 3,6 sekunder, og bare når løperen fortsatt er innen 15 meter.
+- **Et trykk på en knapp stopper det.**
+
+| Fart | Biter | Ferdig etter |
+|---|---|---|
+| 4 m/s | 3 | 2,7 s og 10,8 m |
+| 5 m/s | 3 | 2,7 s og 13,5 m |
+| 6 m/s | 2 | 1,8 s og 10,8 m |
+
+**Nesten uten pause er riktig, lange pauser er feil.** De andre varslene kommer én gang. «GPS-en er borte» kommer høyst én gang i minuttet, for under trær kommer og går den.
 
 ## Ristingen løperen kan velge
 Motoren trenger tid på å komme opp i fart. Derfor er støtene lange og pausene korte. Et kort hakk gjør at huden ikke venner seg til ristingen. Løperen prøver fire, og den hun velger, brukes for riktig post.
 
-| Nummer | Navn | Millisekunder på og av |
-|---|---|---|
-| 1, standard | Lange støt | 800, 100 |
-| 2 | Uten stopp | 3600 sammenhengende |
-| 3 | Veldig lange støt | 1650, 150 |
-| 4 | Raske støt | 350, 100 |
+| Nummer | Navn | Én bit, millisekunder på og av | Biter |
+|---|---|---|---|
+| 1, standard | Lange støt | 800, 100 | 3 |
+| 2 | Uten stopp | 900 | 3 |
+| 3 | Veldig lange støt | 1300, 100 | 2 |
+| 4 | Raske støt | 350, 100, 350, 100 | 3 |
 
 ## Rolige varsler
 Et valg løperen kan ta. Kortere støt og pip, og ingenting gjentas. Tallene står i `RIST_ROLIG` og `PIP_ROLIG`.
