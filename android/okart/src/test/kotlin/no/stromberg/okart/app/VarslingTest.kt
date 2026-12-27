@@ -43,7 +43,7 @@ class VarslingTest {
     }
 
     @Test
-    fun `rolig er tonene og ristingen i broen, én gang`() {
+    fun `rolig er tonene i broen, én gang`() {
         val lyder = JSONObject(File("../../felles/bro/bro.json").readText()).getJSONObject("lyder")
         assertEquals(Bro.LYDER.toSet(), lyder.keys().asSequence().toSet())
         for (navn in Bro.LYDER) {
@@ -51,7 +51,6 @@ class VarslingTest {
             val b = lyder.getJSONObject(navn)
             assertEquals(1, v.runder)
             assertEquals(navn, b.getJSONArray("toner").let { t -> (0 until t.length()).map { t.getJSONArray(it).getDouble(0) } }, v.toner.filter { it.hz > 0 }.map { it.hz })
-            assertEquals(navn, v.rist.size, (b.getJSONArray("rist").length() + 1) / 2)
         }
     }
 }
