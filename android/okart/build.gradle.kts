@@ -24,6 +24,7 @@ abstract class Felles : DefaultTask() {
         ut.deleteRecursively()
         for (fil in listOf("varsling.json", "hjelp.json")) felles.resolve("lyd/$fil").copyTo(ut.resolve("lyd/$fil"))
         felles.resolve("tekster/nb.json").copyTo(ut.resolve("tekster/nb.json"))
+        felles.resolve("bro/android.js").copyTo(ut.resolve("telefon/android.js"))
         if (medBroen.get()) {
             felles.resolve("bro/bro.json").copyTo(ut.resolve("bro/bro.json"))
             felles.resolve("bro/prove").copyRecursively(ut.resolve("bro/prove"))

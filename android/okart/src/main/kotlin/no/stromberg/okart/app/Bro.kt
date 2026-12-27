@@ -139,8 +139,8 @@ class Bro(private val skall: Skall, private val skjerm: Skjermen, private val fr
     }
 
     companion object {
-        /** Det første i kallene appen kan. «regler» er utgaven av reglene for når en post er tatt. */
-        val KAN = listOf("lop", "regler", "posisjon", "varsler", "lyd", "innstillinger", "fil", "lenke", "trygg")
+        /** Det første i kallene appen kan. «regler» er utgaven av reglene for når en post er tatt. «logg» har ingen kall: den sier at «Samle inn» kan åpnes i appen. */
+        val KAN = listOf("lop", "regler", "posisjon", "varsler", "lyd", "innstillinger", "fil", "lenke", "trygg", "logg")
         val LYDER = listOf("start", "post", "mål", "feil")
         private val TYPE = Regex("[a-z]+/[a-z0-9.+-]{1,60}")
     }

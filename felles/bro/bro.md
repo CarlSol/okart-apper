@@ -101,13 +101,13 @@ I `lop.start` følger dessuten `pakke` med løypa, se `felles/pakke/format.md`, 
 
 **Tilbake-knappen på Android** går ett steg tilbake i historikken i nettvisningen. Siden bruker den til å lukke ark, og spør før et løp avsluttes. Er det ingen historikk igjen, legges appen bort uten å stoppe løpet.
 
-**Sider i appen.** `/`, `/vis`, `/ruter`, `/inn`, `/konto`, `/slett`, `/melding`, `/forside`, `/vilkar`, `/personvern`, `/manual` og `/endringer` vises i appen. Løpene ligger i appen og ikke i nettleseren, så «Spill av» må aldri åpnes der.
+**Sider i appen.** Alle sidene på `omap.stromberg.no` vises i appen, også tegning, løyper, utskrift og «Samle inn». Løpene og innloggingen ligger i appen og ikke i nettleseren, så løperen skal aldri sendes dit. Bare lenker til andre steder åpnes i nettleseren.
 
 **Filer.** «Åpne rute fra fil» er en vanlig filvelger på siden. På Android må appen lage den selv, og slippe gjennom alle filer: telefonen kjenner ikke .gpx, .tcx og .fit. `fil.lagre` skal gi en fil som kan åpnes igjen samme sted.
 
-**Resten åpnes i nettleseren.** «Skriv ut» (`/skriv-ut`, og `/loyper` med `skriv=1`), `/loyper`, `/rediger`, `/nytt` og `/styring` åpnes i nettleseren. Der må løperen logge inn på nytt.
+**Det nettsiden må ha.** Siden bruker det en vanlig nettleser har, og vet ikke om appen mangler det. Appen må derfor gi: `<a download>` med en `blob:`, også når lenken ikke står på siden, `print()` med `afterprint`, `navigator.share`, `navigator.clipboard.writeText`, `navigator.wakeLock`, spørsmål med `confirm()`, `beforeunload`, og `target="_blank"` som en ny fane oppå siden, for siden under kan holde på med et kart som ikke er lagret. På Android gjør `android.js` og `Tillegg.kt` dette. På iPhone har WKWebView noe av det selv.
 
-**«Samle inn»** er ikke i første utgave. Siden åpner den i nettleseren med `lenke.ut`.
+**«Samle inn»** åpnes i appen når `kan` har `logg`. Gruppen har ingen kall. Mangler den, åpner siden innsamlingen i nettleseren med `lenke.ut`. Posisjonen til funnene sendes til klubben, så det må stå i skjemaet til butikken.
 
 ## Når den ene er eldre enn den andre
 1. Ukjente felter overses, begge veier. Et kall fjernes aldri, og et felt skifter aldri betydning.
