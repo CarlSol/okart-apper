@@ -12,5 +12,8 @@ object Proveside {
     fun tjener(ctx: Context): String = VAAR
 
     @Suppress("UNUSED_PARAMETER")
+    fun hodetelefoner(ctx: Context): Boolean = false
+
+    @Suppress("UNUSED_PARAMETER")
     fun svar(ctx: Context, url: String): WebResourceResponse? = null
 }

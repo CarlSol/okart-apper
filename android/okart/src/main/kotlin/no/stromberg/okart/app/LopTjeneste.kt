@@ -46,7 +46,12 @@ class Motor private constructor(private val ctx: Context) : Verden {
     /** Skjermen, når den er åpen. */
     var skjerm: Messenger? = null
 
+    private var siste: Location? = null
+    private var varsletVed: Location? = null // der løperen var da varselet begynte
+    private var prove = false // det som spilles, er bare en prøve
+
     init {
+        lyd.post { signal.senk() } // ble appen stoppet midt i et varsel, står volumet fortsatt høyt
         varsler.createNotificationChannel(NotificationChannel(UNDERVEIS, ord.gi("varsel_kanal"), NotificationManager.IMPORTANCE_LOW).apply { description = ord.gi("varsel_kanal_om") })
         varsler.createNotificationChannel(
             NotificationChannel(POST, ord.gi("post_kanal"), NotificationManager.IMPORTANCE_HIGH).apply {
@@ -77,6 +82,8 @@ class Motor private constructor(private val ctx: Context) : Verden {
         varsler.cancel(BESKJED)
         haand.removeCallbacks(puls)
         haand.postDelayed(puls, 1000)
+        siste = null
+        lyd.post { signal.gjorKlar() }
         return true
     }
 
@@ -95,8 +102,41 @@ class Motor private constructor(private val ctx: Context) : Verden {
     }
 
     override fun signal(navn: String) {
-        lyd.post { signal.spill(navn) }
+        prove = false
+        varsletVed = if (navn == "post" || navn == "feil") siste else null
+        begynn(navn)
     }
+
+    private fun begynn(navn: String, enRunde: Boolean = false, svar: (Boolean) -> Unit = {}) {
+        val nr = signal.ny()
+        lyd.post { signal.spill(nr, navn, enRunde, svar) }
+        try {
+            skjerm?.send(Message.obtain(null, VARSLER)) // så et trykk på skjermen stopper det
+        } catch (e: RemoteException) {
+            skjerm = null
+        }
+    }
+
+    /** Prøver et varsel. svar får vite om det kan høres. */
+    fun prov(navn: String, enRunde: Boolean = false, svar: (Boolean) -> Unit = {}) {
+        haand.post {
+            prove = true
+            varsletVed = null
+            begynn(navn, enRunde, svar)
+        }
+    }
+
+    /** Løperen har trykket på skjermen eller åpnet appen. */
+    fun stille(grunn: String, bareProve: Boolean = false) {
+        haand.post {
+            if (bareProve && !prove) return@post
+            varsletVed = null
+            signal.stopp(grunn)
+        }
+    }
+
+    /** «Rolige varsler» i innstillingene. */
+    var rolig: Boolean by signal::rolig
 
     override fun vis(lop: Lop) = varsler.notify(LOPET, underveis(lop))
 
@@ -118,7 +158,16 @@ class Motor private constructor(private val ctx: Context) : Verden {
     }
 
     private val mottar = object : LocationListener {
-        override fun onLocationChanged(l: Location) = lopene.sted(l.longitude, l.latitude, if (l.hasAccuracy()) l.accuracy.toDouble() else Double.NaN, l.elapsedRealtimeNanos / 1_000_000 + forskjell)
+        override fun onLocationChanged(l: Location) {
+            siste = l
+            varsletVed?.let {
+                if (l.distanceTo(it) > VIDERE) {
+                    varsletVed = null
+                    signal.stopp("videre")
+                }
+            }
+            lopene.sted(l.longitude, l.latitude, if (l.hasAccuracy()) l.accuracy.toDouble() else Double.NaN, l.elapsedRealtimeNanos / 1_000_000 + forskjell)
+        }
 
         // Før Android 11 må alle disse finnes, ellers krasjer appen når posisjonen slås av
         override fun onProviderDisabled(provider: String) = Unit
@@ -192,6 +241,10 @@ class Motor private constructor(private val ctx: Context) : Verden {
         private const val POST = "post"
         private const val LOPET = 1
         const val BESKJED = 2
+        private const val VIDERE = 20f // meter
+
+        /** Til skjermen: et varsel begynner nå. */
+        const val VARSLER = 1
 
         @Volatile
         private var den: Motor? = null

@@ -174,7 +174,7 @@ await del('Et løp samtidig', async () => {
   barn.gaar = true;
   await skjermAv();
   await til('løpet er slutt', () => /"slutt":\d/.test(prov(`cat $(ls -t ${MAPPE}/lop/*.tilstand | head -1)`)), 240);
-  await vent(4000);
+  await vent(12_000); // fanfaren varer i nesten ti sekunder
   const s = logg().filter(l => l.includes('signal '));
   skal('postene varsles med lyd og risting mens Trygg trening går', s.filter(l => /signal post spilt=true ristet=true/.test(l)).length === 3 && s.some(l => /signal mål spilt=true ristet=true/.test(l)), s.map(l => l.split('signal ')[1]).join(' | '));
   skal('Trygg trening går uten hull mens løpet går, og etterpå', sekHull() <= 10 && fremst(), `${tjener.steder.size} steder, lengst ${sekHull()} s`);

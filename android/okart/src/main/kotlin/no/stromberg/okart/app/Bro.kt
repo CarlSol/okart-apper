@@ -79,6 +79,9 @@ class Bro(private val skall: Skall, private val skjerm: Skjermen, private val fr
         hoved.post { if (!ko.isShutdown) svar(s) }
     }
 
+    /** Løperen har trykket eller åpnet appen. Da er varselet sett. */
+    fun stille() = iKo { try { LopDor.spor(skall, LopDor.STILLE, JSONObject(), fraLopet) } catch (e: Nei) { return@iKo } }
+
     private fun gjor(hva: String, d: JSONObject): Any? = when (hva) {
         "app.hei" -> {
             hoved.post { skjerm.nySide() }
@@ -91,12 +94,12 @@ class Bro(private val skall: Skall, private val skjerm: Skjermen, private val fr
         "lop.klar" -> JSONObject().put("posisjon", skjerm.posisjon()).put("varsler", skjerm.varsler()).put("volum", signal.volum).put("sparing", skjerm.telefon.sparing())
         "lyd.prov" -> {
             val navn = d.getString("hva")
-            if (navn == "borte" || navn !in RIST) throw Nei("ugyldig")
-            JSONObject().put("hort", signal.spill(navn) && signal.volum > 0)
+            if (navn !in LYDER) throw Nei("ugyldig")
+            LopDor.spor(skall, hva, d, fraLopet)
         }
         "innstillinger.apne" -> {
             val navn = d.getString("hva")
-            if (navn !in listOf("posisjon", "varsler", "strom")) throw Nei("ugyldig")
+            if (navn !in listOf("posisjon", "varsler", "strom", "lyd")) throw Nei("ugyldig")
             hoved.post { skjerm.apneInnstillinger(navn) }
             null
         }
@@ -126,6 +129,7 @@ class Bro(private val skall: Skall, private val skjerm: Skjermen, private val fr
     companion object {
         /** Det første i kallene appen kan. «regler» er utgaven av reglene for når en post er tatt. */
         val KAN = listOf("lop", "regler", "posisjon", "varsler", "lyd", "innstillinger", "fil", "lenke", "trygg")
+        val LYDER = listOf("start", "post", "mål", "feil")
         private val TYPE = Regex("[a-z]+/[a-z0-9.+-]{1,60}")
     }
 }

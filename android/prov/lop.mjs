@@ -82,6 +82,8 @@ function tilstand() {
 }
 const tatt = () => Object.keys(tilstand()?.tilstand.tatt ?? {}).length;
 const logg = () => prov('logcat -d -v time -s okart:I').split('\n').filter(l => / okart/.test(l) || /\/okart/.test(l));
+const alarm = () => Number(/volume is (\d+)/.exec(prov('cmd media_session volume --stream 4 --get'))?.[1]);
+let ALARM = 0; // det høyeste
 const antall = (linjer, navn) => linjer.filter(l => l.includes(`signal ${navn} spilt=true`)).length;
 
 /** Starter løpet i siden, og ser at appen følger det. */
@@ -120,6 +122,7 @@ prov('settings put system screen_off_timeout 600000');
 prov('cmd location set-location-enabled true');
 prov('dumpsys battery unplug');
 prov('cmd media_session volume --stream 3 --set 12');
+ALARM = Number(/\.\.(\d+)\]/.exec(prov('cmd media_session volume --stream 4 --get'))?.[1]);
 if (NIVAA() >= 37) prov('cmd audio set-enable-hardening throw'); // stum lyd fra bakgrunnen blir en feil vi ser
 adb('install', '-r', prove);
 si(`nettvisning: ${prov('dumpsys webviewupdate').match(/Current WebView package.*/)?.[0]}`);
@@ -243,15 +246,28 @@ await del('Løp 1, skjermen av og dyp hvile', async () => {
   await vent(2000);
   bilde('13-varselet');
   prov('cmd statusbar collapse');
+  // Verste fall: telefonen låst, medievolumet nesten av, alarmen på laveste, og «Ikke forstyrr»
+  prov('cmd media_session volume --stream 3 --set 1');
+  prov('cmd media_session volume --stream 4 --set 1');
+  prov('cmd notification set_dnd priority');
   await skjermAv();
   await vent(5000);
+  si(`alarmvolum ${alarm()} av ${ALARM}, ikke forstyrr: ${prov('settings get global zen_mode')}`);
   si(`dyp hvile: ${prov('dumpsys deviceidle force-idle deep')}`);
-  await til('løpet er slutt', () => tilstand()?.tilstand.slutt, 240);
-  await vent(4000);
+  let hoyest = 0;
+  await til('løpet er slutt', () => { hoyest = Math.max(hoyest, alarm()); return tilstand()?.tilstand.slutt; }, 240);
+  await vent(12_000); // fanfaren varer i nesten ti sekunder
+  const etterpaa = alarm();
+  prov('cmd notification set_dnd off');
+  prov('cmd media_session volume --stream 3 --set 12');
   const l = logg(), t = tilstand().tilstand, tider = prov(`cat $(ls -t /data/data/${ID}/files/lop/*.spor | head -1)`).split('\n').map(q => Number(q.split(' ')[0])), lengst = Math.max(...tider.slice(1).map((q, i) => q - tider[i])) / 1000;
   fs.writeFileSync(path.join(ut, 'lop1.txt'), `${JSON.stringify(t, null, 1)}\n${l.join('\n')}`);
   skal('alle postene og målet ble tatt av GPS-en med skjermen av', Object.values(t.tatt).length === 4 && Object.values(t.tatt).every(q => q.hvordan === 'gps'), JSON.stringify(Object.values(t.tatt).map(q => Math.round((q.tid - t.start) / 1000))));
   skal('lydene ble spilt: start, feil post, tre poster og mål', antall(l, 'start') === 1 && antall(l, 'feil') === 1 && antall(l, 'post') === 3 && antall(l, 'mål') === 1, l.filter(q => q.includes('signal')).map(q => q.split('signal ')[1]).join(' | '));
+  const post = l.filter(q => /signal (post|feil) /.test(q)), sek = q => Number(/sek=([\d.]+)/.exec(q)?.[1]);
+  skal('låst, med lavt volum og «Ikke forstyrr», går varslene i alarmkanalen på høyeste volum', post.length === 4 && post.every(q => /volum=100 kanal=alarm/.test(q)) && hoyest === ALARM, `høyest ${hoyest} av ${ALARM}`);
+  skal('volumet settes tilbake etterpå', etterpaa === 1, `${etterpaa}`);
+  skal('varselet slutter når løperen er 20 meter videre, eller etter ti sekunder', post.every(q => /slutt=(videre|tid|nytt)/.test(q) && sek(q) <= 11) && post.some(q => /slutt=videre/.test(q)), post.map(q => q.split('kanal=alarm ')[1]).join(' | '));
   skal('GPS-en hadde ingen hull', !t.hull.length && lengst < 6, `${tider.length} målinger, lengst ${lengst} s mellom to`);
   skal('tjenesten slutter når løpet er slutt', !/isForeground=true/.test(prov(`dumpsys activity services ${ID}`)));
   prov('dumpsys deviceidle unforce');
@@ -382,6 +398,55 @@ await del('Mørk og stor skrift', async () => {
   await vent(1500);
   prov('cmd uimode night no');
   prov('settings put system font_scale 1.0');
+});
+
+await del('Innstillingene for varslene', async () => {
+  const sist = () => logg().filter(q => q.includes('signal ')).at(-1) ?? '', nye = () => logg().filter(q => q.includes('signal ')).length;
+  const knapp = ord => skjerm().find(q => q.tekst === ord), tap = q => sh(`input tap ${q.x} ${q.y}`), valg = () => sh(`am start -W -n ${ID}/${KODE}.Varselvalg`);
+  prov('cmd media_session volume --stream 3 --set 5');
+  prov('cmd media_session volume --stream 4 --set 2');
+  valg();
+  await vent(2000);
+  bilde('25-varselvalg');
+  const feil = knapp('Feil post'), post = knapp('Post'), rolig = knapp('Rolige varsler'), tittel = knapp('Varsler ved postene');
+  adb('logcat', '-c');
+  tap(feil);
+  await vent(3000);
+  const under = alarm();
+  await til('varselet er ferdig', nye, 15);
+  skal('«Prøv varslene» spiller hele varselet på høyeste volum, og setter det tilbake', under === ALARM && alarm() === 2 && /signal feil spilt=true ristet=true volum=100 kanal=alarm slutt=tid/.test(sist()), sist().split('signal ')[1]);
+  tap(post); await vent(2500); tap(tittel); await vent(1000);
+  skal('et trykk på skjermen stopper varselet med en gang', /slutt=trykk/.test(sist()) && alarm() === 2, sist().split('signal ')[1]);
+  tap(post); await vent(2500); sh('input keyevent 25'); await vent(1000);
+  skal('knappen for volum på siden stopper det også', /slutt=lydknapp/.test(sist()) && alarm() === 2, `${sist().split('signal ')[1]}, alarm ${alarm()}`);
+  prov(`touch /data/data/${ID}/files/prove-hodetelefoner; chmod 644 /data/data/${ID}/files/prove-hodetelefoner`);
+  tap(post); await vent(2500);
+  const iOret = alarm();
+  tap(tittel); await vent(1000);
+  skal('med hodetelefoner skrus ikke volumet opp', iOret === 2 && /spilt=true.*kanal=hode/.test(sist()), sist().split('signal ')[1]);
+  tap(post); await vent(3000); prov(`rm /data/data/${ID}/files/prove-hodetelefoner`); await vent(3000);
+  const uten = alarm();
+  tap(tittel); await vent(1000);
+  skal('tas hodetelefonene ut midt i, går resten i høyttaleren', uten === ALARM && /kanal=alarm/.test(sist()) && alarm() === 2, sist().split('signal ')[1]);
+  tap(rolig); await vent(500); tap(post); await vent(2500);
+  skal('rolige varsler går én gang, på lyden løperen har valgt', /signal post spilt=true.*kanal=media slutt=tid sek=[01]\./.test(sist()) && alarm() === 2, sist().split('signal ')[1]);
+  tap(rolig); await vent(500);
+  prov('cmd notification set_dnd none');
+  tap(post); await vent(2500); tap(tittel); await vent(1000);
+  si(`helt stille «Ikke forstyrr»: ${sist().split('signal ')[1]}`);
+  prov('cmd notification set_dnd off');
+  tap(post); await vent(2500);
+  const for_ = alarm();
+  sh(`kill -9 ${pid(`${ID}:lop`)}`);
+  await vent(1500);
+  valg();
+  await vent(3000);
+  skal('stoppes appen midt i et varsel, settes volumet tilbake når den starter igjen', for_ === ALARM && alarm() === 2, `${for_}, så ${alarm()}`);
+  sh(`am start -W -n ${ID}/${KODE}.Skall`);
+  await vent(2000);
+  sh(`am start -W -a android.intent.action.APPLICATION_PREFERENCES -p ${ID}`);
+  await vent(2000);
+  skal('Android sine innstillinger for appen finner siden', !!knapp('Prøv varslene'));
 });
 
 await del('Den ekte appen', async () => {

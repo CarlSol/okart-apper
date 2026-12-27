@@ -10,7 +10,7 @@ Appen viser nettsiden `https://omap.stromberg.no`. Når et løp starter, følger
 3. Du får to ikoner: **«O-kart prøve»** er appen, og **«O-kart prøveløype»** er et lite løp som virker med en gang, uten innlogging.
 4. Åpne «O-kart prøveløype» på en bane eller i en park. Trykk «Tillat posisjon», velg «Nøyaktig» og «Når appen er i bruk», og si ja til varsler.
 5. Trykk «Start». Se på skissen hvor postene er, slå av skjermen, og legg telefonen i lomma.
-6. To pip oppover og to rist: posten er tatt. Én dyp tone: du er ved en annen post enn den neste. Fanfare: mål.
+6. Raske, lyse pip og to og to støt: posten er tatt. Lange, mørke toner og ett langt støt: du er ved en annen post enn den neste. Fanfare: mål.
 
 ## Utgavene
 | | `prove` | `ekte` |
@@ -33,13 +33,22 @@ Begge har foreløpig en ny nøkkel for hvert bygg. Den ekte nøkkelen lages før
 | `Trygg.kt`, `TryggLager.kt`, `Klokke.kt` | Trygg trening: hva som sendes og når, køen, og klokka. Ren Kotlin uten Android |
 | `TryggTjeneste.kt`, `TryggDor.kt`, `Nett.kt` | Tjenesten, varslene og GPS-en til Trygg trening, veien dit fra skjermen, og det eneste stedet i appen som sender noe |
 | `Tryggskjerm.kt` | Hjelpeknappen når nettsiden ikke kan hentes |
-| `Signal.kt`, `Ord.kt`, `Telefon.kt` | Pip og rist, ordene fra `felles/tekster/`, og det appen må vite om telefonen |
+| `Signal.kt`, `Varsling.kt`, `Varselvalg.kt` | Pip og rist, og innstillingene for dem |
+| `Ord.kt`, `Telefon.kt` | ordene fra `felles/tekster/`, og det appen må vite om telefonen |
 
 **Hvem får bruke broen:** bare `https://omap.stromberg.no`, og bare siden selv, ikke en ramme i den. Det er låst tre steder: Android legger broen bare inn på den adressen, `Skall` ser etter en gang til for hver melding, og andre adresser åpnes i nettleseren.
 
 **Innlogging:** en kode på e-post, på vår egen side. Google slipper ikke innlogging inn i apper. Trykker løperen på Google eller Microsoft, sier appen at hen skal bruke den samme adressen med en kode. Da åpnes ingen fremmede sider i appen, og ingen nøkkel til kontoen går gjennom en lenke andre apper kan fange. Skal knappene virke senere, må det være i nettleseren på telefonen, med en engangskode tilbake til appen. Det trenger ny kode på tjeneren.
 
 **Når telefonen stopper appen:** tilstanden er lagret etter hver hendelse, og sporet hvert femte sekund. Android starter ofte tjenesten igjen. Får den bruke posisjonen, går løpet videre av seg selv. Ellers rister telefonen to ganger, og varselet sier «Telefonen stoppet O-kart». Åpner løperen appen, følger den løpet igjen. Et løp som har gått i tolv timer, er glemt og avsluttes.
+
+## Lyd og risting
+Kraftig er det vanlige, med de samme tonene og støtene som på iPhone (`felles/lyd/varsling.json`). Det varer til løperen er 20 meter videre, trykker på skjermen eller på volumknappen, åpner appen, eller i omtrent ti sekunder.
+
+- **Lyden går i alarmkanalen** på høyeste volum, også når medievolumet er lavt. Volumet settes tilbake med en gang, også hvis appen ble stoppet midt i.
+- **«Ikke forstyrr»** slipper vanligvis alarmer gjennom. Har løperen valgt helt stille, eller slått av alarmer der, kan ikke appen gjøre noe med det.
+- **Med hodetelefoner** går lyden bare dit, på nivå med vanlig musikk, og appen skrur aldri opp. Det samme gjelder høreapparat og bluetooth-høyttalere, for appen ser ikke forskjell. Settes de i eller tas ut midt i, bytter lyden vei.
+- **«Rolige varsler» og «Prøv varslene»** ligger i `Varselvalg`: hold på ikonet, eller gå til appen i innstillingene på telefonen.
 
 ## Trygg trening
 Telefonen til et barn sender hvor den er mens en trening går. Avtalen med tjeneren og siden står i `felles/trygg/les-meg.md`.

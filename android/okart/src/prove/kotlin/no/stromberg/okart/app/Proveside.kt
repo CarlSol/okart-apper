@@ -20,6 +20,9 @@ object Proveside {
     /** Tjeneren Trygg trening sender til. Prøvene i emulator legger adressen til en liksom-tjener i en fil bare appen selv og emulatoren kan skrive i. */
     fun tjener(ctx: Context): String = File(ctx.filesDir, "prove-tjener").let { if (it.exists()) it.readText().trim() else VAAR }
 
+    /** En emulator har ingen hodetelefoner. Prøvene legger en fil her for å late som. */
+    fun hodetelefoner(ctx: Context): Boolean = File(ctx.filesDir, "prove-hodetelefoner").exists()
+
     fun svar(ctx: Context, url: String): WebResourceResponse? {
         if (!erVaar(url)) return null
         val sti = sti(url)

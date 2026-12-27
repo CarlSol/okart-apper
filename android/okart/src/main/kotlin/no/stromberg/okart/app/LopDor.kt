@@ -14,6 +14,7 @@ import org.json.JSONObject
 import org.json.JSONTokener
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
@@ -29,6 +30,18 @@ class LopDor : ContentProvider() {
         val ut = Bundle()
         @Suppress("DEPRECATION")
         val skjerm = extras?.getParcelable<Messenger>(SKJERM)
+        if (method == PROV) { // svaret kommer når lyden har begynt, og skal ikke holde igjen løpet
+            val hort = CompletableFuture<Boolean>()
+            motor.haand.post { if (skjerm != null) motor.skjerm = skjerm }
+            motor.prov(JSONObject(hent(ctx, extras) ?: "{}").getString("hva"), enRunde = true) { hort.complete(it) }
+            legg(ctx, ut, JSONArray().put(JSONObject().put("hort", try { hort.get(VENT, TimeUnit.SECONDS) } catch (e: TimeoutException) { false })).toString())
+            return ut
+        }
+        if (method == STILLE) {
+            motor.stille("trykk")
+            legg(ctx, ut, "[null]")
+            return ut
+        }
         val gjor = FutureTask {
             if (skjerm != null) motor.skjerm = skjerm
             if (method == STI) motor.lopene.sti() else motor.lopene.kall(method, JSONObject(hent(ctx, extras) ?: "{}"))
@@ -52,6 +65,8 @@ class LopDor : ContentProvider() {
 
     companion object {
         const val STI = "sti"
+        const val PROV = "lyd.prov"
+        const val STILLE = "lyd.stille"
         private const val SKJERM = "skjerm"
         private const val FEIL = "feil"
         private const val TEKST = "tekst"

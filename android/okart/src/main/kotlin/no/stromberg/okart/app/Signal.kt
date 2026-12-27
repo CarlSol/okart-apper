@@ -1,7 +1,12 @@
 package no.stromberg.okart.app
 
+import android.app.NotificationManager
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
@@ -13,90 +18,254 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.util.Log
+import org.json.JSONObject
+import java.io.File
 import java.io.IOException
 
-/** Ristingen til hver lyd, i ms med risting og stille annenhver gang. Den samme som under «lyder» i felles/bro/bro.json. */
-val RIST: Map<String, List<Long>> = mapOf(
-    "start" to listOf(300),
-    "post" to listOf(250, 100, 250),
-    "mål" to listOf(200, 80, 200, 80, 200, 80, 800),
-    "feil" to listOf(600),
-    "borte" to listOf(800), // bare risting
-)
-private val FIL = mapOf("start" to "start", "post" to "post", "mål" to "maal", "feil" to "feil")
-
-/** Hvor mange byte det er før selve lyden i filene fra felles/lyd/lag-lyd.mjs. */
-private const val HODE = 44
-private const val HZ = 44_100
-
-/** Pip og rist, slik måleappen viste at det virker med skjermen av. spill() venter til lyden er ferdig, så den må aldri kalles fra tråden som tar imot GPS. */
+/**
+ * Pip og rist ved postene. Kraftig er det vanlige: i alarmkanalen, på høyeste volum, så det høres med lavt medievolum og med «Ikke forstyrr» når den slipper alarmer gjennom.
+ * Volumet settes tilbake etterpå, også når appen ble stoppet midt i.
+ * Er hodetelefoner koblet til, går lyden dit på et vanlig nivå, og volumet røres ikke. Høy lyd rett i øret er farlig.
+ *
+ * spill() varer til lyden er ferdig, så den må aldri kalles fra tråden som tar imot GPS. ny() og stopp() kan kalles fra alle.
+ */
 class Signal(private val ctx: Context) {
     private val lyd = ctx.getSystemService(AudioManager::class.java)
     private val rister: Vibrator =
         if (Build.VERSION.SDK_INT >= 31) ctx.getSystemService(VibratorManager::class.java).defaultVibrator
         else ctx.getSystemService(Vibrator::class.java)
+    private val alle by lazy { Varsling.alle(JSONObject(ctx.assets.open("lyd/varsling.json").use { it.readBytes().decodeToString() })) }
+    private val bolger = HashMap<String, ShortArray>() // bare på tråden til lyden
+    private val foer = File(ctx.filesDir, "alarmvolum") // volumet slik det var, så lenge vi har skrudd det opp
 
-    /** Lyden for medier, 0 til 100. */
+    @Volatile
+    private var nummer = 0
+
+    @Volatile
+    private var hvorfor = "nytt"
+
+    /** Løperen har valgt «Rolige varsler». En fil, så begge prosessene ser det med en gang. */
+    var rolig: Boolean
+        get() = File(ctx.filesDir, ROLIG).exists()
+        set(v) { File(ctx.filesDir, ROLIG).let { if (v) it.createNewFile() else it.delete() } }
+
+    /** Hvor høyt varselet blir, 0 til 100. */
     val volum: Int
-        get() = if (lyd.isStreamMute(AudioManager.STREAM_MUSIC)) 0 else lyd.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / lyd.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        get() = when {
+            rolig || hodetelefoner() -> prosent(AudioManager.STREAM_MUSIC)
+            ctx.getSystemService(NotificationManager::class.java).currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_NONE -> 0 // «Ikke forstyrr» uten unntak
+            else -> 100
+        }
 
-    /** Gir om hele lyden gikk ut av appen. */
-    fun spill(navn: String): Boolean {
-        val ristet = rist(RIST.getValue(navn))
-        val fil = FIL[navn]
-        val spilt = if (fil == null) false else pip(fil)
-        Log.i("okart", "signal $navn spilt=$spilt ristet=$ristet volum=$volum") // aldri hvor eller hvem
-        return spilt
+    private fun prosent(kanal: Int) = if (lyd.isStreamMute(kanal)) 0 else lyd.getStreamVolume(kanal) * 100 / lyd.getStreamMaxVolume(kanal)
+
+    fun hodetelefoner(): Boolean = Proveside.hodetelefoner(ctx) || lyd.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in I_ORET }
+
+    // ---------- begynne og slutte ----------
+    /** Gir nummeret til et nytt varsel. Det som går, slutter. */
+    @Synchronized
+    fun ny(): Int {
+        hvorfor = "nytt"
+        return ++nummer
     }
 
-    private fun pip(fil: String): Boolean {
-        val bruk = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
-        val be = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(bruk).build()
+    /** Løperen er kommet videre, eller har trykket. */
+    @Synchronized
+    fun stopp(grunn: String) {
+        hvorfor = grunn
+        nummer++
+    }
+
+    /** Lager lydene før løperen trenger dem, så det første pipet ikke kommer for sent. */
+    fun gjorKlar() {
+        for (navn in listOf("post", "feil", "mål")) bolge(navn, rolig, hodetelefoner())
+    }
+
+    /** Ble appen stoppet mens volumet var skrudd opp, settes det tilbake nå. */
+    fun senk() {
+        val v = try { if (foer.exists()) foer.readText().toIntOrNull() else return } catch (e: IOException) { null }
+        if (v != null) still(v)
+        foer.delete()
+    }
+
+    private fun hev() {
+        val naa = lyd.getStreamVolume(AudioManager.STREAM_ALARM)
+        val mest = lyd.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+        if (naa >= mest) return
         try {
-            val bolge = ctx.assets.open("lyd/$fil.wav").use { it.readBytes() }
-            val prover = (bolge.size - HODE) / 2
-            lyd.requestAudioFocus(be)
-            val spor = AudioTrack.Builder()
-                .setAudioAttributes(bruk)
-                .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(HZ).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                .setTransferMode(AudioTrack.MODE_STATIC)
-                .setBufferSizeInBytes(prover * 2)
-                .build()
-            try {
-                spor.write(bolge, HODE, prover * 2)
-                spor.play()
-                val nok = prover * 95 / 100
-                val frist = SystemClock.elapsedRealtime() + prover * 1000L / HZ + 2000
-                var kommet = 0
-                while (kommet < nok && SystemClock.elapsedRealtime() < frist) {
-                    Thread.sleep(20)
-                    kommet = maxOf(kommet, spor.playbackHeadPosition)
-                }
-                Thread.sleep(150) // det siste ligger fortsatt i høyttaleren
-                return kommet >= nok
-            } finally {
-                spor.release()
-            }
+            if (!foer.exists()) foer.writeText(naa.toString()) // først, så det kan settes tilbake om appen stoppes nå
         } catch (e: IOException) {
-            return false
-        } catch (e: RuntimeException) {
-            return false // telefonen ville ikke lage lyden. Løpet går videre
+            return // full telefon. Da rører vi ikke volumet
+        }
+        still(mest)
+    }
+
+    private fun still(v: Int) = try {
+        lyd.setStreamVolume(AudioManager.STREAM_ALARM, v, 0)
+    } catch (e: SecurityException) {
+        Log.i("okart", "signal volumet kan ikke endres") // noen telefoner sier nei under «Ikke forstyrr»
+    }
+
+    private fun bolge(navn: String, rolig: Boolean, iOret: Boolean): ShortArray = bolger.getOrPut("$navn $rolig $iOret") {
+        val v = alle.getValue(if (rolig) "rolig" else "kraftig").getValue(navn)
+        v.bolge(if (iOret) minOf(v.styrke, Varsling.I_ORET) else v.styrke)
+    }
+
+    // ---------- selve varselet ----------
+    /** svar får vite om lyden går og kan høres, når det har vart i et øyeblikk. */
+    fun spill(nr: Int, navn: String, enRunde: Boolean = false, svar: (Boolean) -> Unit = {}) {
+        if (nr != nummer) return svar(false)
+        val stille = rolig
+        val v = alle.getValue(if (stille) "rolig" else "kraftig").getValue(navn)
+        val runder = if (enRunde) 1 else v.runder
+        val laast = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) = stopp("åpnet")
+        }
+        val fra = SystemClock.elapsedRealtime()
+        var ristet = false
+        var spilt = v.toner.isEmpty()
+        var volum = 0
+        var kanal = "ingen"
+        var svart = false
+        ctx.registerReceiver(laast, IntentFilter(Intent.ACTION_USER_PRESENT))
+        var spor: Spor? = null
+        try {
+            runde@ for (r in 0 until runder) {
+                if (nr != nummer) break
+                val iOret = hodetelefoner()
+                if (v.toner.isNotEmpty() && spor?.iOret != iOret) {
+                    spor?.slutt()
+                    spor = aapne(iOret, alarm = !stille && !iOret)
+                }
+                val s = spor
+                if (s != null) {
+                    kanal = if (s.alarm) "alarm" else if (iOret) "hode" else "media"
+                    volum = prosent(if (s.alarm) AudioManager.STREAM_ALARM else AudioManager.STREAM_MUSIC)
+                }
+                if (rist(v.monster, if (stille) 160 else 255)) ristet = true
+                val lyden = if (s == null) null else bolge(navn, stille, iOret)
+                for (del in 0 until (v.runde + BIT - 1) / BIT) {
+                    if (nr != nummer) break@runde
+                    if (del % 2 == 1 && hodetelefoner() != iOret) continue@runde // satt i eller tatt ut nå. Neste runde går riktig vei
+                    if (s != null && s.skruddNed()) {
+                        stopp("lydknapp")
+                        break@runde
+                    }
+                    if (s == null || lyden == null || !s.skriv(lyden, del)) Thread.sleep(BIT.toLong())
+                    if (s != null && s.kommet > 0) spilt = true
+                    if (!svart && del == 4) {
+                        svart = true
+                        svar(spilt && volum > 0)
+                    }
+                }
+            }
+            if (nr == nummer) spor?.tom { nr != nummer }
         } finally {
-            lyd.abandonAudioFocusRequest(be)
+            spor?.slutt()
+            if (nr != nummer && hvorfor != "nytt") rister.cancel()
+            ctx.unregisterReceiver(laast)
+            if (!svart) svar(spilt && volum > 0)
+            val slutt = if (nr == nummer) "tid" else hvorfor
+            Log.i("okart", "signal $navn spilt=$spilt ristet=$ristet volum=$volum kanal=$kanal slutt=$slutt sek=${(SystemClock.elapsedRealtime() - fra) / 100 / 10.0}") // aldri hvor eller hvem
         }
     }
 
-    /** Merket som alarm: den typen er lov også fra bakgrunnen og i strømsparing. */
+    /** Veien ut av høyttaleren. null når telefonen ikke vil lage lyd. Da rister den bare. */
+    private fun aapne(iOret: Boolean, alarm: Boolean): Spor? = try {
+        Spor(iOret, alarm)
+    } catch (e: RuntimeException) {
+        if (alarm) senk()
+        null
+    }
+
+    private inner class Spor(val iOret: Boolean, val alarm: Boolean) {
+        private val bruk = AudioAttributes.Builder().setUsage(if (alarm) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+        private val be = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(bruk).build()
+        private val format = AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(Varsling.HZ).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()
+        private val spor = AudioTrack.Builder().setAudioAttributes(bruk).setAudioFormat(format).setTransferMode(AudioTrack.MODE_STREAM)
+            .setBufferSizeInBytes(maxOf(Varsling.HZ * 2 / 5, AudioTrack.getMinBufferSize(Varsling.HZ, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT))).build()
+        private var skrevet = 0
+        private val volum: Int
+
+        init {
+            if (alarm) hev()
+            volum = lyd.getStreamVolume(AudioManager.STREAM_ALARM)
+            if (iOret) spor.setVolume(demping())
+            lyd.requestAudioFocus(be)
+            spor.play()
+        }
+
+        val kommet: Int get() = spor.playbackHeadPosition
+
+        /** Løperen trykket på knappen på siden. Den har samme mening som et trykk. */
+        fun skruddNed() = alarm && lyd.getStreamVolume(AudioManager.STREAM_ALARM) < volum
+
+        private fun demping(): Float {
+            val m = AudioManager.STREAM_MUSIC
+            if (Build.VERSION.SDK_INT < 28) return minOf(1f, VANLIG * lyd.getStreamMaxVolume(m) / maxOf(1, lyd.getStreamVolume(m)))
+            val ut = AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+            return Varsling.demping(lyd.getStreamVolumeDb(m, lyd.getStreamVolume(m), ut), lyd.getStreamVolumeDb(m, (lyd.getStreamMaxVolume(m) * VANLIG).toInt(), ut))
+        }
+
+        /** Venter til det er plass. */
+        fun skriv(b: ShortArray, del: Int): Boolean {
+            val fra = del * BIT * (Varsling.HZ / 100) / 10
+            val antall = minOf(BIT * (Varsling.HZ / 100) / 10, b.size - fra)
+            if (antall <= 0) return true
+            val n = spor.write(b, fra, antall)
+            if (n > 0) skrevet += n
+            return n > 0
+        }
+
+        /** Venter til det siste er ute av høyttaleren. */
+        fun tom(avbrutt: () -> Boolean) {
+            val frist = SystemClock.elapsedRealtime() + 1500
+            while (kommet < skrevet && SystemClock.elapsedRealtime() < frist && !avbrutt()) Thread.sleep(20)
+        }
+
+        fun slutt() {
+            try {
+                spor.pause()
+                spor.flush()
+            } catch (e: IllegalStateException) {
+                Log.i("okart", "signal lyden var alt slutt")
+            } finally {
+                spor.release()
+                lyd.abandonAudioFocusRequest(be)
+                if (alarm) senk()
+            }
+        }
+    }
+
+    // ---------- risting ----------
+    /** Ett mønster med risting og stille annenhver gang, som begynner med risting. */
+    fun rist(monster: List<Long>): Boolean = rist((listOf(0L) + monster).toLongArray(), 255)
+
+    /** Merket som alarm: den typen er lov også fra bakgrunnen og i strømsparing. styrke er 1 til 255. */
     @Suppress("DEPRECATION") // den gamle måten er den eneste før Android 13
-    fun rist(monster: List<Long>): Boolean {
+    private fun rist(monster: LongArray, styrke: Int): Boolean {
         if (!rister.hasVibrator()) return false
-        val rist = VibrationEffect.createWaveform((listOf(0L) + monster).toLongArray(), -1) // Android begynner med stillhet
         return try {
+            val rist = VibrationEffect.createWaveform(monster, IntArray(monster.size) { if (it % 2 == 1) styrke else 0 }, -1)
             if (Build.VERSION.SDK_INT >= 33) rister.vibrate(rist, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
             else rister.vibrate(rist, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
             true
         } catch (e: RuntimeException) {
             false
         }
+    }
+
+    companion object {
+        /** Så lenge kan et varsel vare, i ms, med litt å gå på. */
+        const val LENGST = 11_000L
+        private const val ROLIG = "rolige-varsler"
+        private const val BIT = 100 // ms lyd om gangen. Så fort kan det stoppes
+        private const val VANLIG = 0.6f // av fullt volum i hodetelefoner
+
+        /** Et bluetooth-anlegg i bilen ser likt ut. Da er det bedre å være forsiktig. */
+        private val I_ORET = setOf(
+            AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+            AudioDeviceInfo.TYPE_HEARING_AID, AudioDeviceInfo.TYPE_BLE_HEADSET,
+        )
     }
 }

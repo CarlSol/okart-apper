@@ -8,10 +8,13 @@ import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.Intent
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Typeface
+import android.graphics.drawable.Icon
 import android.location.Location
 import android.location.LocationListener
 import android.net.Uri
@@ -26,6 +29,7 @@ import android.os.SystemClock
 import android.provider.MediaStore
 import android.provider.Settings
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -90,7 +94,7 @@ class Skall : Activity(), Skjermen {
         setContentView(ramme)
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { tilbake() }
         // Vinkene fra løpet. De sendes bare videre når siden synes
-        bro = Bro(this, this, Messenger(Handler(Looper.getMainLooper()) { m -> m.data.getString("tekst")?.let(::tilSiden); true }))
+        bro = Bro(this, this, Messenger(Handler(Looper.getMainLooper()) { m -> if (m.what == Motor.VARSLER) varslerTil = SystemClock.elapsedRealtime() + Signal.LENGST; m.data.getString("tekst")?.let(::tilSiden); true }))
         val nettvisning = try { WebView.getCurrentWebViewPackage() } catch (e: RuntimeException) { null }
         val utgave = nettvisning?.versionName?.substringBefore('.')?.toIntOrNull() ?: 0
         if (utgave < MINST || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
@@ -103,6 +107,7 @@ class Skall : Activity(), Skjermen {
                 override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? = Proveside.svar(this@Skall, request.url.toString())
             })
         }
+        snarvei()
         lagSide()
         val sist = savedInstanceState?.getString(SIDEN)?.takeIf { vei(it, BuildConfig.PROVE) == Vei.HER }
         val skal = if (savedInstanceState == null) fraLenke(intent) else null
@@ -121,6 +126,7 @@ class Skall : Activity(), Skjermen {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        bro.stille()
         val skal = fraLenke(intent)
         if (skal != null) {
             if (side?.url != skal) apne(skal)
@@ -158,6 +164,26 @@ class Skall : Activity(), Skjermen {
         ramme.addView(v, 0, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         side = v
         farger()
+    }
+
+    private var varslerTil = 0L // så lenge kan et varsel fra løpet gå
+
+    /** Et trykk hvor som helst stopper varselet. */
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) stilleVarselet()
+        return super.dispatchTouchEvent(e)
+    }
+
+    private fun stilleVarselet() {
+        if (SystemClock.elapsedRealtime() >= varslerTil) return
+        varslerTil = 0
+        bro.stille()
+    }
+
+    /** Innstillingene for varslene ligger også under ikonet: hold på det. */
+    private fun snarvei() {
+        val v = ShortcutInfo.Builder(this, "varsler").setShortLabel(ord.gi("varselvalg_kort")).setIcon(Icon.createWithResource(this, R.mipmap.ikon)).setIntent(Intent(this, Varselvalg::class.java).setAction(Intent.ACTION_VIEW)).build()
+        try { getSystemService(ShortcutManager::class.java).dynamicShortcuts = listOf(v) } catch (e: IllegalStateException) { return } // for ofte, eller låst telefon
     }
 
     private fun skrift() = (resources.configuration.fontScale * 100).toInt()
@@ -269,6 +295,7 @@ class Skall : Activity(), Skjermen {
         side?.onResume()
         getSystemService(NotificationManager::class.java).apply { cancel(Motor.BESKJED); cancel(TryggMotor.BESKJED) }
         lytt()
+        bro.stille() // løperen har åpnet appen
         bro.trygg { } // ble den stoppet, går den videre når appen synes
         tryggskjerm?.let { folgTrygg() }
     }
@@ -493,6 +520,7 @@ class Skall : Activity(), Skjermen {
             when (hva) {
                 "varsler" -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
                 "posisjon" -> if (telefon.posisjonPaa) Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app) else Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+                "lyd" -> Intent(this, Varselvalg::class.java)
                 else -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app)
             },
         )

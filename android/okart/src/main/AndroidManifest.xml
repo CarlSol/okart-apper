@@ -61,6 +61,23 @@
             </intent-filter>
         </activity>
 
+        <!-- Android viser den under «Innstillinger» for appen og for varslene -->
+        <activity
+            android:name=".Varselvalg"
+            android:exported="true"
+            android:label="@string/varselvalg"
+            android:process=":lop"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.NOTIFICATION_PREFERENCES" />
+            </intent-filter>
+        </activity>
+
         <!-- Løpet går i en egen prosess: krasjer nettsiden, går løpet videre -->
         <service
             android:name=".LopTjeneste"
