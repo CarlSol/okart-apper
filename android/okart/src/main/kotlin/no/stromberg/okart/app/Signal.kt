@@ -34,7 +34,8 @@ class Signal(private val ctx: Context) {
     private val rister: Vibrator =
         if (Build.VERSION.SDK_INT >= 31) ctx.getSystemService(VibratorManager::class.java).defaultVibrator
         else ctx.getSystemService(Vibrator::class.java)
-    private val alle by lazy { Varsling.alle(JSONObject(ctx.assets.open("lyd/varsling.json").use { it.readBytes().decodeToString() })) }
+    private val data by lazy { JSONObject(ctx.assets.open("lyd/varsling.json").use { it.readBytes().decodeToString() }) }
+    private val alle by lazy { Varsling.alle(data) }
     private val bolger = HashMap<String, ShortArray>() // bare på tråden til lyden
     private val foer = File(ctx.filesDir, "alarmvolum") // volumet slik det var, så lenge vi har skrudd det opp
 
@@ -44,17 +45,22 @@ class Signal(private val ctx: Context) {
     @Volatile
     private var hvorfor = "nytt"
 
-    /** Løperen har valgt «Rolige varsler». En fil, så begge prosessene ser det med en gang. */
-    var rolig: Boolean
-        get() = File(ctx.filesDir, ROLIG).exists()
-        set(v) { File(ctx.filesDir, ROLIG).let { if (v) it.createNewFile() else it.delete() } }
+    val valgene by lazy { Valgene(data) }
+    private val lager by lazy { Valglager(ctx.filesDir, valgene) }
+
+    /** Det løperen har valgt for lyden og ristingen. */
+    val valg: Valg get() = lager.les()
+
+    fun velgLyd(navn: String) = lager.velg(lyd = navn)
+
+    fun velgRisting(navn: String) = lager.velg(risting = navn)
 
     /** Hvor høyt varselet blir, 0 til 100. */
     val volum: Int
         get() = when {
-            rolig || hodetelefoner() -> prosent(AudioManager.STREAM_MUSIC)
+            hodetelefoner() -> prosent(AudioManager.STREAM_MUSIC)
             ctx.getSystemService(NotificationManager::class.java).currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_NONE -> 0 // «Ikke forstyrr» uten unntak
-            else -> 100
+            else -> valg.lyd.volum
         }
 
     private fun prosent(kanal: Int) = if (lyd.isStreamMute(kanal)) 0 else lyd.getStreamVolume(kanal) * 100 / lyd.getStreamMaxVolume(kanal)
@@ -86,7 +92,7 @@ class Signal(private val ctx: Context) {
 
     /** Lager lydene før løperen trenger dem, så det første pipet ikke kommer for sent. */
     fun gjorKlar() {
-        for (navn in listOf("post", "feil", "mål")) bolge(navn, rolig, hodetelefoner())
+        for (navn in listOf("post", "feil", "mål")) bolge(navn, hodetelefoner())
     }
 
     /** Ble appen stoppet mens volumet var skrudd opp, settes det tilbake nå. */
@@ -118,24 +124,29 @@ class Signal(private val ctx: Context) {
         Log.i("okart", "signal volumet kan ikke endres") // noen telefoner sier nei under «Ikke forstyrr»
     }
 
-    private fun bolge(navn: String, rolig: Boolean, iOret: Boolean): ShortArray = bolger.getOrPut("$navn $rolig $iOret") {
-        val v = alle.getValue(if (rolig) "rolig" else "kraftig").getValue(navn)
+    /** Tonene er de samme på alle trinnene, så løperen kjenner dem igjen. */
+    private fun bolge(navn: String, iOret: Boolean): ShortArray = bolger.getOrPut("$navn $iOret") {
+        val v = alle.getValue("kraftig").getValue(navn)
         v.bolge(if (iOret) minOf(v.styrke, Varsling.I_ORET) else v.styrke)
     }
 
     // ---------- selve varselet ----------
-    /** svar får vite om lyden går og kan høres, når det har vart i et øyeblikk. */
-    fun spill(nr: Int, navn: String, enRunde: Boolean = false, svar: (Boolean) -> Unit = {}) {
+    enum class Bare { LYD, RISTING }
+
+    /** svar får vite om lyden går og kan høres, når det har vart i et øyeblikk. bare: spill bare lyden, eller bare ristingen. */
+    fun spill(nr: Int, navn: String, enRunde: Boolean = false, bare: Bare? = null, svar: (Boolean) -> Unit = {}) {
         if (nr != nummer) return svar(false)
-        val stille = rolig
-        val v = alle.getValue(if (stille) "rolig" else "kraftig").getValue(navn)
+        val valg = valg
+        val v = alle.getValue("kraftig").getValue(navn)
+        val medLyd = v.toner.isNotEmpty() && bare != Bare.RISTING
+        val monster = valg.risting.monster?.takeIf { bare != Bare.LYD }?.let { alle.getValue(it).getValue(navn).monster }
         val runder = if (enRunde) 1 else v.runder
         val laast = object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) = stopp("åpnet")
         }
         val fra = SystemClock.elapsedRealtime()
         var ristet = false
-        var spilt = v.toner.isEmpty()
+        var spilt = !medLyd
         var volum = 0
         var kanal = "ingen"
         var svart = false
@@ -145,17 +156,17 @@ class Signal(private val ctx: Context) {
             runde@ for (r in 0 until runder) {
                 if (nr != nummer) break
                 val iOret = hodetelefoner()
-                if (v.toner.isNotEmpty() && spor?.iOret != iOret) {
+                if (medLyd && spor?.iOret != iOret) {
                     spor?.slutt()
-                    spor = aapne(iOret, alarm = !stille && !iOret)
+                    spor = aapne(iOret, valg.lyd.demping(iOret))
                 }
                 val s = spor
                 if (s != null) {
-                    kanal = if (s.alarm) "alarm" else if (iOret) "hode" else "media"
+                    kanal = if (s.alarm) "alarm" else "hode"
                     volum = prosent(if (s.alarm) AudioManager.STREAM_ALARM else AudioManager.STREAM_MUSIC)
                 }
-                if (rist(v.monster, if (stille) 160 else 255)) ristet = true
-                val lyden = if (s == null) null else bolge(navn, stille, iOret)
+                if (monster != null && (r == 0 || valg.risting.gjenta) && rist(monster, valg.risting.kraft)) ristet = true
+                val lyden = if (s == null) null else bolge(navn, iOret)
                 for (del in 0 until (v.runde + BIT - 1) / BIT) {
                     if (nr != nummer) break@runde
                     if (del % 2 == 1 && hodetelefoner() != iOret) continue@runde // satt i eller tatt ut nå. Neste runde går riktig vei
@@ -178,19 +189,20 @@ class Signal(private val ctx: Context) {
             ctx.unregisterReceiver(laast)
             if (!svart) svar(spilt && volum > 0)
             val slutt = if (nr == nummer) "tid" else hvorfor
-            Log.i("okart", "signal $navn spilt=$spilt ristet=$ristet volum=$volum kanal=$kanal slutt=$slutt sek=${(SystemClock.elapsedRealtime() - fra) / 100 / 10.0}") // aldri hvor eller hvem
+            Log.i("okart", "signal $navn spilt=$spilt ristet=$ristet volum=$volum kanal=$kanal slutt=$slutt sek=${(SystemClock.elapsedRealtime() - fra) / 100 / 10.0} lyd=${valg.lyd.navn} risting=${valg.risting.navn}") // aldri hvor eller hvem
         }
     }
 
     /** Veien ut av høyttaleren. null når telefonen ikke vil lage lyd. Da rister den bare. */
-    private fun aapne(iOret: Boolean, alarm: Boolean): Spor? = try {
-        Spor(iOret, alarm)
+    private fun aapne(iOret: Boolean, demping: Float): Spor? = try {
+        Spor(iOret, demping)
     } catch (e: RuntimeException) {
-        if (alarm) senk()
+        if (!iOret) senk()
         null
     }
 
-    private inner class Spor(val iOret: Boolean, val alarm: Boolean) {
+    private inner class Spor(val iOret: Boolean, trinn: Float) {
+        val alarm = !iOret // i høyttaleren er det alltid alarmkanalen på høyeste volum, og trinnet demper. Slik blir det likt på alle telefoner
         private val bruk = AudioAttributes.Builder().setUsage(if (alarm) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
         private val be = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(bruk).build()
         private val format = AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(Varsling.HZ).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()
@@ -203,7 +215,7 @@ class Signal(private val ctx: Context) {
         init {
             if (alarm) hev()
             volum = lyd.getStreamVolume(AudioManager.STREAM_ALARM)
-            if (iOret) spor.setVolume(demping())
+            spor.setVolume(if (iOret) trinn * demping() else trinn)
             lyd.requestAudioFocus(be)
             spor.play()
         }
@@ -266,7 +278,6 @@ class Signal(private val ctx: Context) {
     companion object {
         /** Så lenge kan et varsel vare, i ms, med litt å gå på. */
         const val LENGST = 11_000L
-        private const val ROLIG = "rolige-varsler"
         private const val BIT = 100 // ms lyd om gangen. Så fort kan det stoppes
         private const val VANLIG = 0.6f // av fullt volum
 

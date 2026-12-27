@@ -414,7 +414,7 @@ await del('Innstillingene for varslene', async () => {
   valg();
   await vent(2000);
   bilde('25-varselvalg');
-  const feil = knapp('Feil post'), post = knapp('Post'), rolig = knapp('Rolige varsler'), tittel = knapp('Varsler ved postene');
+  const feil = knapp('Feil post'), post = knapp('Post'), tittel = knapp('Varsler ved postene');
   adb('logcat', '-c');
   tap(feil);
   await vent(3000);
@@ -434,9 +434,31 @@ await del('Innstillingene for varslene', async () => {
   const uten = alarm();
   tap(tittel); await vent(1000);
   skal('tas hodetelefonene ut midt i, går resten i høyttaleren', uten === ALARM && /kanal=alarm/.test(sist()) && alarm() === 2, sist().split('signal ')[1]);
-  tap(rolig); await vent(500); tap(post); await vent(2500);
-  skal('rolige varsler går én gang, på lyden løperen har valgt', /signal post spilt=true.*kanal=media slutt=tid sek=[01]\./.test(sist()) && alarm() === 2, sist().split('signal ')[1]);
-  tap(rolig); await vent(500);
+  // Trinnene. Android selv sier hvor høyt appen spiller, i desibel
+  const flinger = () => { const t = prov('dumpsys media.audio_flinger'), nr = pid(`${ID}:lop`); return { t, db: t.split('\n').filter(l => new RegExp(`\\byes\\s+${nr}\\b`).test(l)).map(l => /\b44100\s+\S+\s+\S+\s+\S+\s+(\S+)\s+(\S+)/.exec(l)).filter(Boolean).map(m => Math.max(...m.slice(1).map(Number).filter(n => n <= 0).map(n => -n)) * -1)[0] }; };
+  const maalt = [];
+  for (const [ord, navn] of [['Lav', 'lav'], ['Middels', 'middels'], ['Høy', 'hoy'], ['Høyest', 'hoyest']]) {
+    const k = knapp(ord), foer = nye();
+    tap(k); await vent(500);
+    const f = flinger(), hevet = alarm();
+    await til(`${ord} er spilt`, () => nye() > foer, 10);
+    maalt.push({ navn, db: f.db, ok: hevet === ALARM && alarm() === 2 && new RegExp(`signal post spilt=true ristet=false .*slutt=tid sek=[12]\\..* lyd=${navn} `).test(sist()) });
+    if (navn === 'lav') { fs.writeFileSync(path.join(ut, 'lydstyrke.txt'), f.t); bilde('26-lav'); }
+  }
+  skal('hvert trinn spilles kort med en gang det velges', maalt.every(q => q.ok), maalt.map(q => `${q.navn} ${q.ok}`).join(', '));
+  skal('hvert trinn er et ulikt nivå, målt i Android', maalt.every((q, i) => Number.isFinite(q.db) && (!i || q.db > maalt[i - 1].db + 5)), maalt.map(q => `${q.navn} ${q.db} dB`).join(', '));
+  for (const [ord, navn, ristet] of [['Rolig', 'rolig', true], ['Av', 'av', false], ['Kraftig', 'kraftig', true]]) {
+    const foer = nye();
+    tap(knapp(ord));
+    await til(`${ord} er prøvd`, () => nye() > foer, 10);
+    skal(`ristingen «${ord}» kjennes med en gang`, new RegExp(`ristet=${ristet} .*kanal=ingen.* risting=${navn}$`).test(sist().trim()), sist().split('signal ')[1]);
+  }
+  tap(knapp('Av')); await vent(2500); tap(knapp('Lav')); await vent(2500);
+  skal('lav lyd uten risting: siden sier at det er lett å gå forbi en post', skjerm().some(q => q.tekst.startsWith('Lav lyd og ingen risting')));
+  bilde('27-lav-uten-risting');
+  tap(knapp('Kraftig')); await vent(2500);
+  skal('og beskjeden er borte igjen', !skjerm().some(q => q.tekst.startsWith('Lav lyd og ingen risting')));
+  tap(knapp('Høyest')); await vent(2500);
   prov('cmd notification set_dnd none');
   tap(post); await vent(2500); tap(tittel); await vent(1000);
   si(`helt stille «Ikke forstyrr»: ${sist().split('signal ')[1]}`);
@@ -453,6 +475,31 @@ await del('Innstillingene for varslene', async () => {
   sh(`am start -W -a android.intent.action.APPLICATION_PREFERENCES -p ${ID}`);
   await vent(2000);
   skal('Android sine innstillinger for appen finner siden', !!knapp('Prøv varslene'));
+});
+
+await del('Valget gjelder i løpet, med låst skjerm', async () => {
+  prov('cmd media_session volume --stream 4 --set 2');
+  sh(`am start -W -n ${ID}/${KODE}.Varselvalg`);
+  await vent(2000);
+  for (const ord of ['Middels', 'Rolig']) { const k = skjerm().find(q => q.tekst === ord); sh(`input tap ${k.x} ${k.y}`); await vent(3000); }
+  sh('input keyevent 4');
+  sh(`am start -W -n ${ID}/${KODE}.Skall`);
+  klar(0);
+  await gaaTil(HAV, 'document.documentElement.dataset.klar');
+  if (await js(`document.title === 'slutt'`)) await js(`document.querySelector('#igjen').click()`);
+  const sier = await js(`new Promise(ok => { const f = okartApp.onmessage; okartApp.onmessage = h => { const m = JSON.parse(h.data); if (m.id === 77) ok(m.data.volum); else f(h); }; okartApp.postMessage(JSON.stringify({ v: 1, id: 77, hva: 'lop.klar', data: {} })); })`);
+  skal('siden får volumet til trinnet som er valgt', sier === 50, sier);
+  await start();
+  await skjermAv();
+  let hoyest = 0;
+  await til('post 1', () => { hoyest = Math.max(hoyest, alarm()); return tatt() >= 1; }, 90);
+  await til('varselet er ferdig', () => logg().some(q => /signal post /.test(q)), 20);
+  const l = logg().filter(q => /signal post /.test(q)).at(-1);
+  skal('med låst skjerm går varselet på det valgte trinnet, og rister rolig', /spilt=true ristet=true volum=100 kanal=alarm .*lyd=middels risting=rolig/.test(l) && alarm() === 2, l.split('signal ')[1]);
+  await skjermPaa();
+  await js(`document.querySelector('#slutt').click()`);
+  await vent(12_000);
+  prov(`rm /data/data/${ID}/files/varselvalg`);
 });
 
 await del('Den ekte appen', async () => {

@@ -48,7 +48,8 @@ Kraftig er det vanlige, med de samme tonene og støtene som på iPhone (`felles/
 - **Lyden går i alarmkanalen** på høyeste volum, også når medievolumet er lavt. Volumet settes tilbake med en gang, også hvis appen ble stoppet midt i.
 - **«Ikke forstyrr»** slipper vanligvis alarmer gjennom. Har løperen valgt helt stille, eller slått av alarmer der, kan ikke appen gjøre noe med det.
 - **Med hodetelefoner** går lyden bare dit, på nivå med vanlig musikk, og appen skrur aldri opp. Det samme gjelder høreapparat og bluetooth-høyttalere, for appen ser ikke forskjell. Settes de i eller tas ut midt i, bytter lyden vei.
-- **«Rolige varsler» og «Prøv varslene»** ligger i `Varselvalg`: hold på ikonet, eller gå til appen i innstillingene på telefonen.
+- **Lydstyrken** har fire trinn: Høyest (vanlig), Høy, Middels og Lav. Alarmkanalen står alltid på høyeste, og trinnet demper tonene. Slik blir det likt på alle telefoner. **Ristingen** velges for seg: Kraftig, Rolig eller Av. «Rolige varsler» fra før blir Lav og Rolig.
+- **Innstillingene** ligger i `Varselvalg`: hold på ikonet, eller gå til appen i innstillingene på telefonen. Hjelpeknappen i Trygg trening følger dem ikke, for den skal alltid høres.
 
 ## Trygg trening
 Telefonen til et barn sender hvor den er mens en trening går. Avtalen med tjeneren og siden står i `felles/trygg/les-meg.md`.

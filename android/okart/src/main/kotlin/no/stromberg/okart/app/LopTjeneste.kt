@@ -109,13 +109,13 @@ class Motor private constructor(private val ctx: Context) : Verden {
 
     private var hjelper = false // et barn holder inne hjelpeknappen, eller hører svaret
 
-    private fun begynn(navn: String, enRunde: Boolean = false, svar: (Boolean) -> Unit = {}) {
+    private fun begynn(navn: String, enRunde: Boolean = false, bare: Signal.Bare? = null, svar: (Boolean) -> Unit = {}) {
         if (hjelper) { // hjelpen går foran. Posten er tatt som vanlig, og står i løpet
             Log.i("okart", "signal $navn dempet=hjelp")
             return svar(false)
         }
         val nr = signal.ny()
-        lyd.post { signal.spill(nr, navn, enRunde, svar) }
+        lyd.post { signal.spill(nr, navn, enRunde, bare, svar) }
         try {
             skjerm?.send(Message.obtain(null, VARSLER)) // så et trykk på skjermen stopper det
         } catch (e: RemoteException) {
@@ -124,11 +124,11 @@ class Motor private constructor(private val ctx: Context) : Verden {
     }
 
     /** Prøver et varsel. svar får vite om det kan høres. */
-    fun prov(navn: String, enRunde: Boolean = false, svar: (Boolean) -> Unit = {}) {
+    fun prov(navn: String, enRunde: Boolean = false, bare: Signal.Bare? = null, svar: (Boolean) -> Unit = {}) {
         haand.post {
             prove = true
             varsletVed = null
-            begynn(navn, enRunde, svar)
+            begynn(navn, enRunde, bare, svar)
         }
     }
 
@@ -160,8 +160,20 @@ class Motor private constructor(private val ctx: Context) : Verden {
         }
     }
 
-    /** «Rolige varsler» i innstillingene. */
-    var rolig: Boolean by signal::rolig
+    val valgene: Valgene get() = signal.valgene
+    val valg: Valg get() = signal.valg
+
+    /** Løperen velger lydstyrke, og hører den med en gang. */
+    fun velgLyd(navn: String) {
+        signal.velgLyd(navn)
+        prov("post", enRunde = true, Signal.Bare.LYD)
+    }
+
+    /** Løperen velger risting, og kjenner den med en gang. */
+    fun velgRisting(navn: String) {
+        signal.velgRisting(navn)
+        prov("post", enRunde = true, Signal.Bare.RISTING)
+    }
 
     override fun vis(lop: Lop) = varsler.notify(LOPET, underveis(lop))
 

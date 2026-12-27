@@ -1,5 +1,16 @@
 {
- "om": "Lyden og ristingen ved postene, lik på alle telefonene. toner er [hertz, ms], der 0 hertz er stille. rist er [fra, ms] i runden. runde er ms, og runden gjentas så mange ganger som runder sier. styrke er av det høyeste en fil kan gi. De samme tallene står i Varsling.swift på iPhone.",
+ "om": "Lyden og ristingen ved postene, lik på alle telefonene. toner er [hertz, ms], der 0 hertz er stille. rist er [fra, ms] i runden. runde er ms, og runden gjentas så mange ganger som runder sier. styrke er av det høyeste en fil kan gi. De samme tallene står i Varsling.swift på iPhone. lydstyrke er trinnene løperen kan velge, det første er det vanlige: db er hvor mye tonene i kraftig dempes i høyttaleren på fullt volum, oret er det samme i hodetelefoner, der utgangspunktet alt er vanlig musikk, og volum er tallet siden får. risting er valgene for seg: monster er hvor ristingen hentes fra, kraft er av det sterkeste, og gjenta er om den kommer i hver runde.",
+ "lydstyrke": [
+  { "navn": "hoyest", "db": 0, "oret": 0, "volum": 100 },
+  { "navn": "hoy", "db": -8, "oret": -4, "volum": 75 },
+  { "navn": "middels", "db": -16, "oret": -8, "volum": 50 },
+  { "navn": "lav", "db": -26, "oret": -12, "volum": 25 }
+ ],
+ "risting": [
+  { "navn": "kraftig", "monster": "kraftig", "kraft": 1, "gjenta": true },
+  { "navn": "rolig", "monster": "rolig", "kraft": 0.6, "gjenta": false },
+  { "navn": "av", "monster": null, "kraft": 0, "gjenta": false }
+ ],
  "kraftig": {
   "start": { "toner": [[1500, 900]], "rist": [[0, 900]], "runde": 1000, "runder": 1, "styrke": 1 },
   "post": { "toner": [[2100, 110], [0, 40], [2800, 110], [0, 40], [2100, 110], [0, 40], [2800, 110], [0, 40], [2100, 110], [0, 40], [2800, 450]], "rist": [[0, 500], [700, 500]], "runde": 1600, "runder": 6, "styrke": 1 },
