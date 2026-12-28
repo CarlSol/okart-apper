@@ -58,6 +58,24 @@
             </intent-filter>
         </activity>
 
+        <!-- Android viser den under «Innstillinger» for appen og for varslene -->
+        <activity
+            android:name=".Varselvalg"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/varselvalg"
+            android:process=":lop"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.NOTIFICATION_PREFERENCES" />
+            </intent-filter>
+        </activity>
+
         <!-- Løpet går i en egen prosess: krasjer nettsiden, går løpet videre -->
         <service
             android:name=".LopTjeneste"
@@ -69,5 +87,22 @@
             android:authorities="${applicationId}.lop"
             android:exported="false"
             android:process=":lop" />
+
+        <!-- Sporet mens noen synfarer. Går i en egen prosess, så det blir med også når skjermen er av og nettsiden er lukket -->
+        <service
+            android:name=".LoggTjeneste"
+            android:exported="false"
+            android:foregroundServiceType="location"
+            android:process=":logg" />
+        <provider
+            android:name=".LoggDor"
+            android:authorities="${applicationId}.logg"
+            android:exported="false"
+            android:process=":logg" />
+        <service
+            android:name=".LoggRydd"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":logg" />
     </application>
 </manifest>

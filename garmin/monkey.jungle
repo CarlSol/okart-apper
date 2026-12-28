@@ -1,0 +1,5 @@
+# Den ekte appen. Alt som er merket (:prove), er utenfor
+project.manifest = manifest.xml
+base.sourcePath = source
+base.resourcePath = resources
+base.excludeAnnotations = prove

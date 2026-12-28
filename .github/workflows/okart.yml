@@ -22,7 +22,7 @@ jobs:
         with:
           gradle-version: '9.6.0'
       - name: Prøver løpet og adressene, og bygger begge utgavene
-        run: gradle -p android :okart:testProveDebugUnitTest :okart:assembleProveRelease :okart:assembleEkteRelease --stacktrace
+        run: gradle -p android :okart:testProveDebugUnitTest :okart:testEkteDebugUnitTest :okart:assembleProveRelease :okart:assembleEkteRelease --stacktrace
       - name: Ser over det som er i appene
         run: |
           mkdir -p ut
@@ -34,6 +34,8 @@ jobs:
           unzip -l ut/okart-prove.apk | grep -q assets/bro/prove/lop.js
           if unzip -l ut/okart.apk | grep assets/bro; then echo "Prøvesidene skal ikke være i den ekte appen"; exit 1; fi
           "$AAPT" dump badging ut/okart.apk | grep -q "name='no.stromberg.okart' "
+          if "$AAPT" dump xmltree --file AndroidManifest.xml ut/okart.apk | grep -i -E "trygg|BOOT_COMPLETED"; then echo "Trygg trening skal ikke være i den ekte appen"; exit 1; fi
+          "$AAPT" dump xmltree --file AndroidManifest.xml ut/okart-prove.apk | grep -q TryggTjeneste
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: okart-prove-apk
@@ -87,3 +89,38 @@ jobs:
         with:
           name: lop-android-${{ matrix.utgave }}
           path: ut/lop
+
+  trygg:
+    name: Trygg trening på Android ${{ matrix.navn }}
+    needs: bygg
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # Nettvisningen i emulatoren med Android 11 er for gammel til siden, så der kan ingen skrive koden
+        include:
+          - { utgave: '34', navn: '14' }
+          - { utgave: '36', navn: '16' }
+          - { utgave: '37.2', navn: '17 QPR2 (Pixel 10 Pro)' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: okart-prove-apk
+          path: ut
+      - name: Starter emulatoren
+        env:
+          UTGAVE: ${{ matrix.utgave }}
+        run: bash android/prov/emulator.sh "$UTGAVE"
+      - name: Barnet går, mot en liksom-tjener
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          node android/prov/trygg.mjs ut/okart-prove.apk ut/trygg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: trygg-android-${{ matrix.utgave }}
+          path: ut/trygg

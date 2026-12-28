@@ -1,6 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application>
+    <!-- Trygg trening er bare i prøveutgaven. Slås telefonen på igjen midt i, må barnet og treneren få vite det -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Liksom-tjeneren i prøvene ligger på maskinen emulatoren går på, uten kryptering -->
+    <application android:networkSecurityConfig="@xml/prove_nett">
+        <!-- Lenken til Trygg trening. Resten av lenkene står i src/main -->
+        <activity
+            android:name=".Skall"
+            android:exported="true">
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="omap.stromberg.no" />
+                <data android:path="/trygg/barn" />
+            </intent-filter>
+        </activity>
+
         <!-- Et eget ikon til prøveløypa, som virker uten innlogging -->
         <activity-alias
             android:name=".Proveloype"
@@ -12,5 +30,25 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+
+        <!-- Trygg trening går for seg selv, så løpet og den aldri kan stoppe hverandre. Ingenting her starter før tjeneren har godtatt en kode -->
+        <service
+            android:name=".TryggTjeneste"
+            android:exported="false"
+            android:foregroundServiceType="location"
+            android:process=":trygg" />
+        <provider
+            android:name=".TryggDor"
+            android:authorities="${applicationId}.trygg"
+            android:exported="false"
+            android:process=":trygg" />
+        <receiver
+            android:name=".TryggOppstart"
+            android:exported="false"
+            android:process=":trygg">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

@@ -14,6 +14,7 @@ import org.json.JSONObject
 import org.json.JSONTokener
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
@@ -29,6 +30,24 @@ class LopDor : ContentProvider() {
         val ut = Bundle()
         @Suppress("DEPRECATION")
         val skjerm = extras?.getParcelable<Messenger>(SKJERM)
+        if (method == PROV) { // svaret kommer når lyden har begynt, og skal ikke holde igjen løpet
+            val hort = CompletableFuture<Boolean>()
+            motor.haand.post { if (skjerm != null) motor.skjerm = skjerm }
+            motor.prov(JSONObject(hent(ctx, extras) ?: "{}").getString("hva"), enRunde = true) { hort.complete(it) }
+            legg(ctx, ut, JSONArray().put(JSONObject().put("hort", try { hort.get(VENT, TimeUnit.SECONDS) } catch (e: TimeoutException) { false })).toString())
+            return ut
+        }
+        if (method == HJELP) {
+            val d = JSONObject(hent(ctx, extras) ?: "{}")
+            motor.hjelp(d.getLong("ms"), d.getBoolean("hev"))
+            legg(ctx, ut, "[null]")
+            return ut
+        }
+        if (method == STILLE) {
+            motor.stille("trykk")
+            legg(ctx, ut, "[null]")
+            return ut
+        }
         val gjor = FutureTask {
             if (skjerm != null) motor.skjerm = skjerm
             if (method == STI) motor.lopene.sti() else motor.lopene.kall(method, JSONObject(hent(ctx, extras) ?: "{}"))
@@ -52,22 +71,25 @@ class LopDor : ContentProvider() {
 
     companion object {
         const val STI = "sti"
-        private const val SKJERM = "skjerm"
-        private const val FEIL = "feil"
+        const val PROV = "lyd.prov"
+        const val STILLE = "lyd.stille"
+        const val HJELP = "trygg.stille"
+        internal const val SKJERM = "skjerm"
+        internal const val FEIL = "feil"
         private const val TEKST = "tekst"
         private const val FIL = "fil"
-        private const val VENT = 4L // sekunder. Siden gir opp etter fem
+        internal const val VENT = 4L // sekunder. Siden gir opp etter fem
         private const val STOR = 100_000 // tegn. Android tar ikke mer enn 1 MB mellom to prosesser, og 20 løp med løyper kan bli mer
 
-        /** Spør løpet om noe. Kan ta litt tid, så det må ikke gjøres på tråden til skjermen. */
+        /** Spør løpet om noe, eller det som er bak en annen dør i appen. Kan ta litt tid, så det må ikke gjøres på tråden til skjermen. */
         @Throws(Nei::class)
-        fun spor(ctx: Context, hva: String, data: JSONObject, skjerm: Messenger): Any? {
+        fun spor(ctx: Context, hva: String, data: JSONObject, skjerm: Messenger, dor: String = "lop"): Any? {
             val inn = Bundle().apply { putParcelable(SKJERM, skjerm) }
             for (forsok in 1..2) {
                 legg(ctx, inn, data.toString())
                 try {
                     // Løs kobling: stopper prosessen til løpet, skal ikke skjermen stoppe med den
-                    val svar = ctx.contentResolver.acquireUnstableContentProviderClient("${ctx.packageName}.lop")?.use { it.call(hva, null, inn) } ?: throw Nei("ukjent")
+                    val svar = ctx.contentResolver.acquireUnstableContentProviderClient("${ctx.packageName}.$dor")?.use { it.call(hva, null, inn) } ?: throw Nei("ukjent")
                     svar.getString(FEIL)?.let { throw Nei(it) }
                     return JSONArray(JSONTokener(hent(ctx, svar))).get(0).takeIf { it != JSONObject.NULL }
                 } catch (e: DeadObjectException) {
@@ -81,7 +103,7 @@ class LopDor : ContentProvider() {
 
         private fun mappe(ctx: Context) = File(ctx.cacheDir, "bro").apply { mkdirs() }
 
-        private fun legg(ctx: Context, b: Bundle, tekst: String) {
+        internal fun legg(ctx: Context, b: Bundle, tekst: String) {
             if (tekst.length <= STOR) {
                 b.putString(TEKST, tekst)
             } else {
@@ -91,7 +113,7 @@ class LopDor : ContentProvider() {
             }
         }
 
-        private fun hent(ctx: Context, b: Bundle?): String? {
+        internal fun hent(ctx: Context, b: Bundle?): String? {
             val navn = b?.getString(FIL) ?: return b?.getString(TEKST)
             val fil = File(mappe(ctx), navn)
             return fil.readText().also { fil.delete() }
