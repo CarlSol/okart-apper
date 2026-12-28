@@ -25,6 +25,8 @@ import android.os.RemoteException
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
+import android.view.View
+import android.widget.RemoteViews
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -77,7 +79,7 @@ class VaktMotor private constructor(private val ctx: Context) : VaktVerden {
     fun prov() {
         if (!vakt.gaar) throw Nei("finnes-ikke")
         vakt.prov()
-        varsler.notify(PROVE, lag(ALARM, ord.gi("vakt_prove"), ord.gi("vakt_prove_tekst")).addAction(knapp(VaktTrykk.HORTE, "", ord.gi("vakt_prove_ja"))).setAutoCancel(true).build())
+        varsler.notify(PROVE, medKnapp(lag(ALARM, ord.gi("vakt_prove"), ord.gi("vakt_prove_tekst")), ord.gi("vakt_prove"), ord.gi("vakt_prove_tekst"), listOf(ord.gi("vakt_prove_ja") to VaktTrykk.HORTE), "").setAutoCancel(true).build())
     }
 
     fun horte() {
@@ -179,10 +181,26 @@ class VaktMotor private constructor(private val ctx: Context) : VaktVerden {
         varsler.createNotificationChannel(NotificationChannel(ALARM, ord.gi("vakt_alarmkanal"), NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null); enableVibration(false); lockscreenVisibility = Notification.VISIBILITY_PUBLIC })
     }
 
-    private fun knapp(svar: String, id: String, tekst: String): Notification.Action {
+    private fun trykket(svar: String, id: String): PendingIntent {
         // Adressen gjør at Android ikke blander knappene til to alarmer
         val i = Intent(ctx, VaktTrykk::class.java).setAction(svar).setData(Uri.fromParts("vakt", id, svar)).putExtra(VaktTrykk.ID, id)
-        return Notification.Action.Builder(null, tekst, PendingIntent.getBroadcast(ctx, 0, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build() // virker også når telefonen er låst
+        return PendingIntent.getBroadcast(ctx, 0, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) // virker også når telefonen er låst
+    }
+
+    /** Den første knappen ligger rett i varselet. Android gjemmer de vanlige knappene når varselet er foldet sammen, og det er det når noe annet ligger over. De andre kommer når det foldes ut. */
+    private fun medKnapp(b: Notification.Builder, tittel: String, tekst: String, knapper: List<Pair<String, String>>, id: String): Notification.Builder {
+        fun vis(linjer: Int) = RemoteViews(ctx.packageName, R.layout.vakt_varsel).apply {
+            setTextViewText(R.id.tittel, tittel)
+            setTextViewText(R.id.tekst, tekst)
+            setInt(R.id.tekst, "setMaxLines", linjer)
+            knapper.firstOrNull()?.let { (ord, svar) ->
+                setTextViewText(R.id.knapp, ord)
+                setViewVisibility(R.id.knapp, View.VISIBLE)
+                setOnClickPendingIntent(R.id.knapp, trykket(svar, id))
+            }
+        }
+        for ((ord, svar) in knapper.drop(1)) b.addAction(Notification.Action.Builder(null, ord, trykket(svar, id)).build())
+        return b.setStyle(Notification.DecoratedCustomViewStyle()).setCustomContentView(vis(1)).setCustomHeadsUpContentView(vis(1)).setCustomBigContentView(vis(5))
     }
 
     private fun lag(kanal: String, tittel: String, tekst: String): Notification.Builder {
@@ -211,8 +229,7 @@ class VaktMotor private constructor(private val ctx: Context) : VaktVerden {
         alarmen = merke
         if (merke == null) return
         val b = lag(ALARM, v.tittel, v.tekst).setOngoing(true).setCategory(Notification.CATEGORY_ALARM)
-        if (v.alarm != null) for (svar in v.svar) b.addAction(knapp(svar, v.alarm, ord.gi("vakt_svar_$svar")))
-        varsler.notify(merke, ALARM_NR, b.build())
+        varsler.notify(merke, ALARM_NR, medKnapp(b, v.tittel, v.tekst, v.svar.map { ord.gi("vakt_svar_$it") to it }, v.alarm.orEmpty()).build())
     }
 
     private fun tarBort() {

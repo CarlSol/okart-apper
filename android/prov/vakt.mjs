@@ -19,7 +19,9 @@ const adb = (...a) => execFileSync('adb', ['-s', 'emulator-5554', ...a], { maxBu
 const si = t => console.log(`${new Date().toISOString().slice(11, 19)} ${t}`), bilde = navn => fs.writeFileSync(path.join(ut, `${navn}.png`), adb('exec-out', 'screencap', '-p'));
 const skjerm = () => { prov('rm -f /sdcard/skjerm.xml; uiautomator dump /sdcard/skjerm.xml'); return [...prov('cat /sdcard/skjerm.xml').matchAll(/<node [^>]*?text="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)].map(([, tekst, a, b, c, d]) => ({ tekst, x: (+a + +c) >> 1, y: (+b + +d) >> 1 })); };
 async function til(hva, f, sekunder = 30) { for (let i = 0; i < sekunder * 5; i++) { const s = await f(); if (s) return s; await vent(200); } throw new Error(`Ventet ${sekunder} s på: ${hva}`); }
-const skjermAv = async () => { sh('input keyevent 223'); await vent(1500); }, vekk = async () => { sh('input keyevent 224'); await vent(1200); }, laasOpp = async () => { await vekk(); prov('wm dismiss-keyguard'); await vent(1500); };
+const KODE = '4827'; let laast = false;
+/** Slukker og låser med kode, som en ekte telefon. */
+const skjermAv = async () => { if (!laast) { prov('settings put secure lock_screen_lock_after_timeout 0'); prov('settings put secure lockscreen.power_button_instantly_locks 1'); si(`skjermlås: ${prov(`locksettings set-pin ${KODE}`)}`); laast = true; } sh('input keyevent 223'); await vent(2500); }, vekk = async () => { sh('input keyevent 224'); await vent(1200); }, erLaast = () => /deviceLocked=1/.test(prov('dumpsys trust')), laasOpp = async () => { if (laast) { prov(`locksettings clear --old ${KODE}`); laast = false; } await vekk(); prov('wm dismiss-keyguard'); await vent(1500); };
 const nett = async paa => { sh(`cmd connectivity airplane-mode ${paa ? 'disable' : 'enable'}`); si(paa ? 'nettet er på' : 'flymodus'); };
 const pid = navn => prov(`pidof ${navn}`).split(' ')[0], vakt = () => pid(`${ID}:vakt`), fremst = () => /VaktTjeneste[^]*?isForeground=true/.test(prov(`dumpsys activity services ${ID}`));
 const varslene = () => [...prov('dumpsys notification --noredact').matchAll(new RegExp(`NotificationRecord\\([^)]*pkg=${ID.replaceAll('.', '\\.')} [^]*?android\\.title=\\w+ \\(([^\\n]*)\\)[^]*?android\\.text=\\w+ \\(([^\\n]*)\\)`, 'g'))].map(m => `${m[1]} · ${m[2]}`);
@@ -129,7 +131,7 @@ await del('Låst skjerm og dyp hvile', async () => {
   }
   tider['låst og i dyp hvile'] = maalt;
   skal('alarmen høres innen 15 sekunder', maalt.every(v => v <= 15_000), maalt.map(s).join(', '));
-  skal('i alarmkanalen på høyeste volum, selv om den sto på det laveste', lyder('alarm').length >= 4 && lyder('alarm').every(l => /spilt=true volum=100|spilt=true volum=\d+/.test(l) && Number(/volum=(\d+)/.exec(l)[1]) === MAKS) && alarm() === 1, lyder('alarm').map(l => l.split('alarm ')[1]).join(' | '));
+  skal('i alarmkanalen på høyeste volum, selv om den sto på det laveste', lyder('alarm').length >= 4 && lyder('alarm').every(l => /spilt=true/.test(l) && Number(/volum=(\d+)/.exec(l)[1]) === MAKS) && alarm() === 1, lyder('alarm').map(l => l.split('alarm ')[1]).join(' | '));
 });
 
 await del('Ett trykk på låst skjerm svarer barnet', async () => {
@@ -143,7 +145,7 @@ await del('Ett trykk på låst skjerm svarer barnet', async () => {
   skal('navnet på barnet er skjult', varslene().some(v => v.startsWith('Et barn trenger hjelp')) && !varslene().some(v => v.includes('Rev')), varslene().join(' | '));
   await trykk('Vi kommer');
   await til('tjeneren har svaret', () => a.sett, 12);
-  skal('ett trykk gir barnet svar, også med låst telefon', a.sett.svar === 'kommer' && a.sett.meg && /mShowingLockscreen=true|isKeyguardShowing=true|mKeyguardShowing=true|showing=true/.test(prov('dumpsys window; dumpsys trust')));
+  skal('ett trykk gir barnet svar, også med låst telefon', a.sett.svar === 'kommer' && a.sett.meg && erLaast(), prov('dumpsys trust').match(/deviceLocked=\d/)?.[0]);
   await skjermAv();
   await vent(3000);
   const etter = logg().filter(l => /vaktlyd alarm hørt/.test(l)).length;
@@ -173,6 +175,7 @@ await del('Lyden stoppes med knappen på siden, uten at barnet har fått svar', 
   await skjermAv();
   const [a] = await maal();
   await til('alarmen spilles', () => alarm() === MAKS, 20);
+  await vekk(); // med skjermen helt av bruker ikke Android knappen til noe
   sh('input keyevent 25');
   await til('tjeneren vet at lyden er stoppet', () => a.sett, 12);
   skal('barnet står fortsatt uten svar', a.sett.svar === null);
@@ -241,9 +244,10 @@ await del('Appen drept', async () => {
 });
 
 await del('Telefonen slås av og på', async () => {
-  const n = tjener.kall.length, fra = Date.now();
+  const fra = Date.now();
   adb('reboot');
   await vent(20_000);
+  const n = tjener.kall.length; // det siste kallet før den slo seg av, teller ikke
   adb('wait-for-device');
   await til('telefonen er på igjen', () => { try { return sh('getprop sys.boot_completed') === '1'; } catch { return false; } }, 240);
   const oppe = Date.now();
