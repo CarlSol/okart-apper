@@ -28,6 +28,7 @@ jobs:
     timeout-minutes: 30
     outputs:
       trygg: ${{ steps.velg.outputs.trygg }}
+      oppdatering: ${{ steps.velg.outputs.oppdatering }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,6 +45,7 @@ jobs:
           SIST=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/okart.yml/runs?branch=$GITHUB_REF_NAME&status=success&per_page=1" -q '.workflow_runs[0].head_sha // ""' || true)
           if [ "$ALLE" = true ] || [ -z "$SIST" ] || ! git diff --name-only "$SIST" HEAD > "$RUNNER_TEMP/filer"; then echo ALT > "$RUNNER_TEMP/filer"; fi
           node android/prov/velg.mjs < "$RUNNER_TEMP/filer" | tee -a "$GITHUB_OUTPUT"
+          if grep -qE "^(ALT|android/prov/oppdatering.mjs)$" "$RUNNER_TEMP/filer"; then echo "oppdatering=true" | tee -a "$GITHUB_OUTPUT"; fi
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           gradle-version: '9.6.0'
@@ -181,7 +183,7 @@ jobs:
   oppdatering:
     name: Ny utgave over den gamle
     needs: bygg
-    if: inputs.alle
+    if: needs.bygg.outputs.oppdatering == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

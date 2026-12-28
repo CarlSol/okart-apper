@@ -56,8 +56,10 @@ try {
   await js(`document.querySelector('#slutt').click()`);
   await til('løpet er slutt', () => jsEller(`document.title === 'slutt'`));
   await js(`document.cookie = 'prove_oppdatering=her; Max-Age=86400; Path=/; Secure'; localStorage.setItem('prove-oppdatering', 'her'); 1`);
+  // Den som oppdaterer, har installasjonen fremst. Appen er da lagt bort, og det er da den skriver innloggingen til disken
+  sh('input keyevent 3');
   await vent(3000);
-  sh(`am force-stop ${ID}`); // som når telefonen legger inn en ny utgave
+  sh(`am force-stop ${ID}`); // det gjør telefonen selv når den legger inn en ny utgave
   const gamle = lopene();
   skal('det ligger et løp på telefonen før oppdateringen', gamle.split('\n').length >= 2, `${gamle.split('\n').length} filer, utgave ${foer}`);
 
@@ -71,7 +73,8 @@ try {
   skal('løpene er helt like etterpå', lopene() === gamle);
   apne(); await klar();
   skal('appen viser løpet fra før oppdateringen', await til('resultatet er der', () => jsEller(`document.title === 'slutt'`), 20).catch(() => false));
-  skal('innloggingen og det siden husker, er der', await js(`document.cookie.includes('prove_oppdatering=her') && localStorage.getItem('prove-oppdatering') === 'her'`));
+  skal('innloggingen er der', await js(`document.cookie.includes('prove_oppdatering=her')`));
+  skal('det siden husker, er der', await js(`localStorage.getItem('prove-oppdatering') === 'her'`));
 } catch (e) { skal('oppdateringen', false, e.message.split('\n')[0]); console.log(e.stack); }
 for (const f of fs.readdirSync(ut)) if (/\.(ks|apk|idsig)$/.test(f)) fs.rmSync(path.join(ut, f));
 const tekst = `### En ny utgave over den gamle\n\n| | Krav | Målt |\n|---|---|---|\n${krav.map(([k, b, m]) => `| ${b ? 'ja' : '**NEI**'} | ${k} | ${m} |`).join('\n')}\n`;
