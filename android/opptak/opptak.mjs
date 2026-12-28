@@ -55,7 +55,7 @@ async function opptak(navn, f) { // høyst tre minutter i hver film
   await vent(1200); film = { navn, fra: Date.now() };
   try { await f(); await vent(1500); } finally { film = null; prov('pkill -2 screenrecord'); await Promise.race([slutt, vent(20_000)]); for (let i = 0; i < 20 && prov('pidof screenrecord'); i++) await vent(1000); await vent(1500); adb('pull', `/sdcard/${navn}.mp4`, `${ut}/${navn}.mp4`); }
 }
-const las = async () => { prov('input keyevent 223'); await vent(2500); }, vekk = async () => { prov('input keyevent 224'); await vent(1500); }, opne = async () => { prov('input keyevent 224; wm dismiss-keyguard'); await vent(2000); };
+const las = async () => { prov('settings put global stay_on_while_plugged_in 0; input keyevent 223'); await vent(2500); }, vekk = async () => { prov('settings put global stay_on_while_plugged_in 7; input keyevent 224'); await vent(1500); }, opne = async () => { prov('input keyevent 224; wm dismiss-keyguard'); await vent(2000); };
 
 /** Låseskjermen, slik den er når telefonen vekkes uten å låses opp. */
 async function visVarsel(navn) { await vekk(); await vent(3500); bilde(navn); skriv(navn); }
@@ -77,9 +77,11 @@ async function innlogging(kode, navn) {
 try {
   for (let i = 0; ; i++) { try { adb('root'); break; } catch (e) { if (i > 8) throw new Error('adb root'); await vent(5000); } }
   await vent(3000); adb('wait-for-device');
-  for (const k of ['wm size 1080x1920', 'wm density 400', 'settings put global stay_on_while_plugged_in 0', 'settings put system screen_off_timeout 600000', 'cmd location set-location-enabled true', 'locksettings set-disabled false', 'settings put system show_touches 1', 'settings put secure lock_screen_show_notifications 1', 'settings put secure lock_screen_allow_private_notifications 1', 'settings put secure lock_screen_show_silent_notifications 1', 'settings put secure lock_screen_notification_minimalism 0', 'settings put secure lock_screen_show_only_unseen_notifications 0', 'settings put global heads_up_notifications_enabled 1']) prov(k);
+  for (const k of ['wm size 1080x1920', 'wm density 400', 'settings put system screen_off_timeout 600000', 'cmd location set-location-enabled true', 'locksettings set-disabled false', 'settings put system show_touches 1', 'settings put secure lock_screen_show_notifications 1', 'settings put secure lock_screen_allow_private_notifications 1', 'settings put global heads_up_notifications_enabled 1']) prov(k);
   adb('install', '-r', app); si(prov(`dumpsys package ${ID} | grep versionName`)); fs.writeFileSync(`${ut}/pekere.txt`, prov('dumpsys input | grep -E "^ +[0-9-]+: |Sources:"'));
   for (let i = 0; i < 60 && !/1 received/.test(prov('ping -c 1 -W 2 omap.stromberg.no')); i++) await vent(2000);
+  // Emulatorens egne varsler om tastatur og feilsøking er ikke en del av appen
+  for (const [, k] of prov('cmd notification list').matchAll(/^(\S*\|(?:android|com\.android\.\S+)\|\S+)$/gm)) prov(`cmd notification snooze --for 36000000 '${k}'`);
   await vent(60_000); // en ny emulator er opptatt med seg selv det første minuttet
 
   if (!await innlogging(LOPER, 'loper')) { si('Ingen kode. Stoppet ved innloggingen.'); process.exit(0); }
@@ -118,7 +120,8 @@ try {
     merk('startsiden'); await trykk(NAVN, 20, 4000); await kanskje('Jeg har lest det', 10); skriv('kartet'); merk('kartet'); await trykk('Samle inn', 20, 2500); merk('teksten om posisjon'); bilde('samle-tekst'); skriv('samle-tekst'); await vent(6000);
     await trykk('Start', 10, 2500); merk('spørsmålet fra Android'); await vent(1500); await kanskje(['While using the app'], 10); await kanskje(['Allow'], 5); await vent(4000); skriv('samle-i-gang'); bilde('samle-i-gang');
     merk('logg sti'); await trykk('Logg sti'); skriv('velg-sti'); bilde('velg-sti'); await vent(1000); await trykk('Sti', 20, 4000);
-    for (let i = 0; i < 3 && !finn('Stien er slutt'); i++) { merk('prøver «Logg sti» igjen'); await vent(5000); await trykk('Logg sti', 20, 2500); await trykk('Sti', 20, 5000); }
+    const gaar = async () => { for (let i = 0; i < 8; i++) { if (finn('Stien er slutt')) return true; await vent(1000); } return false; };
+    for (let i = 0; i < 3 && !await gaar(); i++) { merk('prøver «Logg sti» igjen'); await kanskje('Logg sti', 10); await kanskje('Sti', 10); await vent(3000); }
     await til('Stien er slutt'); merk('stien logges'); bilde('sti-gaar'); gps.fart = 1.8; await vent(6000);
     merk('låser'); await las(); await vent(1500); merk('låst skjerm'); await visVarsel('varsel-samle'); await vaken(4);
   }), før);
