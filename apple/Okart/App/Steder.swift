@@ -23,6 +23,9 @@ final class Steder: NSObject, CLLocationManagerDelegate {
         }
     }
 
+    /// En tur med «Samle inn» går.
+    var turen = false { didSet { if turen != oldValue { oppdater() } } }
+
     /// Får det nye ordet når løperen endrer hva appen får lov til.
     var lovEndret: ((String) -> Void)?
 
@@ -123,7 +126,7 @@ final class Steder: NSObject, CLLocationManagerDelegate {
     /// Den som trenger mest, bestemmer.
     private func settNoyaktighet() {
         let ny: CLLocationAccuracy
-        if folger && innsats == .full || trygg == .full || !folger && (trygg == nil || sidenVil && synes) { ny = kCLLocationAccuracyBest } else if folger && innsats == .rolig || trygg == .spar { ny = kCLLocationAccuracyNearestTenMeters } else { ny = folger ? kCLLocationAccuracyKilometer : kCLLocationAccuracyThreeKilometers }
+        if folger && innsats == .full || trygg == .full || turen || !folger && (trygg == nil || sidenVil && synes) { ny = kCLLocationAccuracyBest } else if folger && innsats == .rolig || trygg == .spar { ny = kCLLocationAccuracyNearestTenMeters } else { ny = folger ? kCLLocationAccuracyKilometer : kCLLocationAccuracyThreeKilometers }
         if gps.desiredAccuracy != ny { gps.desiredAccuracy = ny }
     }
 
@@ -135,7 +138,7 @@ final class Steder: NSObject, CLLocationManagerDelegate {
     }
 
     private func oppdater() {
-        let tilSiden = sidenVil && synes, bak = folger || trygg != nil, skal = bak || tilSiden
+        let tilSiden = sidenVil && synes, bak = folger || trygg != nil || turen, skal = bak || tilSiden
         if bak != gps.allowsBackgroundLocationUpdates {
             startetUsett = bak && !synes
             gps.allowsBackgroundLocationUpdates = bak
@@ -169,7 +172,7 @@ final class Steder: NSObject, CLLocationManagerDelegate {
 
     private func ta(_ l: CLLocation) {
         siste = l
-        if folger || (trygg ?? .av) != .av { lopet?(l) }
+        if folger || turen || (trygg ?? .av) != .av { lopet?(l) }
         if sidenVil && synes {
             sendt = true
             siden?(l)

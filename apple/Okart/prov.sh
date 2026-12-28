@@ -38,6 +38,10 @@ prove test6Stoppet "Appen stoppes midt i løpet, sier fra, og går videre når d
 skal "Alle postene ble tatt, og hullet står i resultatet" "[ \$(grep -o '\"hvordan\":\"gps\"' '$UT/logg/test6Stoppet.json' | wc -l) = 4 ] && ! grep -q '\"hull\":\[\]' '$UT/logg/test6Stoppet.json'"
 prove test7DenEkteSiden "Innloggingen og forsiden åpner seg i appen"
 
+prove test11Samle "Sporet i «Samle inn» går videre med telefonen låst, og etter at appen er stoppet"
+skal "Sporet begynte igjen etter stoppen" "[ \$(grep -c ' tur 1' '$UT/logg/test11Samle-appen.txt') -ge 2 ]"
+prove test12Faner "En ny fane legges oppå, og appen spør før løperen går fra noe som ikke er lagret"
+
 echo "::group::Nettsiden krasjer midt i et løp"
 starte() { xcrun simctl launch --terminate-running-process "$SIM" "$ID" "$@" > /dev/null; }
 gaa() { xcrun simctl location "$SIM" start --speed=2 --interval=1 65.1170,-27.4850 65.1170,-27.4950 65.1170,-27.4850; }
@@ -48,6 +52,15 @@ pkill -9 -f 'com.apple.WebKit.WebContent' || echo "Fant ikke prosessen til netts
 til 'nettsiden krasjet' 20 || true; sleep 8
 bilde 22-etter-krasj; cp "$(krok)" "$UT/logg/krasj-appen.txt"
 skal "Nettsiden krasjer, siden kommer tilbake, og løpet merker det ikke" "[ \$(grep -c 'følger 1' '$UT/logg/krasj-appen.txt') = 1 ] && ! grep -q 'følger 0' '$UT/logg/krasj-appen.txt' && sed -n '/nettsiden krasjet/,\$p' '$UT/logg/krasj-appen.txt' | grep -q 'side /vis'"
+echo "::endgroup::"
+
+echo "::group::Utskrift og nedlasting"
+ARKET="const s = document.createElement('style'); s.textContent = '@page a4s{size:210mm 297mm;margin:0}.ark{page:a4s;width:210mm;height:297mm;padding:10mm;box-sizing:border-box}.ark i{display:block;width:180mm;height:250mm;background:#000}@media print{body{margin:0;padding:0;background:#fff}main{display:none}.ark i{print-color-adjust:exact;-webkit-print-color-adjust:exact}}'; const a = document.createElement('section'); a.className = 'ark a4s'; a.append(document.createElement('i')); document.head.append(s); document.body.append(a); let n = 0; addEventListener('afterprint', () => { n++; a.remove(); }); print(); await new Promise(ok => setTimeout(ok, 6000)); return 'skrevet ' + n"
+starte -nullstill -utskrift -side /bro/prove/index.html -js "$ARKET"; til 'js ' 60 || true; grep -E 'utskrift|js ' "$(krok)" || true
+skal "Et A4-ark skrives ut i riktig størrelse, og siden får vite det én gang" "grep -q 'js skrevet 1' \"\$(krok)\" && grep -E 'papir=210[.]0x297[.]0 svart=(179[.][5-9]|180[.][0-5])x(249[.][5-9]|250[.][0-5]) sider=1' \"\$(krok)\""
+starte -nullstill -side /bro/prove/index.html -js "const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([new Uint8Array(5e6)], { type: 'application/pdf' })); a.download = 'Kart 1:10000.pdf'; a.click(); return 'lastet'"
+til 'lastet ned' 40 || true; sleep 2; bilde 34-nedlasting
+skal "En fil siden lager, lastes ned hel" "grep -q 'lastet ned 5000000' \"\$(krok)\""
 echo "::endgroup::"
 
 echo "::group::Uten nett"
@@ -67,7 +80,7 @@ skal "Siden lagrer seg på telefonen" "grep -q 'js lagret activated' '$UT/logg/m
 sudo pkill -f tjener.mjs || true; sleep 1; echo '--- nettet er borte' >> "$UT/logg/tjener.txt"
 starte -nullstill -tjener -side '/vis?prove=1' -js "while (!document.documentElement.dataset.klar) await new Promise(ok => setTimeout(ok, 200)); return 'klar ' + document.documentElement.dataset.klar"
 til 'js |uten nett' 40 || true; sleep 1; bilde 23-uten-nett; cp "$(krok)" "$UT/logg/uten-nett-appen.txt"
-skal "Siden åpner seg uten nett, og broen svarer" "grep -q 'js klar 9' '$UT/logg/uten-nett-appen.txt'"
+skal "Siden åpner seg uten nett, og broen svarer" "grep -q 'js klar 10' '$UT/logg/uten-nett-appen.txt'"
 starte -nullstill -side /inn; til 'uten nett' 40 || true; sleep 1; bilde 24-uten-nett-ikke-lagret
 skal "En side som ikke er lagret, gir vår egen beskjed" "grep -q 'uten nett' \"\$(krok)\""
 echo "::endgroup::"

@@ -27,10 +27,26 @@ final class AdresserTests: XCTestCase {
         for url in [VAAR + "/", VAAR + "/inn?til=/trygg/barn", "https://eksempel.no/trygg/barn"] { XCTAssertFalse(erTrygg(url), url) }
     }
 
-    func testSideneForStorreSkjermerOgForInnloggingHosAndre() {
-        for s in ["/rediger?k=1", "/loyper?k=1&skriv=1", "/skriv-ut", "/nytt", "/styring", "/api/kart", "/bro/prove/", "/visning", "/ruterne", "/ruter/ruter.js", "/meldinger", "/trygg", "/trygg/trener", "/vis\n"] { XCTAssertEqual(vei(VAAR + s), .ut, s) }
+    func testAlleSideneVaareVisesIAppenOgInnloggingenHosAndreGjorDetIkke() {
+        for s in ["/rediger?k=1#meldt", "/loyper?k=1&skriv=1", "/skriv-ut?k=1", "/nytt", "/styring", "/klubbkart?k=1", "/resultater", "/trygg/trener", "/noe-nytt"] { XCTAssertEqual(vei(VAAR + s), .her, s) }
+        for s in ["/api/kart", "/bro/prove/"] { XCTAssertEqual(vei(VAAR + s), .stopp, "\(s) er ikke en side") }
         for s in ["/inn/google?til=%2F", "/inn/microsoft", "/inn/google/svar?code=x", "/logginn?til=%2F"] { XCTAssertEqual(vei(VAAR + s), .innlogging, s) }
         XCTAssertEqual(vei("\(VAAR)/bro/prove/", prove: true), .her)
+    }
+
+    /// Fasiten i felles/bro/funksjoner.md: alle adressene der skal åpnes i appen, unntatt innloggingen hos andre.
+    func testFasitenOverFunksjonene() throws {
+        let rader = try lesTekst("felles/bro/funksjoner.md").split(separator: "\n").filter { $0.hasPrefix("| ") }.map { $0.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) } }.filter { $0.count > 2 && $0[1].hasPrefix("`/") }
+        XCTAssertGreaterThan(rader.count, 15)
+        for r in rader { XCTAssertEqual(vei(VAAR + r[1].replacingOccurrences(of: "`", with: "")), r[2].hasPrefix("ja") ? .her : .innlogging, r[0]) }
+    }
+
+    func testNavnetPaaEnNedlastingKanAlltidLagres() {
+        XCTAssertEqual(lagbartNavn("Løype 2 1:10000.pdf"), "Løype 2 1-10000.pdf")
+        XCTAssertEqual(lagbartNavn("/../x"), "-..-x")
+        XCTAssertEqual(lagbartNavn(" ... "), "O-kart")
+        XCTAssertEqual(lagbartNavn(String(repeating: "x", count: 300) + ".omap").count, 120)
+        XCTAssertTrue(lagbartNavn(String(repeating: "x", count: 300) + ".omap").hasSuffix(".omap"))
     }
 
     func testDetSidenSenderBlirIkkeTilEnAnnenFilEllerEtAnnetSted() {

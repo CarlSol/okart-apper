@@ -179,6 +179,66 @@ final class SkjermProver: Prover {
     }
 
     /// De ekte sidene. Krever nett.
+    func test11Samle() throws {
+        let punkter = try spor(1)
+        staa(punkter[0])
+        start(["-nullstill", "-side", "/vis?prove=samle"])
+        let knapp = side.buttons["Start"], merk = side.buttons["Merk her"]
+        XCTAssertTrue(ventStille(punkter[0], 60) { knapp.exists }, alleTekster)
+        XCTAssertTrue(ventStille(punkter[0], 30) {
+            if knapp.exists { knapp.tap() }
+            return merk.waitForExistence(timeout: 3)
+        }, alleTekster)
+        merk.tap()
+        XCTAssertTrue(ventStille(punkter[0], 20) { tekst("1 merker").exists }, alleTekster)
+        laas()
+        gaa(punkter[..<45])
+        laas() // tenner skjermen
+        Thread.sleep(forTimeInterval: 1)
+        bilde("30-sporet-laast")
+        XCTAssertTrue(system.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'O-kart husker hvor du går'")).firstMatch.exists, "Varselet om turen mangler på låst skjerm")
+        laas()
+        app.terminate()
+        print("STOPPET etter 45 målinger")
+        gaa(punkter[45..<55])
+        start([])
+        XCTAssertTrue(ventStille(punkter[55], 40) { tekst("1 merker").exists && !app.alerts.firstMatch.exists }, "Turen åpnet seg ikke igjen: \(alleTekster)")
+        bilde("31-sporet-igjen")
+        let slutt = side.buttons["Avslutt"]
+        if slutt.exists { slutt.tap() }
+        XCTAssertTrue(tekst("Turen er slutt").waitForExistence(timeout: 20), alleTekster)
+        let antall = Int(tekst(" steder").label.prefix { $0.isNumber }) ?? 0
+        print("SPORET \(antall) steder")
+        XCTAssertGreaterThan(antall, 40, "Appen mistet steder med skjermen av")
+        side.buttons["Slett sporet"].tap()
+        XCTAssertTrue(knapp.waitForExistence(timeout: 20), alleTekster)
+    }
+
+    /// Det en nettvisning mangler: en ny fane, og et spørsmål før løperen går fra noe som ikke er lagret.
+    func test12Faner() throws {
+        let kode = """
+        const a = document.createElement('a'), b = document.createElement('a');
+        a.textContent = 'Ny fane'; a.href = '/ruter?prove=1'; a.target = '_blank'; b.textContent = 'Gå herfra'; b.href = '/ruter?prove=1';
+        document.querySelector('h1').after(a, ' ', b); addEventListener('beforeunload', h => h.preventDefault()); return 1
+        """
+        start(["-nullstill", "-side", "/bro/prove/index.html", "-js64", b64(kode)])
+        let ny = side.links["Ny fane"]
+        XCTAssertTrue(ny.waitForExistence(timeout: 60))
+        ny.tap()
+        let lukk = app.buttons["Lukk"]
+        XCTAssertTrue(lukk.waitForExistence(timeout: 20), "Ingen ny fane")
+        XCTAssertTrue(app.webViews.staticTexts["Hvor løp du?"].firstMatch.waitForExistence(timeout: 20))
+        bilde("32-ny-fane")
+        lukk.tap()
+        XCTAssertTrue(ny.waitForExistence(timeout: 10), "Siden under er borte")
+        side.links["Gå herfra"].tap()
+        let sporsmaal = app.alerts["Vil du gå herfra?"]
+        XCTAssertTrue(sporsmaal.waitForExistence(timeout: 20))
+        bilde("33-ikke-lagret")
+        sporsmaal.buttons["Avbryt"].tap()
+        XCTAssertTrue(ny.exists)
+    }
+
     func test7DenEkteSiden() throws {
         start(["-nullstill", "-side", "/inn"])
         XCTAssertTrue(app.webViews.buttons.firstMatch.waitForExistence(timeout: 60))

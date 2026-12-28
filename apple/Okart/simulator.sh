@@ -31,7 +31,7 @@ prove() { # én prøve om gangen, så loggen fra appen hører til den
     ro
   done
   if $OK && [ "$GANG" = 2 ]; then HVA="$HVA (på andre forsøk)"; fi
-  grep -E 'SPØRSMÅL|BROEN|STOPPET|error:|Test Case' "$UT/logg/$1.txt" || true
+  grep -E 'SPØRSMÅL|BROEN|STOPPET|SPORET|error:|Test Case' "$UT/logg/$1.txt" || true
   xcrun xcresulttool export attachments --path "$RESULTATER/$1-$GANG.xcresult" --output-path "$UT/bilder/$1" > /dev/null || true
   cp "$(krok)" "$UT/logg/$1-appen.txt" 2> /dev/null || true
   cp "$(mappe)/Library/Application Support/lop/"*.tilstand "$UT/logg/$1.json" 2> /dev/null || true

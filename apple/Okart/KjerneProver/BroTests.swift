@@ -16,6 +16,10 @@ private final class ProveSkjerm: Skjermen {
     func apneInnstillinger(_ hva: String) { gjort.append("innstillinger \(hva)") }
     func lagre(navn: String, type: String, tekst: String) { gjort.append("lagre \(navn) \(type) \(tekst)") }
     func apneUt(_ url: String) { gjort.append("ut \(url)") }
+    var turene: Turer?
+    func logg(_ hva: String, _ data: Json, _ svar: @escaping (Result<Json, Nei>) -> Void) {
+        do { svar(.success(try turene!.kall(hva, data))) } catch { svar(.failure(error as! Nei)) }
+    }
     func stille(_ ms: Int) { gjort.append("stille \(ms)") }
     func trygg(_ hva: String, _ kode: String, _ svar: @escaping (Result<Json, Nei>) -> Void) {
         gjort.append("\(hva) \(kode)")
@@ -44,10 +48,16 @@ final class BroTests: LopProve {
     func testHvertKallIBroenSvarerSomEksemplet() throws {
         let alle = try XCTUnwrap(bro["kall"]).liste
         let rekkefolge = alle.filter { $0["hva"]?.ord != "lop.slett" } + alle.filter { $0["hva"]?.ord == "lop.slett" }
-        XCTAssertGreaterThanOrEqual(rekkefolge.count, 21)
+        XCTAssertGreaterThanOrEqual(rekkefolge.count, 28)
+        let turverden = Turprove()
+        skjerm.turene = Turer(mappe.appendingPathComponent("tur"), turverden)
         for k in rekkefolge {
             let hva = k["hva"]!.ord!
             var svar = send(k["send"]!)
+            if hva == "logg.start" {
+                turverden.klokke += 1000
+                skjerm.turene?.sted(lon: -27.48, lat: 65.1172, feil: 5, tid: turverden.klokke)
+            }
             if hva == "posisjon.be" {
                 XCTAssertNil(svar, "Løperen må svare først")
                 skjerm.svarPosisjon?("ja")
@@ -62,7 +72,8 @@ final class BroTests: LopProve {
                 lik(k["svar"]!["data"]!, svar?["data"], hva)
             }
         }
-        XCTAssertEqual(filer, [], "Løpet er slettet for godt")
+        XCTAssertEqual(filer, ["tur"], "Løpet er slettet for godt")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: mappe.appendingPathComponent("tur").path), [], "Turen også")
         XCTAssertNotNil(send(.av(("v", .nr(1)), ("id", .nr(1)), ("hva", .tekst("lop.tilstand")), ("data", .objekt([]))))?["data"])
         XCTAssertEqual(skjerm.gjort, ["ny side", "følg true", "følg false", "innstillinger posisjon", "lagre Prøveløypa 2025-12-25.gpx application/gpx+xml Innholdet i filen, som tekst", "ut https://omap.stromberg.no/vis?k=12#samle"])
     }

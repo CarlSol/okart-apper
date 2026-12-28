@@ -1,6 +1,6 @@
 // Lagrer prøvesidene, så de åpner uten nett. Nettsiden gjør det samme med sine egne sider. Uten dette vet vi ikke om det virker inni appen.
-const LAGER = 'okart-prove', SIDER = { '/vis': '/vis?prove', '/ruter': '/ruter?prove' }, FILER = [...Object.values(SIDER), '/bro/bro.json', ...['lop.css', 'lop.js', 'ruter.js', 'kall.js'].map(fil => `/bro/prove/${fil}`)];
-const navn = adresse => SIDER[adresse.pathname] ?? adresse.pathname;
+const LAGER = 'okart-prove', SIDER = { '/vis': '/vis?prove', '/ruter': '/ruter?prove' }, SAMLE = '/vis?prove=samle', FILER = [...Object.values(SIDER), SAMLE, '/bro/bro.json', ...['lop.css', 'lop.js', 'ruter.js', 'samle.js', 'kall.js'].map(fil => `/bro/prove/${fil}`)];
+const navn = adresse => adresse.pathname + adresse.search === SAMLE ? SAMLE : SIDER[adresse.pathname] ?? adresse.pathname;
 
 self.addEventListener('install', hendelse => hendelse.waitUntil(caches.open(LAGER).then(lager => lager.addAll(FILER)).then(() => self.skipWaiting())));
 self.addEventListener('activate', hendelse => hendelse.waitUntil(self.clients.claim()));

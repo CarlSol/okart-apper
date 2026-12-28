@@ -13,6 +13,7 @@ final class Motor: NSObject, Verden {
     let ord: Ord
     private(set) var lopene: Lopene!
     private(set) var trygg: TryggMotor!
+    private(set) var tur: TurMotor!
     private let lager: Lager
     private var puls: Timer?
     private var slag = 0
@@ -62,6 +63,7 @@ final class Motor: NSObject, Verden {
         didSet {
             steder.synes = synes
             trygg.synes(synes)
+            tur.synes(synes)
             if synes {
                 tie("åpnet")
                 varsler.rydd()
@@ -87,6 +89,7 @@ final class Motor: NSObject, Verden {
             },
             { [weak self] l, tid in self?.lopene.sted(lon: l.coordinate.longitude, lat: l.coordinate.latitude, feil: l.horizontalAccuracy, tid: tid) },
             { [weak self] l, _ in self?.trygg.sted(l) },
+            { [weak self] l, _ in self?.tur.sted(l) },
         ]
         steder.lopet = { [weak self] in self?.sted($0) }
         steder.siden = { [weak self] in self?.stedTilSiden($0) }
@@ -96,12 +99,19 @@ final class Motor: NSObject, Verden {
             // Står siden der, spiller den lyden selv, men en nettside kan ikke riste en iPhone
             if !self.synes || self.egenSkjerm?() == true { self.hjelp(navn) } else { AudioServicesPlaySystemSound(kSystemSoundID_Vibrate) }
         }
+        tur = TurMotor(steder, varsler, ord)
+        tur.tilSiden = { [weak self] in self?.send($0, $1) }
+        steder.lovEndret = { [weak self] in
+            self?.trygg.lovErNaa($0)
+            self?.tur.nyLov($0)
+        }
         trygg.tilSiden = { [weak self] in self?.send("trygg.endret", .objekt([])) }
     }
 
     /// Kjøres når appen starter. Er det telefonen selv som starter den uten at noen ser det, var den stoppet midt i et løp. Da går løpet videre når vi får lov.
     /// Åpner løperen appen, er det siden som ber om det (se felles/bro/bro.md).
     func oppstart() {
+        tur.oppstart()
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [self] in
             guard !synes, UIApplication.shared.applicationState == .background, let l = lopene.avbrutt() else { return }
             let gikk = lopene.fortsett(l)
@@ -113,6 +123,7 @@ final class Motor: NSObject, Verden {
     /// Appen lukkes mens den går, for eksempel fordi løperen sveiper den bort.
     func lukkes() {
         trygg.lukkes()
+        tur.lukkes()
         guard lopene.aktiv != nil else { return }
         lopene.stoppet()
         varsler.siStoppet(om: 3)

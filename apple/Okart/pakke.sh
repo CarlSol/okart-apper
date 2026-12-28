@@ -39,7 +39,7 @@ else
   [ -f "$APP/bro/prove/lop.js" ] || feil "Prøvesidene mangler"
 fi
 # Valgene og loggen til simulatorprøvene skal ikke være med i noen av dem
-! grep -E 'krok\.txt|nullstill|js64' "$PAKKE.txt" || feil "Krokene til prøvene er med"
+! grep -E 'krok\.txt|nullstill|js64|svart=' "$PAKKE.txt" || feil "Krokene til prøvene er med"
 # Bare Apples egne biblioteker, og bare én fil som bruker nettet selv: Trygg trening. Den ekte appen sender bare til vår egen adresse
 ! otool -L "$APP/Okart" | tail -n +2 | awk '{print $1}' | grep -v -E '^(/System/Library|/usr/lib)/' || feil "Fremmed bibliotek"
 [ "$(grep -l -r -E 'URLSession|NWConnection|URLRequest\(url: url' App Kjerne)" = App/Nett.swift ] || feil "Bare Nett.swift skal sende noe"

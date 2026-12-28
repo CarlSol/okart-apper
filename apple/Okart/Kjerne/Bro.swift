@@ -14,6 +14,8 @@ protocol Skjermen: AnyObject {
     func apneInnstillinger(_ hva: String)
     func lagre(navn: String, type: String, tekst: String)
     func apneUt(_ url: String)
+    /// Et av kallene i «logg»: sporet mens noen synfarer.
+    func logg(_ hva: String, _ data: Json, _ svar: @escaping (Result<Json, Nei>) -> Void)
     /// Stopper varselet om en post, og holder nye tilbake i så mange ms. 0 er slutt.
     func stille(_ ms: Int)
     /// Et av de andre kallene i felles/trygg/bro.json. Det går i en egen kø, så det holder aldri igjen løpet.
@@ -28,7 +30,8 @@ struct Klar {
 /// Hvem som får bruke den, avgjøres i Skall, før noe kommer hit.
 final class Bro {
     /// Det første i kallene appen kan. «regler» er utgaven av reglene for når en post er tatt.
-    static let KAN = ["lop", "regler", "posisjon", "varsler", "lyd", "innstillinger", "fil", "lenke", "trygg"]
+    static let KAN = ["lop", "regler", "posisjon", "varsler", "lyd", "innstillinger", "fil", "lenke", "trygg", "logg"]
+    static let LOGG = ["logg.start", "logg.tilstand", "logg.punkter", "logg.merk", "logg.stopp", "logg.slett"]
     static let TRYGG = ["trygg.bli", "trygg.tilstand", "trygg.hjelp", "trygg.lukk"]
     static let LYDER = ["start", "post", "mål", "feil"]
     static let INNSTILLINGER = ["posisjon", "varsler", "strom", "lyd"]
@@ -61,14 +64,15 @@ final class Bro {
             skjerm.stille(Int(ms))
             return ja(.null)
         }
-        if Bro.TRYGG.contains(hva) { // kan vente på tjeneren
-            return skjerm.trygg(hva, data.ordet("kode") ?? "") {
-                switch $0 {
-                case .success(let d): ja(d)
-                case .failure(let e): nei(e.feil)
-                }
+        let ut = { (r: Result<Json, Nei>) in
+            switch r {
+            case .success(let d): ja(d)
+            case .failure(let e): nei(e.feil)
             }
         }
+        // Disse har sine egne køer
+        if Bro.TRYGG.contains(hva) { return skjerm.trygg(hva, data.ordet("kode") ?? "", ut) }
+        if Bro.LOGG.contains(hva) { return skjerm.logg(hva, data, ut) }
         ko.append { [weak self] ferdig in
             guard let self else { return }
             do {

@@ -32,7 +32,6 @@ final class TryggMotor: TryggVerden {
     init(_ steder: Steder, _ varsler: Varsler, _ ord: Ord) {
         (self.steder, self.varsler, self.ord) = (steder, varsler, ord)
         lov = steder.lov
-        steder.lovEndret = { [weak self] ny in self?.ko.async { self?.nyLov(ny) } }
         ko.async { [self] in
             let lager = Trygglager(URL.applicationSupportDirectory.appendingPathComponent("trygg", isDirectory: true))
             lager.nyMappe = { // skal bli på telefonen, og ikke til iCloud
@@ -55,6 +54,8 @@ final class TryggMotor: TryggVerden {
         var b = [UInt8](repeating: 0, count: n)
         return sysctlbyname("kern.bootsessionuuid", &b, &n, nil, 0) == 0 ? String(decoding: b.prefix { $0 != 0 }, as: UTF8.self) : ""
     }
+
+    func lovErNaa(_ ny: String) { ko.async { self.nyLov(ny) } }
 
     // ---------- fra skjermen ----------
     /// Kallene i felles/trygg/bro.json. Svaret kommer på hovedtråden.
