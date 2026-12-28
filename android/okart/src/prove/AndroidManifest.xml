@@ -2,6 +2,17 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Liksom-tjeneren i prøvene ligger på maskinen emulatoren går på, uten kryptering -->
     <application android:networkSecurityConfig="@xml/prove_nett">
+        <!-- Svaret fra nettleseren når noen logger inn med Google eller Microsoft. Bare her til svaret kan komme på en https-adresse bare vår app får -->
+        <activity
+            android:name=".Skall"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${applicationId}" />
+            </intent-filter>
+        </activity>
         <!-- Et eget ikon til prøveløypa, som virker uten innlogging -->
         <activity-alias
             android:name=".Proveloype"

@@ -24,6 +24,15 @@
   "stoppet_tittel": "Telefonen stoppet O-kart",
   "stoppet_tekst": "Trykk for å fortsette løpet.",
 
+  "tur_kanal": "Samle inn",
+  "tur_kanal_om": "Viser at O-kart husker hvor du går.",
+  "tur_tittel": "O-kart husker hvor du går",
+  "tur_tekst": "{tid} · Du kan slå av skjermen.",
+  "tur_borte": "{tid} · Posisjonen er borte",
+  "tur_stopp": "Stopp",
+  "tur_stoppet_kanal": "Innsamlingen stoppet",
+  "tur_stoppet_tekst": "Trykk for å fortsette innsamlingen.",
+
   "lov_posisjon_iphone": "O-kart ser når du er ved en post, også når skjermen er av. Posisjonen blir på telefonen.",
 
   "varselvalg": "Varsler ved postene",

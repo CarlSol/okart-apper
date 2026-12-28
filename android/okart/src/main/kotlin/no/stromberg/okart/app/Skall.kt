@@ -24,6 +24,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.os.Message
 import android.os.Messenger
 import android.os.SystemClock
 import android.provider.DocumentsContract
@@ -37,9 +38,9 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
 import android.view.WindowInsetsController
+import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
-import android.webkit.MimeTypeMap
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ServiceWorkerClient
 import android.webkit.ServiceWorkerController
@@ -63,7 +64,10 @@ import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import org.json.JSONObject
+import java.io.File
 import java.io.IOException
+import java.security.SecureRandom
+import kotlin.concurrent.thread
 
 /** Den eneste skjermen: nettsiden, med en bro til telefonen. Løpet går i LopTjeneste, i en annen prosess, og merker ikke om denne lukkes. */
 class Skall : Activity(), Skjermen {
@@ -72,7 +76,16 @@ class Skall : Activity(), Skjermen {
     private val hoved = Handler(Looper.getMainLooper())
     private lateinit var bro: Bro
     private lateinit var ramme: FrameLayout
-    private var side: WebView? = null
+    private var side: WebView? = null // den øverste
+    private val under = ArrayDeque<Under>() // sidene som venter mens løperen leser noe siden har åpnet i en ny fane
+
+    private var tomFane: WebView? = null // en ny fane som ikke har vist noe ennå
+
+    private class Under(val side: WebView, val kanal: JavaScriptReplyProxy?, val posisjon: Boolean, val tent: Boolean)
+
+    private val tillegg by lazy { Tillegg(this, ord, ::holdTent) { fil, navn -> lagreSom(fil, navn) } }
+    private val tilleggKode by lazy { assets.open("telefon/android.js").use { it.readBytes().decodeToString() } }
+    private var tent = false
     private var beskjed: View? = null
     private var kanal: JavaScriptReplyProxy? = null // veien til siden som sist snakket med oss
     override var synes = false
@@ -113,11 +126,14 @@ class Skall : Activity(), Skjermen {
             })
         }
         snarvei()
+        LoggRydd.planlegg(this)
         lagSide()
         val sist = savedInstanceState?.getString(SIDEN)?.takeIf { vei(it, BuildConfig.PROVE) == Vei.HER }
+        innlogging.rydd()
+        if (savedInstanceState == null && innsvar(intent)) return // Android stoppet appen mens nettleseren var åpen
         val skal = if (savedInstanceState == null) fraLenke(intent) else null
         // Går det en trening eller et løp, åpnes det. Ellers siden som sto her da Android tok bort skjermen, eller forsiden
-        if (skal != null) apne(skal) else if (intent.action == LOPET) bro.lopet { sti -> apne(VAAR + (sti ?: "/")) } else bro.sti { sti -> apne(sti?.let { VAAR + it } ?: sist ?: "$VAAR/") }
+        if (skal != null) apne(skal) else if (intent.action == LOPET) bro.lopet { sti -> apne(VAAR + (sti ?: "/")) } else bro.sti { sti -> if (!innNaa) apne(sti?.let { VAAR + it } ?: sist ?: "$VAAR/") }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -128,15 +144,52 @@ class Skall : Activity(), Skjermen {
     /** Adressen noen vil åpne: en lenke til en løype, eller prøveløypa. null når det ikke er noe appen skal vise. */
     private fun fraLenke(i: Intent?): String? = Proveside.start(i?.component?.className) ?: i?.dataString?.takeIf { i.action == Intent.ACTION_VIEW && vei(it, BuildConfig.PROVE) == Vei.HER }
 
+    // ---------- innlogging i nettleseren ----------
+    private var innNaa = false // et svar har kommet, og bestemmer hvilken side som åpnes
+    private val innlogging by lazy { Innlogging(File(noBackupFilesDir, "inn"), packageName, System::currentTimeMillis) { ByteArray(it).also(SecureRandom()::nextBytes) } }
+
+    /** Kalles fra tråden til broen, så feil fra siden blir et nei. Nettleseren legges oppå appen når telefonen kan det, og er borte når svaret kommer. */
+    override fun loggInn(hvem: String, til: String) {
+        val url = Proveside.tjener(this) + innlogging.start(hvem, til)
+        hoved.post { apneUt(url, iAppen = true) }
+    }
+
+    /** Er dette svaret fra nettleseren? Et svar appen ikke har bedt om, gjør ingenting. */
+    private fun innsvar(i: Intent): Boolean {
+        if ("inn" !in Bro.KAN || i.action != Intent.ACTION_VIEW || i.scheme != packageName) return false
+        val svar = innlogging.svar(i.dataString.orEmpty())
+        setIntent(Intent(this, Skall::class.java)) // adressen skal ikke bli liggende
+        innNaa = svar != null
+        when (svar) {
+            null -> return false
+            is Innlogging.Svar.Feil -> apne(VAAR + Innlogging.feilside(svar.ord, svar.til))
+            is Innlogging.Svar.Kode -> thread {
+                val ut = Innbytte.gjor(Proveside.tjener(this), VAAR, packageName, svar)
+                hoved.post {
+                    if (isDestroyed) return@post
+                    if (ut.kapsel == null) return@post apne(VAAR + ut.til)
+                    CookieManager.getInstance().setCookie(VAAR, ut.kapsel) {
+                        CookieManager.getInstance().flush()
+                        if (!isDestroyed) apne(VAAR + ut.til)
+                    }
+                }
+            }
+        }
+        return true
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         bro.stille()
+        if (innsvar(intent)) return
         val skal = fraLenke(intent)
         if (skal != null) {
             if (side?.url != skal) apne(skal)
         } else if (intent.action == TRYGG_VARSEL) {
             if (side?.url?.let(::erTrygg) != true) apne(VAAR + TRYGG)
+        } else if (intent.action == TUREN) {
+            bro.turen { sti -> if (sti != null && side?.url?.startsWith(VAAR + sti) != true) apne(VAAR + sti) }
         } else if (intent.action == LOPET) {
             // Varselet. Står løpet alt på skjermen, skal siden være i fred
             bro.lopet { sti -> if (sti != null && side?.url?.startsWith(VAAR + sti) != true) apne(VAAR + sti) }
@@ -144,8 +197,15 @@ class Skall : Activity(), Skjermen {
     }
 
     // ---------- nettvisningen ----------
-    @SuppressLint("SetJavaScriptEnabled") // bare vår egen side vises
     private fun lagSide() {
+        val v = nyNettvisning()
+        ramme.addView(v, 0, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        side = v
+        farger()
+    }
+
+    @SuppressLint("SetJavaScriptEnabled") // bare vår egen side vises
+    private fun nyNettvisning(): WebView {
         val v = WebView(this)
         v.settings.apply {
             javaScriptEnabled = true
@@ -153,7 +213,9 @@ class Skall : Activity(), Skjermen {
             allowFileAccess = false
             allowContentAccess = false
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            setSupportMultipleWindows(false)
+            setSupportMultipleWindows(true) // «Logg inn i en ny fane» skal ikke ta bort kartet som lages på siden under
+            builtInZoomControls = true // arkene på utskriften må kunne ses på nært hold. Kartet har sin egen zoom
+            displayZoomControls = false
             mediaPlaybackRequiresUserGesture = false // hjelpeknappen på siden piper fra fingeren treffer, før det regnes som et trykk. Bare vår egen side vises her
             textZoom = skrift()
         }
@@ -167,9 +229,41 @@ class Skall : Activity(), Skjermen {
             kanal = svar
             bro.ta(tekst) { svar.postMessage(it) }
         }
-        ramme.addView(v, 0, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        side = v
-        farger()
+        // Det en nettleser har, og nettvisningen mangler. Den samme låsen gjelder
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            WebViewCompat.addWebMessageListener(v, "okartTelefon", setOf(VAAR)) { visning, melding, fra, hovedsiden, svar ->
+                if (!hovedsiden || fra.toString() != VAAR || visning !== side) return@addWebMessageListener
+                val tekst = melding.data ?: return@addWebMessageListener
+                tillegg.ta(visning, tekst) { try { svar.postMessage(it) } catch (e: RuntimeException) { return@ta } } // siden er lukket imens
+            }
+            WebViewCompat.addDocumentStartJavaScript(v, tilleggKode, setOf(VAAR))
+        }
+        v.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false) // en halvferdig tegning skal ikke miste minnet fordi telefonen ringer
+        return v
+    }
+
+    /** Tar bort fanen som er øverst, og viser siden under slik den var. */
+    private fun lukkFane(): Boolean {
+        val u = under.removeLastOrNull() ?: return false
+        side?.let {
+            ramme.removeView(it)
+            it.destroy()
+        }
+        side = u.side
+        tomFane = null
+        kanal = u.kanal
+        filSvar = null
+        u.side.visibility = View.VISIBLE
+        if (synes) u.side.onResume()
+        folgPosisjon(u.posisjon)
+        holdTent(u.tent)
+        tie()
+        return true
+    }
+
+    private fun holdTent(paa: Boolean) {
+        tent = paa
+        if (paa) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     private var varslerTil = 0L // så lenge kan et varsel fra løpet gå
@@ -204,18 +298,24 @@ class Skall : Activity(), Skjermen {
 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             if (!request.isForMainFrame) return false // en ramme får aldri svar på broen, og siden vår har ingen
-            return !skalVises(request.url.toString())
+            val url = request.url.toString()
+            if (skalVises(url)) return false
+            if (view === tomFane) hoved.post { if (view === side && view === tomFane) lukkFane() } // en ny fane til et sted utenfor. Den skal ikke bli stående tom
+            return true
         }
 
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
             feilet = false
-            if (url.startsWith("about:") || vei(url, BuildConfig.PROVE) == Vei.HER) return
+            if (view === side) holdTent(false) // siden som ba om det, er borte
+            if (url.startsWith("about:")) return
+            if (view === tomFane) tomFane = null
+            if (vei(url, BuildConfig.PROVE) == Vei.HER) return
             view.stopLoading() // skal ikke kunne skje, men et fremmed sted skal aldri bli stående i appen
             view.loadUrl("$VAAR/")
         }
 
         override fun onPageFinished(view: WebView, url: String) {
-            if (feilet) return
+            if (feilet || view !== side) return
             if (!vilTrygg || erTrygg(url)) return ferdigLastet()
             // Tjeneren sendte oss et annet sted, for eksempel til innloggingen. Et barn som er med på en trening, skal ha hjelpeknappen
             bro.trygg { t -> if (t != null) visTrygg(VAAR + TRYGG, t) else ferdigLastet() }
@@ -236,7 +336,7 @@ class Skall : Activity(), Skjermen {
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = Proveside.svar(this@Skall, request.url.toString())
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-            if (request.isForMainFrame && error.errorCode != ERROR_UNKNOWN) utenNett(request.url.toString())
+            if (view === side && request.isForMainFrame && error.errorCode != ERROR_UNKNOWN) utenNett(request.url.toString())
         }
 
         @SuppressLint("WebViewClientOnReceivedSslError") // vi sier alltid nei
@@ -257,6 +357,11 @@ class Skall : Activity(), Skjermen {
             val url = view.url
             ramme.removeView(view)
             view.destroy()
+            if (view !== side) { // en av dem som venter under. Den hentes ikke igjen
+                under.removeAll { it.side === view }
+                return true
+            }
+            holdTent(false)
             side = null
             kanal = null
             filSvar = null
@@ -268,6 +373,27 @@ class Skall : Activity(), Skjermen {
     }
 
     private val krom = object : WebChromeClient() {
+        /** Siden åpner noe i en ny fane. Den legges oppå, og tilbakeknappen lukker den. */
+        override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
+            if (!isUserGesture || view !== side || under.size >= FANER) return false
+            under.addLast(Under(view, kanal, vilHaPosisjon, tent))
+            val ny = nyNettvisning()
+            view.visibility = View.GONE // da vet siden at den ikke synes, men det den holder på med, går videre
+            ramme.addView(ny, ramme.indexOfChild(view) + 1, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            side = ny
+            tomFane = ny
+            kanal = null
+            folgPosisjon(false)
+            holdTent(false)
+            (resultMsg.obj as WebView.WebViewTransport).webView = ny
+            resultMsg.sendToTarget()
+            return true
+        }
+
+        override fun onCloseWindow(window: WebView) {
+            if (window === side) lukkFane()
+        }
+
         /** For sider som er eldre enn broen, og spør nettleseren om posisjonen. */
         override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
             if (origin.removeSuffix("/") != VAAR) callback.invoke(origin, false, false) else bePosisjon { callback.invoke(origin, it == "ja" || it == "omtrentlig", false) }
@@ -304,7 +430,7 @@ class Skall : Activity(), Skjermen {
     /** Siden bruker historikken til å lukke ark, og spør før et løp avsluttes. Er det ingen igjen, legges appen bort. */
     private fun tilbake() {
         val v = side
-        if (v != null && beskjed == null && v.canGoBack()) v.goBack() else moveTaskToBack(true)
+        if (v != null && beskjed == null && v.canGoBack()) v.goBack() else if (!lukkFane()) moveTaskToBack(true)
     }
 
     @SuppressLint("GestureBackNavigation") // fra Android 13 går det gjennom onBackInvokedDispatcher, se onCreate
@@ -316,7 +442,7 @@ class Skall : Activity(), Skjermen {
         super.onStart()
         synes = true
         side?.onResume()
-        getSystemService(NotificationManager::class.java).apply { cancel(Motor.BESKJED); cancel(TryggMotor.BESKJED) }
+        getSystemService(NotificationManager::class.java).apply { cancel(Motor.BESKJED); cancel(TryggMotor.BESKJED); cancel(LoggMotor.BESKJED) }
         lytt()
         bro.stille() // løperen har åpnet appen
         bro.trygg { } // ble den stoppet, går den videre når appen synes
@@ -333,7 +459,10 @@ class Skall : Activity(), Skjermen {
 
     override fun onDestroy() {
         hoved.removeCallbacksAndMessages(null)
+        for (u in under) u.side.destroy()
+        under.clear()
         side?.destroy()
+        tillegg.lukk()
         side = null
         bro.lukk()
         super.onDestroy()
@@ -342,6 +471,7 @@ class Skall : Activity(), Skjermen {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         side?.settings?.textZoom = skrift()
+        for (u in under) u.side.settings.textZoom = skrift()
         beskjed?.let { visSist?.invoke() }
         farger()
     }
@@ -550,9 +680,13 @@ class Skall : Activity(), Skjermen {
     }
 
     /** Åpner adressen i nettleseren, også når den er vår egen. Uten navnet på nettleseren kunne Android sendt den rett tilbake hit. */
-    override fun apneUt(url: String) {
+    override fun apneUt(url: String) = apneUt(url, iAppen = false)
+
+    /** iAppen: nettleseren viser siden i en fane oppå appen. Det er en avtale mellom nettleserne på Android, og de som ikke kjenner den, åpner siden som vanlig. */
+    private fun apneUt(url: String, iAppen: Boolean) {
         val i = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
-        if (erVaar(url)) i.setPackage(packageManager.resolveActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com/")).addCategory(Intent.CATEGORY_BROWSABLE), 0)?.activityInfo?.packageName?.takeIf { it != "android" })
+        if (iAppen) i.putExtras(Bundle().apply { putBinder("android.support.customtabs.extra.SESSION", null) })
+        if (erVaar(url) || iAppen) i.setPackage(packageManager.resolveActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com/")).addCategory(Intent.CATEGORY_BROWSABLE), 0)?.activityInfo?.packageName?.takeIf { it != "android" })
         prov(i)
     }
 
@@ -580,20 +714,25 @@ class Skall : Activity(), Skjermen {
         if (Build.VERSION.SDK_INT < 29) { // her må løperen velge stedet selv
             filTekst = tekst
             @Suppress("DEPRECATION")
-            startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(slag(navn)).putExtra(Intent.EXTRA_TITLE, navn), FIL)
+            startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(Tillegg.slag(navn)).putExtra(Intent.EXTRA_TITLE, navn), FIL)
             return
         }
         val felt = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, navn)
-            put(MediaStore.MediaColumns.MIME_TYPE, slag(navn))
+            put(MediaStore.MediaColumns.MIME_TYPE, Tillegg.slag(navn))
             put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
         }
         val gikk = try { skriv(contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, felt), tekst) } catch (e: RuntimeException) { false }
         Toast.makeText(this, ord.gi(if (gikk) "lagret" else "ikke_lagret"), Toast.LENGTH_LONG).show()
     }
 
-    /** Det telefonen selv kaller en slik fil. Sier vi noe annet, kan den få et tillegg etter .gpx når det er to med samme navn, og da er den ikke lett å kjenne igjen. */
-    private fun slag(navn: String) = MimeTypeMap.getSingleton().getMimeTypeFromExtension(navn.substringAfterLast('.', "").lowercase()) ?: "application/octet-stream"
+    private var ventende: File? = null // en nedlasting som skal dit løperen velger, før Android 10
+
+    private fun lagreSom(fil: File, navn: String) {
+        ventende = fil
+        @Suppress("DEPRECATION")
+        prov { startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(Tillegg.slag(navn)).putExtra(Intent.EXTRA_TITLE, navn), NED) }
+    }
 
     private fun skriv(til: Uri?, tekst: String): Boolean = try {
         til != null && contentResolver.openOutputStream(til)?.use { it.write(tekst.toByteArray()) } != null
@@ -608,12 +747,23 @@ class Skall : Activity(), Skjermen {
             val filer = if (flere != null) List(flere.itemCount) { flere.getItemAt(it).uri } else listOfNotNull(data?.data)
             return fikkFiler(filer.filter { it.scheme == "content" }.toTypedArray().takeIf { resultCode == RESULT_OK && it.isNotEmpty() })
         }
+        if (requestCode == NED) {
+            val fra = ventende ?: return
+            ventende = null
+            val til = data?.data
+            if (resultCode != RESULT_OK || til == null) return
+            val gikk = try { contentResolver.openOutputStream(til)?.use { ut -> fra.inputStream().use { it.copyTo(ut) } } != null } catch (e: IOException) { false }
+            return Toast.makeText(this, ord.gi(if (gikk) "lagret" else "ikke_lagret"), Toast.LENGTH_LONG).show()
+        }
         if (requestCode == FIL && resultCode == RESULT_OK) Toast.makeText(this, ord.gi(if (skriv(data?.data, filTekst)) "lagret" else "ikke_lagret"), Toast.LENGTH_LONG).show()
     }
 
     companion object {
         /** Trykk på varselet. */
         const val LOPET = "no.stromberg.okart.LOPET"
+
+        /** Trykk på varselet fra «Samle inn». */
+        const val TUREN = "no.stromberg.okart.TUREN"
 
         /** Trykk på varselet fra Trygg trening. */
         const val TRYGG_VARSEL = "no.stromberg.okart.TRYGG"
@@ -622,6 +772,8 @@ class Skall : Activity(), Skjermen {
         private const val LOV = 1
         private const val FIL = 2
         private const val VELG = 3
+        private const val NED = 4
+        private const val FANER = 3 // så mange kan ligge under
         private const val NEDLASTINGER = "content://com.android.externalstorage.documents/document/primary%3ADownload"
     }
 }

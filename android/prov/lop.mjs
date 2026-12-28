@@ -1,9 +1,11 @@
 // Løper hele løp med prøveutgaven av O-kart i emulator, utenfra: skjermen av, uten nett, og med appen stoppet midt i. Ser også at et fremmed sted ikke når broen, og tar skjermbilder.
 // node android/prov/lop.mjs <okart-prove.apk> <okart.apk> <mappe til resultatet>
+// Sidene våre er etterlignet. Med EKTE_SIDE=1 brukes de som ligger på nettet, og det skal alltid gjøres før en utgave legges ut.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile, execFileSync } from 'node:child_process';
 import { setTimeout as vent } from 'node:timers/promises';
+import { ro } from './ro.mjs';
 
 const [prove, ekte, ut] = process.argv.slice(2);
 if (!prove || !ekte || !ut) throw new Error('Bruk: lop.mjs <okart-prove.apk> <okart.apk> <mappe>');
@@ -22,7 +24,7 @@ const NIVAA = () => Number(sh('getprop ro.build.version.sdk'));
 
 /** Tekstene på skjermen, også i systemets egne vinduer. */
 function skjerm() {
-  prov('uiautomator dump /sdcard/skjerm.xml');
+  prov('rm -f /sdcard/skjerm.xml; uiautomator dump /sdcard/skjerm.xml'); // står noe og teller på skjermen, får den det ikke til, og da skal vi ikke lese den forrige
   return [...prov('cat /sdcard/skjerm.xml').matchAll(/<node [^>]*?text="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)].map(([, tekst, a, b, c, d]) => ({ tekst, x: (+a + +c) >> 1, y: (+b + +d) >> 1 }));
 }
 async function trykk(ord, ganger = 8) {
@@ -50,7 +52,7 @@ async function cdp(jobb) {
   const nr = pid(ID);
   if (!nr) throw new Error('Appen kjører ikke');
   adb('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${nr}`);
-  const sider = await (await fetch('http://127.0.0.1:9333/json')).json(), side = sider.find(s => s.type === 'page');
+  const sider = await (await fetch('http://127.0.0.1:9333/json')).json(), side = sider.find(s => s.type === 'page' && JSON.parse(s.description || '{}').visible) ?? sider.find(s => s.type === 'page'); // den øverste, når siden har åpnet en ny fane
   if (!side) throw new Error('Fant ingen side');
   const ws = new WebSocket(side.webSocketDebuggerUrl), venter = new Map(), hendt = [];
   let nummer = 0;
@@ -100,12 +102,12 @@ const antall = (linjer, navn) => varslene(linjer).filter(v => v[0] === navn).len
 const fremst = () => (prov('dumpsys activity activities').match(/(?:topResumedActivity|mResumedActivity)[^\n]*/)?.[0] ?? '').includes(ID);
 const NED = '/sdcard/Download', nedlastet = () => prov(`ls ${NED}`).split('\n').filter(f => /^Prøveløype .*\.gpx/.test(f));
 
-/** Så mange ganger appen har åpnet en av våre egne sider i nettleseren. Android skriver det i loggen. */
-const iNettleseren = () => prov('logcat -d -v time -s ActivityTaskManager:I').split('\n').filter(l => /START u0 .*act=android\.intent\.action\.VIEW.*dat=https:\/\/omap\.stromberg\.no/.test(l)).length;
+/** Så mange ganger appen har åpnet noe i nettleseren. Android skriver det i loggen. */
+const iNettleseren = () => prov('logcat -d -v time -s ActivityTaskManager:I').split('\n').filter(l => /START u0 .*act=android\.intent\.action\.VIEW.*dat=https:/.test(l)).length;
 
 /** Legger en lenke over hele siden, og trykker på den med en finger. Nettvisningen åpner ikke en ny fane for et klikk ingen har gjort. */
 async function trykkLenke(til_, mal) {
-  await js(`document.documentElement.dataset.gammel = 1; const a = document.createElement('a'); a.href = ${JSON.stringify(til_)}; a.target = '${mal}'; a.style.cssText = 'position:fixed;inset:0;z-index:99999'; document.body.append(a); 1`);
+  await js(`document.documentElement.dataset.gammel = 1; { const a = document.createElement('a'); a.href = ${JSON.stringify(til_)}; a.target = '${mal}'; a.style.cssText = 'position:fixed;inset:0;z-index:99999'; a.onclick = () => setTimeout(() => a.remove()); document.body.append(a); } 1`);
   await vent(500);
   sh('input tap 540 1200');
 }
@@ -134,16 +136,27 @@ async function start() {
 // ---------- resultatene ----------
 const krav = [];
 const skal = (navn, ok, maalt = '') => { krav.push([navn, !!ok, String(maalt)]); si(`${ok ? 'ja ' : 'NEI'} ${navn}${maalt === '' ? '' : `: ${maalt}`}`); };
-async function del(navn, f, igjen = true) {
+/** Hver del begynner med telefonen og appen i samme stand, så en del som ryker, ikke tar med seg resten. */
+async function frisk() {
+  for (const k of ['cmd statusbar collapse', 'cmd notification set_dnd off', 'cmd uimode night no', 'settings put system font_scale 1.0', 'dumpsys deviceidle unforce', 'cmd media_session volume --stream 3 --set 12']) prov(k);
+  if (prov('settings get global airplane_mode_on') === '1') await nett(true);
+  await skjermPaa();
+  Object.assign(loper, { fart: 1 }); klar(0);
+  prov(`am force-stop ${ID}`);
+  prov(`cd /data/data/${ID}/files && rm -rf tur prove-innlogget prove-hodetelefoner varselvalg`);
+  await vent(1000);
+  sh(`am start -W -n ${ID}/${KODE}.Proveloype`);
+  await til('prøveløypa er åpen', () => jsEller('document.documentElement.dataset.klar'), 60);
+  if (await jsEller(`document.title === 'går'`)) { await js(`document.querySelector('#slutt').click()`); await til('det forrige løpet er slutt', () => jsEller(`document.title === 'slutt'`)); }
+}
+async function del(navn, f, { ny = true, igjen = true } = {}) {
   si(`---------- ${navn}`);
-  try { await f(); } catch (e) {
+  try { if (ny) await frisk(); await f(); } catch (e) {
     fs.writeFileSync(path.join(ut, `feil-${navn.replace(/\W+/g, '-')}.txt`), `${prov(`dumpsys activity exit-info ${ID}`)}\n${prov('logcat -d -v time | tail -3000')}`); // hvorfor, mens telefonen husker det
     // I en ny emulator oppdaterer Google Play-tjenester seg selv, og Android stopper da alle apper med en nettvisning som bruker dem. Skjermen, ikke løpet, er borte
     if (igjen && !pid(ID) && /DEPENDENCY DIED[^]{0,400}com\.google\.android\.gms/.test(prov(`dumpsys activity exit-info ${ID} | head -40`))) {
       si('Google Play-tjenester startet på nytt og tok med seg skjermen. Prøver en gang til.');
-      sh(`am start -W -n ${ID}/${KODE}.Proveloype`);
-      await til('prøveløypa er åpen', () => jsEller('document.documentElement.dataset.klar'), 60);
-      return del(navn, f, false);
+      return del(navn, f, { igjen: false });
     }
     skal(navn, false, e.message.split('\n')[0]); try { bilde(`feil-${navn.replace(/\W+/g, '-')}`); } catch { /* emulatoren svarer ikke */ } console.log(e.stack); }
 }
@@ -160,6 +173,7 @@ prov('dumpsys battery unplug');
 prov('cmd media_session volume --stream 3 --set 12');
 ALARM = Number(/\.\.(\d+)\]/.exec(prov('cmd media_session volume --stream 4 --get'))?.[1]);
 if (NIVAA() >= 37) prov('cmd audio set-enable-hardening throw'); // stum lyd fra bakgrunnen blir en feil vi ser
+await ro(prov, si, NIVAA());
 adb('install', '-r', prove);
 si(`nettvisning: ${prov('dumpsys webviewupdate').match(/Current WebView package.*/)?.[0]}`);
 
@@ -181,7 +195,7 @@ await del('Første gang', async () => {
   sh(`am start -W -n ${ID}/${KODE}.Proveloype`);
   await til('prøveløypa er åpen', () => jsEller('document.documentElement.dataset.klar'), 60);
   bilde('01-proveloype');
-  skal('siden får vite hva appen kan', await js('document.documentElement.dataset.klar') === '9');
+  skal('siden får vite hva appen kan', await js('document.documentElement.dataset.klar') === '11');
   await js(`document.querySelector('#lov').click()`);
   await vent(2500);
   bilde('02-spor-om-posisjon');
@@ -193,7 +207,9 @@ await del('Første gang', async () => {
   skal('løperen ga lov, og siden fikk vite det', true);
   await til('posisjonen er klar', () => jsEller(`!document.querySelector('#start').disabled`), 60);
   bilde('04-klar-til-start');
-});
+}, { ny: false });
+if (!process.env.EKTE_SIDE) prov(`touch /data/data/${ID}/files/prove-side; chmod 644 /data/data/${ID}/files/prove-side`);
+si(`sidene våre: ${process.env.EKTE_SIDE ? 'de ekte' : 'etterlignet'}`);
 
 await del('Broen', async () => {
   await gaaTil(`${VAAR}/bro/prove/?auto`, `['bestått', 'feilet'].includes(document.title)`, 90);
@@ -203,6 +219,51 @@ await del('Broen', async () => {
   bilde('05-broen');
   const fil = prov('ls /sdcard/Download');
   skal('filen fra siden ble lagret i Nedlastinger', /Prøve.*\.gpx/.test(fil), fil.replaceAll('\n', ', '));
+});
+
+await del('Det nettvisningen ikke har selv', async () => {
+  await gaaTil(`${VAAR}/bro/prove/`, `document.readyState === 'complete'`);
+  // Nedlasting av en fil på 5 MB, slik siden gjør det med en PDF
+  await js(`(() => { const b = new Uint8Array(5e6).map((_, i) => i * 7919 >> 5), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([b], { type: 'application/pdf' })); a.download = 'Kart 1:10000.pdf'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10_000); return crypto.subtle.digest('SHA-256', b).then(d => { window.sum = [...new Uint8Array(d)].map(v => v.toString(16).padStart(2, '0')).join(''); }); })()`);
+  await til('PDF-en er lagret', () => prov(`ls '${NED}/Kart 1-10000.pdf'`) === `${NED}/Kart 1-10000.pdf`, 30);
+  await vent(1000);
+  const sum = await js('window.sum');
+  skal('en fil siden lager, lastes ned hel', prov(`sha256sum '${NED}/Kart 1-10000.pdf'`).startsWith(sum));
+  // En lenke som står på siden, og som løperen trykker på
+  await js(`{ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['PK'])); a.download = 'klubb.omap'; a.style.cssText = 'position:fixed;inset:0;z-index:99999'; a.onclick = () => a.remove(); document.body.append(a); } 1`);
+  await vent(500);
+  sh('input tap 540 1200');
+  await til('kartfilen er lagret', () => prov(`cat ${NED}/klubb.omap`) === 'PK', 20);
+  skal('en nedlasting løperen trykker på, blir lagret', true);
+  // Tent skjerm
+  const tent = () => /KEEP_SCREEN_ON/.test(prov(`dumpsys window windows | grep -A25 "${ID}/"`));
+  const foerTent = tent();
+  await js(`navigator.wakeLock.request('screen').then(l => { window.lås = l; })`);
+  await vent(800);
+  const under = tent();
+  await js(`window.lås.release()`);
+  await vent(800);
+  skal('siden kan holde skjermen på, og slippe den', !foerTent && under && !tent(), `${foerTent}, ${under}, ${tent()}`);
+  // Deling og kopiering
+  skal('siden kan kopiere en lenke', await js(`navigator.clipboard.writeText('https://eksempel.no/x').then(() => true, e => String(e))`, { userGesture: true }) === true);
+  await js(`navigator.share({ title: 'Løype', text: 'Løypa til torsdag', url: '/vis?k=1' }); 1`, { userGesture: true });
+  await til('delingen er åpen', () => !fremst(), 15);
+  await vent(2500);
+  bilde('05b-del');
+  sh('input keyevent 4');
+  await til('appen er tilbake', fremst, 15);
+  // Utskrift
+  await js(`(() => { const s = document.createElement('style'); s.textContent = '@page a4l{size:297mm 210mm;margin:0} .ark{page:a4l;width:297mm;height:210mm;box-sizing:border-box;border:2mm solid #9c1f7c;background:#fffefb;font-size:20mm} @media print{main{display:none}}'; const a = document.createElement('div'); a.className = 'ark'; a.textContent = 'Kart 1:10 000'; document.head.append(s); document.body.append(a); window.etter = 0; addEventListener('afterprint', () => { window.etter++; a.remove(); }); print(); return 1; })()`, { userGesture: true });
+  await til('utskriften er åpen', () => !fremst(), 20);
+  await vent(8000);
+  bilde('05c-utskrift');
+  const igjen = await jsEller('window.etter', 'ikke svar');
+  sh('input keyevent 4');
+  await til('appen er tilbake', fremst, 15);
+  await til('siden vet at utskriften er over', () => jsEller('window.etter > 0'), 15).catch(() => {});
+  await vent(1000);
+  const slutt_ = await js('window.etter');
+  skal('siden kan skrive ut, og får vite det én gang, når det er over', igjen === 0 && slutt_ === 1, `${igjen} mens den var oppe, ${slutt_} etterpå`);
 });
 
 await del('Fremmede steder', async () => {
@@ -226,7 +287,7 @@ await del('Fremmede steder', async () => {
   });
   skal('et fremmed sted ser ikke broen', fremmed === 'https://example.com undefined', fremmed);
   // En lenke til et fremmed sted åpnes i nettleseren, og ikke i appen
-  await js(`document.getElementById('fremmed').remove(); const a = document.createElement('a'); a.href = 'https://example.com/'; a.textContent = 'x'; document.body.append(a); a.click(); 1`);
+  await js(`document.getElementById('fremmed').remove(); { const a = document.createElement('a'); a.href = 'https://example.com/'; a.textContent = 'x'; document.body.append(a); a.click(); } 1`);
   await vent(6000);
   const oppe = prov('dumpsys activity activities').match(/(?:topResumedActivity|mResumedActivity)[^\n]*/)?.[0] ?? '';
   const her = await jsEller('location.href', 'fikk ikke svar');
@@ -240,7 +301,7 @@ await del('Fremmede steder', async () => {
   skal('et fremmed sted blir aldri stående i appen', etter.startsWith(VAAR), etter);
 });
 
-await del('Den ekte siden', async () => {
+await del('Sidene våre', async () => {
   await gaaTil(`${VAAR}/inn`, `!!document.querySelector('#f') && document.readyState === 'complete'`, 60);
   await vent(3000);
   bilde('06-innlogging');
@@ -253,21 +314,30 @@ await del('Den ekte siden', async () => {
   await trykk(['Greit', 'GREIT']);
   // Løpene og innloggingen ligger i appen. En løper som havner i nettleseren, finner ingen av dem
   const havnet = [], foer = iNettleseren();
-  for (const [fra, skal_] of [['/ruter?k=1&l=2#lop=3', '/inn'], ['/melding', '/inn'], ['/endringer', '/endringer'], ['/manual', '/manual']]) { // uten innlogging sender tjeneren de to første til /inn, og det skal også skje i appen
-    await trykkLenke(fra, fra === '/melding' ? '_blank' : ''); // den lenken har nettsiden i en ny fane
-    const ble = await til(`${fra} er åpen i appen`, () => jsEller(`!document.documentElement.dataset.gammel && document.readyState === 'complete' && location.pathname + location.search`), 40);
-    havnet.push([fra, ble, fremst() && ble.split('?')[0] === skal_]);
+  const lest = () => jsEller(`!document.documentElement.dataset.gammel && document.readyState === 'complete' && location.pathname + location.search`);
+  // Hver adresse i fasiten som skal vises i appen, og lenken fra et resultat til Ruter
+  const fasit = [...new Set([...fs.readFileSync(new URL('../../felles/bro/funksjoner.md', import.meta.url), 'utf8').matchAll(/^\| [^|]+ \| `(\/[^`]*)` \| ja \|/gm)].map(m => m[1]))].filter(v => v !== '/trygg/barn'); // den har sin egen prøve
+  skal('fasiten har alle sidene', fasit.length >= 16, fasit.join(' '));
+  for (const fra of ['/ruter?k=1&l=2#lop=3', ...fasit]) { // uten innlogging sender tjeneren de første til /inn, og det skal også skje i appen
+    await trykkLenke(fra, '');
+    const ble = await til(`${fra} er åpen i appen`, lest, 40);
+    havnet.push([fra, ble, fremst() && ['/inn', fra.split(/[?#]/)[0]].includes(ble.split('?')[0])]);
     if (fra.startsWith('/ruter')) bilde('07a-ruter-i-appen');
     if (fra === '/endringer') bilde('07b-siste-endringer');
   }
-  skal('Ruter, tilbakemelding, siste endringer og manualen åpnes i appen', havnet.every(q => q[2]) && iNettleseren() === foer, havnet.map(q => q.slice(0, 2).join(' ga ')).join(', '));
-  await trykkLenke('/skriv-ut?k=1', '');
-  skal('en lenke som hører til i nettleseren, telles der', await til('nettleseren er startet', () => iNettleseren() > foer, 20));
-  const ut_ = await til('utskriften åpnes i nettleseren', () => !fremst(), 20);
-  skal('utskrift åpnes i nettleseren, for det kan ikke appen', ut_ && (await jsEller('location.pathname', '')) === '/manual');
+  skal('alle sidene våre åpnes i appen, også tegning, løyper, utskrift og «Samle inn»', havnet.every(q => q[2]) && iNettleseren() === foer, havnet.map(q => q.slice(0, 2).join(' ga ')).join(', '));
+  // En ny fane, som «Gi tilbakemelding» og «Logg inn i en ny fane»
+  await js(`window.merke = 'siden under'; 1`);
+  await trykkLenke('/melding', '_blank');
+  const fane = await til('den nye fanen er åpen', () => jsEller(`!window.merke && location.protocol === 'https:' && document.readyState === 'complete' && location.pathname`), 40);
+  bilde('07c-ny-fane');
+  sh('input keyevent 4');
+  await til('siden under er tilbake', () => jsEller(`window.merke === 'siden under'`), 15);
+  skal('en ny fane legges oppå, og tilbakeknappen gir siden under slik den var', fane === '/inn' && fremst() && iNettleseren() === foer, fane);
+  await trykkLenke('https://example.com/', '_blank');
+  skal('en lenke ut av O-kart åpnes i nettleseren', await til('nettleseren er startet', () => iNettleseren() > foer, 20));
   sh(`am start -W -n ${ID}/${KODE}.Skall`);
-  await til('appen er tilbake', fremst, 20);
-  await vent(1500);
+  await til('siden under er tilbake', () => fremst() && jsEller(`window.merke === 'siden under'`), 20);
   await gaaTil(`${VAAR}/inn`, `!!document.querySelector('#f') && document.readyState === 'complete'`, 60);
   prov('cmd uimode night yes');
   prov('settings put system font_scale 1.5');
@@ -401,6 +471,10 @@ await del('Løp 2, uten nett, og appen stoppes to ganger', async () => {
 
 await del('Spill av og åpne fra fil, i flymodus', async () => {
   const linjer = () => prov(`cat $(ls -t /data/data/${ID}/files/lop/*.spor | head -1)`).split('\n').filter(Boolean).length;
+  await gaaTil(HAV, 'document.documentElement.dataset.klar');
+  await til('resultatet fra et løp er der (det lages i «Løp 2»)', () => jsEller(`document.title === 'slutt'`), 10);
+  await til('siden er lagret på telefonen', () => jsEller(`(async () => (await navigator.serviceWorker.getRegistration('/vis?prove=1'))?.active?.state === 'activated' && (await navigator.serviceWorker.getRegistration('/ruter?prove=1'))?.active?.state === 'activated')()`));
+  await nett(false);
   await js(`document.querySelector('#spill').click()`);
   await til('løpet spilles av', () => jsEller(`document.title === 'spiller'`));
   await vent(4000);
@@ -459,6 +533,68 @@ await del('Innlogget løper: fra løpet til Ruter', async () => {
   skal('ingenting ble åpnet i nettleseren', iNettleseren() === 0, iNettleseren());
   prov(`rm ${merke}`);
 });
+
+await del('Synfaring: låst, uten nett, og med siden og appen drept', async () => {
+  const samle = `${VAAR}/vis?prove=samle`, data = navn => js(`document.documentElement.dataset.${navn}`), TUR = `/data/data/${ID}/files/tur`;
+  klar(0);
+  loper.staar = false;
+  await gaaTil(samle, 'document.documentElement.dataset.klar', 60);
+  await vent(4000); // siden legges i lageret
+  adb('logcat', '-c');
+  await nett(false);
+  await js(`document.querySelector('#start').click()`);
+  await til('sporet går', () => jsEller(`document.title === 'går' && +document.documentElement.dataset.antall > 2`));
+  await js(`document.querySelector('#merk').click()`);
+  const begynt = Date.now();
+  bilde('28-sporet-gaar');
+  await skjermAv();
+  prov('dumpsys deviceidle force-idle deep');
+  await vent(40_000);
+  const forste = Number(prov(`cat ${TUR}/*.steder | wc -l`));
+  skal('sporet tas opp med skjermen av, i dyp hvile og uten nett', forste >= 35, `${forste} steder på 40 s`);
+  sh(`kill -9 ${pid(ID)}`); // skjermen og nettsiden
+  await vent(25_000);
+  const uten = Number(prov(`cat ${TUR}/*.steder | wc -l`)); // appen skriver hvert femte sekund, så opptil fem steder er ikke i filen ennå. Hullene måles når siden har hentet hele sporet
+  skal('sporet går videre når nettsiden og skjermen er drept', !pid(ID) && uten - forste >= 17, `${uten - forste} nye steder på 25 s`);
+  sh(`kill -9 ${pid(`${ID}:logg`)}`);
+  let etter = '';
+  for (let i = 0; i < 60 && !etter; i++) { await vent(1000); etter = logg().find(l => l.includes('logg etter stopp'))?.split('etter stopp: ')[1] ?? ''; }
+  await vent(10_000);
+  prov('dumpsys deviceidle unforce');
+  await skjermPaa();
+  prov('cmd statusbar expand-notifications');
+  await vent(2000);
+  bilde('29-varselet-med-stopp');
+  prov('cmd statusbar collapse');
+  sh(`am start -W -n ${ID}/${KODE}.Skall`);
+  await til('appen åpner rett i turen, uten nett', () => jsEller(`location.search === '?prove=samle' && document.title === 'går'`), 40);
+  await vent(3000);
+  const antall_ = Number(await data('antall')), sek = (Date.now() - begynt) / 1000, hull = JSON.parse(await data('hull')).map(v => v / 1000);
+  skal('siden får hele sporet når den våkner, uten andre hull enn da appen ble drept', hull[1] <= 3 && hull[0] < 40 && antall_ >= sek - hull[0] - 15, `${antall_} steder på ${Math.round(sek)} s, de lengste hullene ${hull.join(', ')} s, ${etter || 'Android startet den ikke igjen'}`);
+  skal('det siden husket, er der', await data('merker') === '1');
+  bilde('30-siden-har-sporet');
+  prov('cmd statusbar expand-notifications');
+  await vent(2000);
+  if (!skjerm().some(q => /^stopp$/i.test(q.tekst))) { const v = skjerm().find(q => q.tekst === 'O-kart husker hvor du går'); if (v) sh(`input tap ${Number(/(\d+)x/.exec(sh('wm size'))[1]) - 116} ${v.y + 28}`); await vent(1500); bilde('31-varselet-foldet-ut'); } // varselet er foldet sammen
+  skal('knappen «Stopp» står i varselet', await trykk(['Stopp', 'STOPP']));
+  prov('cmd statusbar collapse');
+  await til('turen er slutt', () => jsEller(`document.title === 'slutt'`), 15);
+  await vent(1500);
+  skal('«Stopp» i varselet avslutter turen, og siden vet det', !/isForeground=true/.test(prov(`dumpsys activity services ${ID}`)) && Number(await data('antall')) >= antall_);
+  await js(`document.querySelector('#slett').click()`);
+  await til('sporet er slettet', () => !prov(`ls ${TUR}`), 10);
+  skal('sporet slettes for godt når siden er ferdig med det', true);
+  // Et glemt spor: 31 dager gammelt, og ingen åpner appen
+  const gammel = crypto.randomUUID(), da = Date.now() - 31 * 86_400_000, eier = prov(`stat -c %u:%g /data/data/${ID}`);
+  prov(`echo '${JSON.stringify({ id: gammel, hvem: null, sti: '/vis?k=1', start: da, slutt: da, sist: da, side: {} })}' > ${TUR}/${gammel}.tur; echo '1 0.0 0.0 5.0' > ${TUR}/${gammel}.steder; chown ${eier} ${TUR}/${gammel}.*; restorecon -R ${TUR}`);
+  const lagt = prov(`ls ${TUR}`).split('\n').length;
+  si(prov(`cmd jobscheduler run -f ${ID} 1`));
+  await til('det gamle sporet er borte', () => !prov(`ls ${TUR}`), 20).catch(() => {});
+  skal('et spor ingen har slettet, blir borte etter 30 dager uten at appen åpnes', lagt === 2 && !prov(`ls ${TUR}`), `${lagt} filer før, ${prov(`ls ${TUR}`) || 'ingen'} etter`);
+  skal('ingenting ble åpnet i nettleseren', iNettleseren() === 0);
+  await nett(true);
+});
+await nett(true);
 
 await del('Løp 3, nettsiden krasjer og appen sveipes bort', async () => {
   klar(0);

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { execFile, execFileSync } from 'node:child_process';
 import { setTimeout as vent } from 'node:timers/promises';
 import { KODE, Tjener } from './trygg-tjener.mjs';
+import { ro } from './ro.mjs';
 
 const [prove, ut] = process.argv.slice(2);
 if (!prove || !ut) throw new Error('Bruk: trygg.mjs <okart-prove.apk> <mappe>');
@@ -41,11 +42,11 @@ async function rot() { for (let i = 0; ; i++) { try { adb('root'); break; } catc
 // ---------- siden ----------
 async function js(kode) {
   adb('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${pid(ID)}`);
-  const side = (await (await fetch('http://127.0.0.1:9333/json')).json()).find(s => s.type === 'page'), ws = new WebSocket(side.webSocketDebuggerUrl);
+  const sider = (await (await fetch('http://127.0.0.1:9333/json')).json()).filter(s => s.type === 'page'), side = sider[0], ws = new WebSocket(side.webSocketDebuggerUrl);
   await new Promise((ja, nei) => { ws.onopen = ja; ws.onerror = () => nei(new Error('Får ikke kontakt med siden')); });
   try {
     const { result, error } = await new Promise((ja, nei) => { ws.onmessage = ({ data }) => { const m = JSON.parse(data); if (m.id === 1) ja(m); }; ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: kode, awaitPromise: true, returnByValue: true } })); setTimeout(() => nei(new Error('Siden svarte ikke')), 20_000); });
-    if (error || result.exceptionDetails) throw new Error(error?.message ?? result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+    if (error || result.exceptionDetails) throw new Error(`${error?.message ?? result.exceptionDetails.exception?.description ?? result.exceptionDetails.text} (kjørt i ${side.url}, åpne sider: ${sider.map(s => s.url).join(' ')})`);
     return result.result.value;
   } finally { ws.close(); }
 }
@@ -72,15 +73,39 @@ setInterval(() => {
 // ---------- resultatene ----------
 const krav = [];
 const skal = (navn, ok, maalt = '') => { krav.push([navn, !!ok, String(maalt)]); si(`${ok ? 'ja ' : 'NEI'} ${navn}${maalt === '' ? '' : `: ${maalt}`}`); };
-async function del(navn, f) {
+/** Hver del begynner med telefonen, tjeneren og appen i samme stand, så en del som ryker, ikke tar med seg resten. */
+async function frisk() {
+  for (const k of ['cmd statusbar collapse', 'dumpsys deviceidle unforce', `rm -f ${MAPPE}/prove-post ${MAPPE}/prove-travel`]) prov(k);
+  if (prov('settings get global airplane_mode_on') === '1') await nett(true);
+  await skjermPaa();
+  if (tjener.hjelp) tjener.ferdigMedHjelpen();
+  Object.assign(tjener, { paa: true, taus: false, inne: false, slutt: null, folger: 1 });
+  barn.gaar = true;
+  prov(`am force-stop ${ID}`);
+  prov(`rm -rf ${MAPPE}/lop`);
+  await vent(1000);
+  apne();
+  await side(PROVE);
+  if (!['send', 'vent'].includes((await til('siden vet hvordan det står', () => jsEller('window.stand?.hva && window.stand'), 20)).hva)) { // den forrige delen rakk ikke å bli med
+    si('telefonen er ikke med. Blir med på nytt.');
+    tjener.numre.clear();
+    const nei = (await bli(KODE))[0];
+    if (nei) throw new Error(`ble ikke med: ${nei}`);
+  }
+  tjener.koblet = true;
+  tjener.steder.clear();
+  await til('telefonen sender', () => tjener.steder.size && fremst(), 90);
+}
+async function del(navn, f, ny = true) {
   si(`---------- ${navn}`);
-  try { await f(); } catch (e) { skal(navn, false, e.message.split('\n')[0]); console.log(e.stack); try { const fil = `feil-${navn.replace(/\W+/g, '-')}`; bilde(fil); fs.writeFileSync(path.join(ut, `${fil}.txt`), `${skjerm().map(q => q.tekst).join('\n')}\n${varselet().join('\n')}\n${logg().join('\n')}\n${prov(`dumpsys activity exit-info ${ID}`)}\n${prov('logcat -d -v time | tail -1500')}`); } catch { /* emulatoren svarer ikke */ } }
+  try { if (ny) await frisk(); await f(); } catch (e) { skal(navn, false, e.message.split('\n')[0]); console.log(e.stack); try { const fil = `feil-${navn.replace(/\W+/g, '-')}`; bilde(fil); fs.writeFileSync(path.join(ut, `${fil}.txt`), `${skjerm().map(q => q.tekst).join('\n')}\n${varselet().join('\n')}\n${logg().join('\n')}\n${prov(`dumpsys activity exit-info ${ID}`)}\n${prov('logcat -d -v time | tail -1500')}`); } catch { /* emulatoren svarer ikke */ } }
 }
 const sekHull = () => Math.round(tjener.hull()[0] / 100) / 10;
 
 await rot();
 si(`Android ${sh('getprop ro.build.version.release')}, nivå ${NIVAA()}`);
 for (const k of ['settings put global stay_on_while_plugged_in 0', 'settings put system screen_off_timeout 600000', 'cmd location set-location-enabled true', 'dumpsys battery unplug', 'cmd media_session volume --stream 3 --set 12']) prov(k);
+await ro(prov, si, NIVAA());
 adb('install', '-r', '-g', prove); // -g: løperen har sagt ja. Spørsmålene prøves i lop.mjs
 for (let i = 0; i < 60 && !/1 received|1 packets received/.test(prov('ping -c 1 -W 2 omap.stromberg.no')) && !/Active default network: \d/.test(prov('dumpsys connectivity')); i++) await vent(2000);
 apne();
@@ -106,9 +131,12 @@ await del('Delen er av', async () => {
     sh(`pm grant ${ID} android.permission.POST_NOTIFICATIONS`);
   }
   skal('en gal kode gir nei', (await bli('000000'))[0] === 'kode' && !fremst());
-});
+}, false);
 
 await del('Fra kode til sending', async () => {
+  tjener.paa = true; // den forrige kan ha stoppet midt i
+  prov(`pm grant ${ID} android.permission.POST_NOTIFICATIONS`);
+  await side(PROVE);
   skal('koden virker', (await bli(KODE))[0] === null);
   await til('telefonen venter', async () => (await stand()).hva === 'vent' && fremst());
   await vent(7000);
@@ -125,7 +153,7 @@ await del('Fra kode til sending', async () => {
   await til('varselet er tilbake', () => varselet().some(v => v.startsWith('Treneren ser hvor du er')), 40);
   prov('cmd statusbar expand-notifications'); await vent(2000); bilde('01-varselet'); prov('cmd statusbar collapse');
   skal('varselet sier at treneren ser barnet, uten navn', varselet().some(v => /Treneren ser hvor du er · Foresatte også/.test(v)) && !varselet().some(v => /Far|Ulv/.test(v)), varselet().join(' | '));
-});
+}, false);
 
 await del('Telefonen er låst, i dyp hvile', async () => {
   await skjermAv();
@@ -346,7 +374,6 @@ await del('Hjelp uten dekning', async () => {
 });
 
 await del('Telefonen slås av og på', async () => {
-  if (prov('settings get global airplane_mode_on') === '1') await nett(true); // det forrige kan ha stoppet midt i
   await vent(5000);
   const fra = tjener.meldinger.length;
   adb('reboot');
