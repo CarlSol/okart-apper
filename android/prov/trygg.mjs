@@ -174,9 +174,10 @@ await del('Dekningen er borte, og appen drepes', async () => {
   await til('køen er tom', () => tjener.meldinger.length > fra && !koen(), 90);
   const nye = tjener.meldinger.slice(fra).map(m => m.n), eldre = nye.slice(1).filter(n => n <= nyest);
   skal('den nyeste kommer først, så resten fra den eldste', nye[0] >= nyest && eldre.every((n, i) => !i || n > eldre[i - 1]), nye.join(' '));
-  // Det som ikke var lagret da den ble drept, er borte, og GPS-en må finne stedet på nytt. Kommer det ett sted imellom, blir det til to hull. Alle andre hull er en feil
+  // Det som ikke var lagret da den ble drept, er borte, og GPS-en må finne stedet på nytt. Kommer det ett sted imellom, blir det til to hull. Alle andre hull er en feil.
+  // Det lagres hvert 20. sekund, på en puls på ett sekund, og det siste stedet kan da være seks sekunder gammelt. Hullet kan altså begynne 27 sekunder før
   const tid = [...tjener.steder.keys()].filter(t => t >= telles).sort((a, b) => a - b), hull = tid.slice(1).map((v, i) => [tid[i] - drept, v - drept]).filter(([a, b]) => b - a > 12_000);
-  skal('alt annet enn det appen mistet da den ble drept, kom fram', hull.every(([a, b]) => a > -20_000 && b < 45_000), `hull i sekunder fra den ble drept: ${hull.map(q => q.map(v => Math.round(v / 1000)).join(' til ')).join(', ') || 'ingen'}`);
+  skal('alt annet enn det appen mistet da den ble drept, kom fram', hull.every(([a, b]) => a >= -27_000 && b < 45_000), `hull i sekunder fra den ble drept: ${hull.map(q => q.map(v => Math.round(v / 1000)).join(' til ')).join(', ') || 'ingen'}`);
 });
 
 await del('Et løp samtidig', async () => {
