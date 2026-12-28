@@ -163,21 +163,6 @@ final class SkjermProver: Prover {
         XCTAssertTrue(side.buttons["Start"].waitForExistence(timeout: 10))
     }
 
-    /// Et barn holder hjelpeknappen på siden mens den første posten tas. Varselet holdes tilbake, og posten telles.
-    func test10Stille() throws {
-        let punkter = try spor(0), kode = """
-        const vent = ms => new Promise(ok => setTimeout(ok, ms)), be = (id, ms) => webkit.messageHandlers.okartApp.postMessage(JSON.stringify({ v: 1, id, hva: 'trygg.stille', data: { ms } }));
-        while (document.title !== 'går') await vent(100);
-        await vent(5000); be(901, 15000); await vent(10000); be(902, 15000); await vent(10000); be(903, 9000); return 'stille';
-        """
-        staa(punkter[0])
-        start(["-nullstill", "-side", "/vis?prove=1&hav=1", "-js64", b64(kode)])
-        startLopet(punkter[0])
-        gaa(punkter[...])
-        XCTAssertTrue(ventStille(punkter.last!, 25) { tekst("I mål på").exists }, "Løpet kom ikke i mål: \(alleTekster)")
-        _ = ventStille(punkter.last!, 11) { false }
-    }
-
     /// De ekte sidene. Krever nett.
     func test11Samle() throws {
         let punkter = try spor(1)

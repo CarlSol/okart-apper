@@ -46,7 +46,7 @@
 	<key>NSLocationTemporaryUsageDescriptionDictionary</key>
 	<dict>
 		<key>lop</key>
-		<string>Med omtrentlig posisjon vet ikke O-kart når du er ved posten, og treneren ser ikke hvor du er.</string>
+		<string>Med omtrentlig posisjon vet ikke O-kart når du er ved posten, og stiene du logger, blir feil.</string>
 	</dict>
 	<!-- Sporene løperen kan åpne på «Ruter». iPhone kjenner dem ikke fra før, og da kan de ikke velges -->
 	<key>UTImportedTypeDeclarations</key>

@@ -10,7 +10,7 @@
 	<array/>
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array>
-		<!-- «Her er jeg» i «Noe er feil her», når løperen sender meldingen. Det samme gjelder funnene, stiene og rutene fra «Samle inn». Og Trygg trening: hvor telefonen til et barn er, til treneren og foresatte -->
+		<!-- «Her er jeg» i «Noe er feil her», når løperen sender meldingen. Det samme gjelder funnene, stiene og rutene fra «Samle inn». -->
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypePreciseLocation</string>
@@ -104,7 +104,7 @@
 	</array>
 	<key>NSPrivacyAccessedAPITypes</key>
 	<array>
-		<!-- Klokka siden telefonen ble slått på: måler tiden mellom to ting i et løp (35F9.1), og gir stedene i Trygg trening riktig tid når noen stiller klokka (8FFB.1). Bare tidene sendes, ikke når telefonen ble slått på -->
+		<!-- Klokka siden telefonen ble slått på: måler tiden mellom to ting i et løp (35F9.1), og gir stedene i «Samle inn» riktig tid når noen stiller klokka (8FFB.1). Bare tidene sendes, ikke når telefonen ble slått på -->
 		<dict>
 			<key>NSPrivacyAccessedAPIType</key>
 			<string>NSPrivacyAccessedAPICategorySystemBootTime</string>

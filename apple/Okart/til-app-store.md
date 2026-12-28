@@ -55,7 +55,7 @@ Appen skal kunne brukes av alle, også de minste. Svar **nei** eller **«None»*
 | Unrestricted Web Access | **Nei** | Bare vår egen side åpnes i appen. Et ja gir 16+ |
 | User-Generated Content | Nei | Kart og løyper deles bare inne i klubben, ikke med alle |
 | Social Media, Messaging and Chat | Nei | |
-| Shared Location | **Ja** i utgaver med Trygg trening. Nei i utgaver uten | Et ja gir fortsatt [4+](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions/) |
+| Shared Location | Nei. Det blir ja den dagen Trygg trening er med | Et ja gir fortsatt [4+](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions/) |
 | Health or Wellness Topics | Nei | Appen gir ingen treningsråd. Et ja gir 9+ |
 | Alt om vold, spill, sex, rus og skrekk | Nei | |
 
@@ -76,7 +76,7 @@ For hver av dem: brukes til «App Functionality», er knyttet til personen («li
 
 **Location: kryss av for Precise Location**, med de samme svarene som de andre. Trykker noen «Her er jeg» i «Noe er feil her» og så «Send», følger stedet med meldingen. Sporet og tidene i et løp blir på telefonen, og det som bare er på telefonen, regnes [ikke som samlet inn](https://developer.apple.com/app-store/app-privacy-details/).
 
-**I utgaver med Trygg trening** sendes stedet også til treneren og foresatte. Det er det samme krysset.
+**«Samle inn»** sender funnene, stiene og rutene når den som går, har valgt det. Det er det samme krysset. Selve sporet blir på telefonen.
 
 Usikkert: tjeneren husker IP-adressen i ett døgn når noen ber om en kode på e-post. Apple sier at det skal oppgis etter hva adressen brukes til. Vi bruker den bare mot misbruk, og finner ikke noe slag som passer.
 
@@ -85,11 +85,11 @@ Apple må kunne logge inn, og kontrolløren får ikke kode på vår e-post. Lag 
 
 > O-kart is a tool for orienteering clubs. The app follows the runner's position during a training run while the phone is locked in a pocket, decides when the runner has reached a control, and alerts with sound and vibration. This runs natively in the app (Core Location, AVAudioSession, notifications) and cannot be done by a website. The maps are shown in a web view that only opens our own domain.
 >
-> How to test: Open the app, tap "Logg inn", and enter the code from the password field under "Koden i lenken". Open the map and the course, tap "Løp" and "Uten postskjermer". Allow precise location and notifications, and tap "Start". Background location is used only between "Start" and the finish, and the blue indicator is shown the whole time.
+> How to test: Open the app, tap "Logg inn", and enter the code from the password field under "Koden i lenken". Open the map and the course, tap "Løp" and "Uten postskjermer". Allow precise location and notifications, and tap "Start". Background location is used only during a run or a map survey that the user has started, and the blue indicator is shown the whole time.
 >
 > The controls are in a forest in Norway, so a video of a real run is attached. The Apple Watch app is included. It runs a workout session so it can follow the run with the wrist down, and saves the workout to Apple Health only if the runner says yes afterwards. It reads nothing from Health. The app has no purchases, ads or tracking. The run and its track stay on the phone. A position is also sent if the user reports a map error, taps "Her er jeg" (Here I am) and then "Send".
 >
-> "Trygg trening" (safe training) lets a coach and guardians see where a child's phone is during a club training. It only starts with a code from the coach, after a guardian has agreed on our website. The phone shows a notification and the blue indicator while it sends, and everything is deleted from the phone when the training ends. It is not an emergency service: the help button only notifies the club's own coach.
+> Map survey ("Samle inn"): map makers can walk in the forest to correct the club's map. After "Samle inn" and "Start", the app remembers where the user walks, also with the screen locked, so that paths can be drawn. The blue indicator is shown the whole time. It ends when the user ends the survey, taps "Stopp" in the notification or closes the app, and at the latest after 14 hours. The raw track stays on the phone.
 
 Legg ved en kort video fra et ekte løp: start, låst telefon, varselet ved en post, og resultatet.
 
@@ -104,7 +104,7 @@ Legg ved en kort video fra et ekte løp: start, låst telefon, varselet ved en p
 - **Barn under 13** har en Apple-konto som en voksen har laget. Den voksne kan måtte godkjenne nedlastingen, og kan slå av posisjon under «Skjermtid».
 - **TestFlight er bare for dem over 13 år.** Det er Apples regel. Under prøven må barnet bruke en telefon der en voksen er logget inn.
 
-**Trygg trening sender posisjonen til en trener og foresatte.** Dette må være på plass før en utgave med den slippes. Punkt 3 og filen i punkt 4 er gjort i appen:
+**Trygg trening er ikke med i denne utgaven.** Den vil sende posisjonen til en trener og foresatte. Dette må være på plass før en utgave med den slippes:
 1. Løperen får vite hvem som ser den, og sier ja før noe sendes ([5.1.5](https://developer.apple.com/app-store/review/guidelines/#5.1.5)). Er løperen under 13 år, er det i Norge en forelder som må si ja når vi bygger på samtykke ([personopplysningsloven § 5](https://lovdata.no/lov/2018-06-15-38/§5)).
 2. Det synes hele tiden at den sendes, og det er lett å slå av.
 3. Teksten iPhone viser når den spør om posisjon, nevner Trygg trening.
@@ -136,7 +136,7 @@ Et utkast. Apple teller tegn, og alle er innenfor.
 >
 > Med Apple Watch kan du løpe uten telefon. Klokka viser kartet, rister ved posten og lagrer turen i Apple Helse hvis du sier ja.
 >
-> Løpet blir på telefonen eller klokka. Bare på Trygg trening kan treneren og foresatte se hvor telefonen er, når foresatte har sagt ja. Ellers sendes stedet ditt bare når du selv velger det. Appen er gratis, og har ingen reklame, ingen kjøp og ingen sporing.
+> Løpet blir på telefonen eller klokka. Stedet ditt sendes bare når du har valgt det. Appen er gratis, og har ingen reklame, ingen kjøp og ingen sporing.
 >
 > Å følge løpet i bakgrunnen bruker batteri. Lad telefonen før du løper, og se deg for: kartet kan ta feil.
 >

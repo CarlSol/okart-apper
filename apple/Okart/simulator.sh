@@ -1,4 +1,4 @@
-# Felles for prov.sh, prov-trygg.sh og strom.sh. Finner en simulator, og starter den på norsk.
+# Felles for prov.sh og strom.sh. Finner en simulator, og starter den på norsk.
 ID=no.stromberg.okart
 SIM=$(xcrun simctl list devices available -j | python3 -c '
 import json, sys

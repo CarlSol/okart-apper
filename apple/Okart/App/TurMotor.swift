@@ -2,7 +2,7 @@ import AudioToolbox
 import CoreLocation
 import UIKit
 
-/// Sporet mens noen synfarer, også med skjermen av og siden lukket. Hva som huskes, står i Kjerne/Turer.swift. Går i en egen kø, så verken løpet eller Trygg trening merker den. Den sender aldri sporet noe sted.
+/// Sporet mens noen synfarer, også med skjermen av og siden lukket. Hva som huskes, står i Kjerne/Turer.swift. Går i en egen kø, så løpet ikke merker den. Den sender aldri sporet noe sted.
 final class TurMotor: Turverden {
     private let ko = DispatchQueue(label: "tur", qos: .userInitiated)
     // Bare på hovedtråden

@@ -196,11 +196,11 @@ final class TurerTests: XCTestCase {
 
     /// Svarene skal ha de samme feltene som eksemplene nettsiden prøves mot.
     func testSvareneLignerEksempleneIAvtalen() throws {
-        let alle = try XCTUnwrap(felles("bro/bro.json")["kall"]).liste.filter { $0.ordet("hva")!.hasPrefix("logg.") }, t = turer()
+        let alle = try XCTUnwrap(felles("bro/bro.json")["kall"]).liste.filter { $0["hva"]!.ord!.hasPrefix("logg.") }, t = turer()
         XCTAssertEqual(alle.count, 7)
-        XCTAssertEqual(Set(alle.map { $0.ordet("hva")! }), Set(Bro.LOGG))
+        XCTAssertEqual(Set(alle.map { $0["hva"]!.ord! }), Set(Bro.LOGG))
         for (i, k) in alle.enumerated() {
-            let hva = k.ordet("hva")!, svar = try t.kall(hva, k["send"]!["data"]!), skal = k["svar"]!["data"]!
+            let hva = k["hva"]!.ord!, svar = try t.kall(hva, k["send"]!["data"]!), skal = k["svar"]!["data"]!
             switch skal {
             case .objekt: XCTAssertEqual(Set(svar.navn), Set(skal.navn), hva)
             case .liste: XCTAssertEqual(svar.liste.first?.liste.count, skal.liste[0].liste.count, hva)

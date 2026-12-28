@@ -14,15 +14,6 @@ final class Steder: NSObject, CLLocationManagerDelegate {
     private var klokke: Timer?
     private var startetUsett = false // begynte å følge med mens appen ikke var på skjermen
 
-    /// Hva Trygg trening trenger. nil når ingen trening går. av: barnet er inne, og målingene brukes ikke. iPhone setter appen på vent uten posisjon, så da ber vi bare om den aller groveste, og GPS-en hviler.
-    var trygg: Leting? {
-        didSet {
-            if trygg == oldValue { return }
-            Krok.logg("trygg leting \(trygg?.rawValue ?? "slutt")")
-            oppdater()
-        }
-    }
-
     /// En tur med «Samle inn» går.
     var turen = false { didSet { if turen != oldValue { oppdater() } } }
 
@@ -126,7 +117,7 @@ final class Steder: NSObject, CLLocationManagerDelegate {
     /// Den som trenger mest, bestemmer.
     private func settNoyaktighet() {
         let ny: CLLocationAccuracy
-        if folger && innsats == .full || trygg == .full || turen || !folger && (trygg == nil || sidenVil && synes) { ny = kCLLocationAccuracyBest } else if folger && innsats == .rolig || trygg == .spar { ny = kCLLocationAccuracyNearestTenMeters } else { ny = folger ? kCLLocationAccuracyKilometer : kCLLocationAccuracyThreeKilometers }
+        if turen || !folger || innsats == .full { ny = kCLLocationAccuracyBest } else { ny = innsats == .rolig ? kCLLocationAccuracyNearestTenMeters : kCLLocationAccuracyKilometer }
         if gps.desiredAccuracy != ny { gps.desiredAccuracy = ny }
     }
 
@@ -138,7 +129,7 @@ final class Steder: NSObject, CLLocationManagerDelegate {
     }
 
     private func oppdater() {
-        let tilSiden = sidenVil && synes, bak = folger || trygg != nil || turen, skal = bak || tilSiden
+        let tilSiden = sidenVil && synes, bak = folger || turen, skal = bak || tilSiden
         if bak != gps.allowsBackgroundLocationUpdates {
             startetUsett = bak && !synes
             gps.allowsBackgroundLocationUpdates = bak
@@ -172,7 +163,7 @@ final class Steder: NSObject, CLLocationManagerDelegate {
 
     private func ta(_ l: CLLocation) {
         siste = l
-        if folger || turen || (trygg ?? .av) != .av { lopet?(l) }
+        if folger || turen { lopet?(l) }
         if sidenVil && synes {
             sendt = true
             siden?(l)

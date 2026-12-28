@@ -1,4 +1,3 @@
-import AudioToolbox
 import CoreLocation
 import UIKit
 
@@ -12,7 +11,6 @@ final class Motor: NSObject, Verden {
     let varsler: Varsler
     let ord: Ord
     private(set) var lopene: Lopene!
-    private(set) var trygg: TryggMotor!
     private(set) var tur: TurMotor!
     private let lager: Lager
     private var puls: Timer?
@@ -23,37 +21,11 @@ final class Motor: NSObject, Verden {
     private var forbi: DispatchWorkItem?, enTil: DispatchWorkItem?
     private var forskjell: Int64 = 0 // fra tiden siden telefonen ble slått på, til klokka
 
-    /// De som får hver måling, i bakgrunnen også: stedet, og tiden i ms på klokka til løpet. Trygg trening har sin egen kø og sin egen klokke, og holder aldri igjen de andre. Uten nett går løpet akkurat som før.
+    /// De som får hver måling, i bakgrunnen også: stedet, og tiden i ms på klokka til løpet. Turen i «Samle inn» har sin egen kø, og holder aldri igjen løpet. Uten nett går løpet akkurat som før.
     private var mottakere: [(CLLocation, Int64) -> Void] = []
 
     /// Tar imot vinkene til siden. De sendes bare når siden synes.
     var tilSiden: ((String) -> Void)?
-
-    /// Er det vår egen hjelpeskjerm som står der, og ikke siden?
-    var egenSkjerm: (() -> Bool)?
-    private var stillhet = Stillhet() // da går hjelpen foran varslene fra løpet
-    private var naaSek: Double { ProcessInfo.processInfo.systemUptime }
-
-    /// Lyden til hjelpeknappen. Et varsel om en post skal ikke avbryte den. Posten er tatt som vanlig.
-    func hjelp(_ navn: String) {
-        glemPosten()
-        stillhet.be(Varsling.HJELP[navn]?.ms ?? 0, naaSek)
-        signal.spill(navn, synes: synes)
-    }
-
-    /// Hjelpeknappen på siden holdes, eller siden spiller svaret.
-    func stille(_ ms: Int) {
-        Krok.logg("stille \(ms)")
-        stillhet.be(ms, naaSek)
-        if ms == 0 { return }
-        glemPosten()
-        signal.stopp("hjelp")
-    }
-
-    func hjelpSlutt(_ hvorfor: String) {
-        stillhet.be(0, naaSek)
-        signal.stopp(hvorfor)
-    }
 
     /// Kjøres når appen begynner å følge et løp.
     var begynt: (() -> Void)?
@@ -62,7 +34,6 @@ final class Motor: NSObject, Verden {
     var synes = false {
         didSet {
             steder.synes = synes
-            trygg.synes(synes)
             tur.synes(synes)
             if synes {
                 tie("åpnet")
@@ -86,24 +57,13 @@ final class Motor: NSObject, Verden {
                 self?.sparing?.maaling(x: l.coordinate.longitude * meter * cos(bredde), y: l.coordinate.latitude * meter, feil: l.horizontalAccuracy, tid: tid)
             },
             { [weak self] l, tid in self?.lopene.sted(lon: l.coordinate.longitude, lat: l.coordinate.latitude, feil: l.horizontalAccuracy, tid: tid) },
-            { [weak self] l, _ in self?.trygg.sted(l) },
             { [weak self] l, _ in self?.tur.sted(l) },
         ]
         steder.lopet = { [weak self] in self?.sted($0) }
         steder.siden = { [weak self] in self?.stedTilSiden($0) }
-        trygg = TryggMotor(steder, varsler, ord)
-        trygg.lyd = { [weak self] navn in
-            guard let self else { return }
-            // Står siden der, spiller den lyden selv, men en nettside kan ikke riste en iPhone
-            if !self.synes || self.egenSkjerm?() == true { self.hjelp(navn) } else { AudioServicesPlaySystemSound(kSystemSoundID_Vibrate) }
-        }
         tur = TurMotor(steder, varsler, ord)
         tur.tilSiden = { [weak self] in self?.send($0, $1) }
-        steder.lovEndret = { [weak self] in
-            self?.trygg.lovErNaa($0)
-            self?.tur.nyLov($0)
-        }
-        trygg.tilSiden = { [weak self] in self?.send("trygg.endret", .objekt([])) }
+        steder.lovEndret = { [weak self] in self?.tur.nyLov($0) }
     }
 
     /// Kjøres når appen starter. Er det telefonen selv som starter den uten at noen ser det, var den stoppet midt i et løp. Da går løpet videre når vi får lov.
@@ -120,7 +80,6 @@ final class Motor: NSObject, Verden {
 
     /// Appen lukkes mens den går, for eksempel fordi løperen sveiper den bort.
     func lukkes() {
-        trygg.lukkes()
         tur.lukkes()
         guard lopene.aktiv != nil else { return }
         lopene.stoppet()
@@ -176,7 +135,6 @@ final class Motor: NSObject, Verden {
 
     func signal(_ navn: String, _ lop: Lop, _ i: Int?) {
         glemPosten()
-        if stillhet.gjelder(naaSek) { return Krok.logg("holdt tilbake \(navn)") } // posten er tatt som vanlig, og står i løpet
         let v = ord.varsel(navn, lop, i), lyd = Varsling.valgt(navn, Signal.risting)
         signal.spill(navn, synes: synes)
         if !synes, let v { vis(v.tittel, v.tekst, lyd?.ms ?? 0, signal.nummer) }

@@ -24,9 +24,6 @@ prove test4FremmedeSteder "Et fremmed sted åpnes i nettleseren, og innlogging h
 prove test9Varselvalg "Siden åpner «Varsler ved postene», og et varsel kan prøves og stoppes"
 skal "Varselet stoppet da løperen trykket" "grep -q -E 'signal mål spilt=1 .*slutt=(trykk|lukket)' '$UT/logg/test9Varselvalg-appen.txt'"
 skal "Lydstyrken høres med en gang løperen velger" "grep -q -E 'signal post spilt=1 .*lyd=lav' '$UT/logg/test9Varselvalg-appen.txt' && grep -q -E 'signal mål .*lyd=hoyest risting=kraftig' '$UT/logg/test9Varselvalg-appen.txt'"
-prove test10Stille "Siden ber om stillhet mens hjelpeknappen holdes"
-echo "Signalene: $(signaler test10Stille)"
-skal "Varselet om posten ble holdt tilbake og kom ikke etterpå, og posten ble tatt" "[ '$(signaler test10Stille)' = 'start post post mål' ] && grep -q 'holdt tilbake post' '$UT/logg/test10Stille-appen.txt' && [ \$(grep -o '\"hvordan\":\"gps\"' '$UT/logg/test10Stille.json' | wc -l) = 4 ]"
 prove test5EtHeltLop "Et helt løp med telefonen låst"
 echo "Signalene i løpet: $(signaler test5EtHeltLop)"
 skal "Lydene ble spilt: start, feil post, tre poster og mål" "[ '$(signaler test5EtHeltLop)' = 'start feil post post post mål' ]"
@@ -99,7 +96,7 @@ skal "Siden lagrer seg på telefonen" "grep -q 'js lagret activated' '$UT/logg/m
 sudo pkill -f tjener.mjs || true; sleep 1; echo '--- nettet er borte' >> "$UT/logg/tjener.txt"
 starte -nullstill -tjener -side '/vis?prove=1' -js "while (!document.documentElement.dataset.klar) await new Promise(ok => setTimeout(ok, 200)); return 'klar ' + document.documentElement.dataset.klar"
 til 'js |uten nett' 40 || true; sleep 1; bilde 23-uten-nett; cp "$(krok)" "$UT/logg/uten-nett-appen.txt"
-skal "Siden åpner seg uten nett, og broen svarer" "grep -q 'js klar 10' '$UT/logg/uten-nett-appen.txt'"
+skal "Siden åpner seg uten nett, og broen svarer" "grep -q 'js klar 9' '$UT/logg/uten-nett-appen.txt'"
 starte -nullstill -side /inn; til 'uten nett' 40 || true; sleep 1; bilde 24-uten-nett-ikke-lagret
 skal "En side som ikke er lagret, gir vår egen beskjed" "grep -q 'uten nett' \"\$(krok)\""
 echo "::endgroup::"

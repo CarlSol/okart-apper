@@ -2,8 +2,8 @@
 name: okart-iphone
 on:
   push:
-    branches: [main, iphone-app, iphone-trygg, iphone-alt]
-    paths: ['apple/Okart/**', 'apple/Klokke/**', 'apple/Regler/**', 'felles/**', 'android/prov/trygg-tjener.mjs', '.github/workflows/okart-iphone.yml']
+    branches: [main, iphone-app, iphone-trygg, iphone-alt, iphone-hoved]
+    paths: ['apple/Okart/**', 'apple/Klokke/**', 'apple/Regler/**', 'felles/**', '.github/workflows/okart-iphone.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,7 +27,7 @@ jobs:
   simulator:
     name: ${{ matrix.modell }}, ${{ matrix.ios }}
     needs: kjerne
-    if: github.ref_name != 'iphone-alt' || github.event_name == 'workflow_dispatch' # den grenen får en Mac bare når noen ber om det
+    if: github.ref_name != 'iphone-hoved' || github.event_name == 'workflow_dispatch' # den grenen får en Mac bare når noen ber om det
     runs-on: ${{ matrix.maskin }}
     timeout-minutes: 150
     strategy:
@@ -54,9 +54,6 @@ jobs:
       - if: always()
         name: Løper i simulator
         run: bash apple/Okart/prov.sh "${{ matrix.modell }}" "$GITHUB_WORKSPACE/ut"
-      - if: always()
-        name: Trygg trening i simulator
-        run: bash apple/Okart/prov-trygg.sh "${{ matrix.modell }}" "$GITHUB_WORKSPACE/ut/trygg"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

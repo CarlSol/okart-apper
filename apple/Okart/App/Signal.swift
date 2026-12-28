@@ -43,10 +43,10 @@ final class Signal {
 
     private var iOret: Bool { okt.currentRoute.outputs.contains { [.headphones, .bluetoothA2DP, .bluetoothLE, .bluetoothHFP].contains($0.portType) } }
 
-    /// Hjelpeknappen følger ikke trinnet, men er heller aldri for høy i øret.
+    /// Trinnet løperen har valgt, og aldri for høyt i øret.
     private func settVolum() {
         guard let g = gaar, let s = g.spiller else { return }
-        let ore = iOret, trinn = Varsling.HJELP[g.navn] == nil ? g.trinn.faktor(iOret: ore) : 1
+        let ore = iOret, trinn = g.trinn.faktor(iOret: ore)
         s.volume = Float(trinn * (ore ? min(1, Varsling.I_ORET / g.v.styrke) : 1))
     }
 

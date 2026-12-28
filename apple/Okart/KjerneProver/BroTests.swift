@@ -20,11 +20,6 @@ private final class ProveSkjerm: Skjermen {
     func logg(_ hva: String, _ data: Json, _ svar: @escaping (Result<Json, Nei>) -> Void) {
         do { svar(.success(try turene!.kall(hva, data))) } catch { svar(.failure(error as! Nei)) }
     }
-    func stille(_ ms: Int) { gjort.append("stille \(ms)") }
-    func trygg(_ hva: String, _ kode: String, _ svar: @escaping (Result<Json, Nei>) -> Void) {
-        gjort.append("\(hva) \(kode)")
-        svar(hva == "trygg.hjelp" ? .failure(Nei(feil: "ugyldig")) : .success(.av(("hva", .tekst("kode")))))
-    }
 }
 
 final class BroTests: LopProve {
@@ -130,42 +125,18 @@ final class BroTests: LopProve {
     }
 
     func testAppenSierAtDenKanAltIEksemplet() throws {
-        XCTAssertEqual(try XCTUnwrap(kall("app.hei")["svar"]?["data"]?["kan"]).navn.sorted(), Bro.KAN.filter { $0 != "trygg" }.sorted(), "trygg står i felles/trygg/bro.json")
+        XCTAssertEqual(try XCTUnwrap(kall("app.hei")["svar"]?["data"]?["kan"]).navn.sorted(), Bro.KAN.sorted())
         XCTAssertEqual(try XCTUnwrap(bro["ord"]?["lyd"]).liste.compactMap(\.ord), Bro.LYDER)
         XCTAssertEqual(send(try XCTUnwrap(kall("app.hei")["send"]))?["data"]?["app"], .tekst("iphone"))
     }
 
-    func testKalleneTilTryggTreningGaarForbiKoen() throws {
-        skjerm.haandLyd = true
-        broen.ta(#"{"v":1,"id":1,"hva":"lyd.prov","data":{"hva":"post"}}"#) { _ in }
-        XCTAssertEqual(try felles("trygg/bro.json")["kall"]?.liste.compactMap { $0["hva"]?.ord }.filter { !Bro.TRYGG.contains($0) }, ["trygg.stille"])
-        XCTAssertEqual(send(try XCTUnwrap(Json(#"{"v":1,"id":2,"hva":"trygg.bli","data":{"kode":"135790"}}"#)))?.utskrift, #"{"v":1,"id":2,"ok":true,"data":{"hva":"kode"}}"#)
-        XCTAssertEqual(send(try XCTUnwrap(Json(#"{"v":1,"id":3,"hva":"trygg.hjelp"}"#)))?.utskrift, #"{"v":1,"id":3,"ok":false,"feil":"ugyldig"}"#)
-        XCTAssertEqual(skjerm.gjort, ["trygg.bli 135790", "trygg.hjelp "])
-    }
-
-    func testStilleGaarForbiKoenOgTarBareDetAvtaltTallet() throws {
-        skjerm.haandLyd = true
-        broen.ta(#"{"v":1,"id":1,"hva":"lyd.prov","data":{"hva":"post"}}"#) { _ in } // henger
-        let k = try XCTUnwrap(felles("trygg/bro.json")["kall"]?.liste.first { $0["hva"]?.ord == "trygg.stille" })
-        XCTAssertEqual(send(try XCTUnwrap(k["send"]))?.utskrift, k["svar"]?.utskrift)
-        for ms in ["0", "1250", "15000", "12.0"] { XCTAssertEqual(send(try XCTUnwrap(Json(#"{"v":1,"id":2,"hva":"trygg.stille","data":{"ms":\#(ms)}}"#)))?.utskrift, #"{"v":1,"id":2,"ok":true,"data":null}"#, ms) }
-        for data in ["{}", #"{"ms":-1}"#, #"{"ms":15001}"#, #"{"ms":1.5}"#, #"{"ms":"5"}"#, #"{"ms":null}"#, #"{"ms":1e30}"#, "7"] { XCTAssertEqual(send(try XCTUnwrap(Json(#"{"v":1,"id":3,"hva":"trygg.stille","data":\#(data)}"#)))?["feil"], .tekst("ugyldig"), data) }
-        XCTAssertEqual(skjerm.gjort, ["stille 12100", "stille 0", "stille 1250", "stille 15000", "stille 12"])
-    }
-
-    func testStillheten() {
-        var s = Stillhet()
-        XCTAssertFalse(s.gjelder(5))
-        s.be(12_100, 10)
-        XCTAssertTrue(s.gjelder(22))
-        XCTAssertFalse(s.gjelder(22.2), "Den går ut av seg selv")
-        s.be(12_100, 10)
-        s.be(1250, 11)
-        XCTAssertFalse(s.gjelder(13), "Det siste gjelder, også når det er kortere")
-        s.be(12_100, 20)
-        s.be(0, 21)
-        XCTAssertFalse(s.gjelder(21))
+    /// Trygg trening er ikke med i denne utgaven, så siden får vite at appen ikke kan det.
+    func testKalleneTilTryggTreningFinnesIkke() throws {
+        XCTAssertEqual(Bro.KAN, ["lop", "regler", "posisjon", "varsler", "lyd", "innstillinger", "fil", "lenke", "logg"])
+        for hva in try XCTUnwrap(felles("trygg/bro.json")["kall"]).liste.compactMap({ $0["hva"]?.ord }) {
+            XCTAssertEqual(send(.av(("v", .nr(1)), ("id", .nr(2)), ("hva", .tekst(hva)), ("data", .av(("ms", .nr(5)), ("kode", .tekst("135790"))))))?["feil"], .tekst("ukjent"), hva)
+        }
+        XCTAssertEqual(skjerm.gjort, [])
     }
 
     /// Beskjedene appen sender av seg selv, har samme form som i «fra». posisjon.ny lages i Motor, og prøves i simulatoren.

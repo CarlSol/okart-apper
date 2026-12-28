@@ -92,7 +92,6 @@ final class VarslingTests: XCTestCase {
             XCTAssertEqual(Varsling.valgt(navn, .rolig)?.stot, r.rist, "Rolig rister bare i den første runden")
             XCTAssertEqual(Varsling.valgt(navn, .av)?.stot, [])
         }
-        for navn in ["hold", "sendt", "ikke"] { for valg in Risting.allCases { XCTAssertEqual(Varsling.valgt(navn, valg), Varsling.HJELP[navn], "Hjelpeknappen følger ikke valget") } }
         XCTAssertNil(Varsling.valgt("finnes ikke", .kraftig))
     }
 
