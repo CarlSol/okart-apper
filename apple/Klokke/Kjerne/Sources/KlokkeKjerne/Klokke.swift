@@ -94,6 +94,7 @@ public final class Klokke {
     private var ulagret = 0 // så mange av stedene er lagret
     private var raa: [(tid: Int64, lat: Double, lon: Double)] = []
     public private(set) var gpsBorte = false
+    private var borteTid: Int64 = 0
     public private(set) var visning: Bildevalg = .strekket
     public private(set) var post = 0 // den det gjelder på «Post tatt» og «Feil post»
     public private(set) var strekktid: Int64 = 0
@@ -104,6 +105,7 @@ public final class Klokke {
     private var iTrening = false // og turen ligger der
     private var skriver: String? // turen Helse ikke har svart om ennå
     private var forsoek = 0
+    private var ganger = 0 // så mange ganger er den samme turen prøvd lagret
     public private(set) var ikkeLov = false // Helse sa nei
     private var gpsFra: Int64 = 0
     private var gpsPaa = false
@@ -114,6 +116,7 @@ public final class Klokke {
     public private(set) var herUte = false
     public private(set) var vei: Veien?
     public private(set) var veiTil: Maal = .start
+    public private(set) var heleVeien = false // hele veien tilbake på én gang, ikke bare det nærmeste
     public private(set) var tilbakevalg: [Tilbakevalg] = []
     private var saFeilVei = false
     private var fikkVei = false // står i resultatet
@@ -121,7 +124,7 @@ public final class Klokke {
 
     static let spoerHvert: Int64 = 4000 // ms mellom hver gang klokka spør om løypa er kommet
     static let liste: Int64 = 30_000 // så lenge en liste står åpen under løpet, så ingen løper videre uten kart
-    static let lagrefrist: Int64 = 12_000 // så lenge venter løperen på Helse før klokka sier at turen ikke er lagret ennå
+    static let lagrefrist: Int64 = 25_000 // så lenge venter løperen på Helse før klokka sier at turen ikke er lagret ennå
     static let sperre: Int64 = 700 // så lenge «Avslutt» og «Slett» er sperret, så et dobbelt trykk ikke avgjør noe
 
     public init(_ verden: Verden, _ lager: Lager, bredde: Double, hoyde: Double) {
@@ -188,11 +191,46 @@ public final class Klokke {
     private var varselTil: Int64 = 0
     private var varselSted: Maaling?
 
-    private func varsle(_ v: Varsel) {
-        varselTil = verden.naa + Varselplan.av(v, kraftig: !rolig).varer
+    private var varselFra: Int64 = 0
+    private var varselIgjen: Varsel? // kommer én gang til hvis løperen blir stående
+    private var nylig: [Maaling] = [] // de siste gode målingene, til farten
+
+    static let ferdigInnen = 15.0 // meter fra der varselet begynte
+    static let postIgjen: Int64 = 4500
+    static let feilIgjen: Int64 = 3600
+
+    private func varsle(_ v: Varsel, igjen: Bool = false) {
+        let q = Varselplan.av(v, kraftig: !rolig)
+        varselFra = verden.naa
+        varselTil = varselFra + q.varer
         varselSted = fersk
-        verden.varsle(v, kraftig: !rolig)
+        varselIgjen = !igjen && !rolig && iGang && (v == .post || v == .feil) ? v : nil
+        let nr = varselFra
+        verden.varsle(v, kraftig: !rolig, igjen: igjen) { [weak self] in
+            guard let self, self.varselFra == nr, self.varselTil != 0 else { return false }
+            return v != .post || !self.iGang || self.kommet(om: Int64(q.ms)) <= Klokke.ferdigInnen
+        }
         endret()
+    }
+
+    /// Meter i sekundet mellom de siste målingene. Vet ikke klokka det, regner den med at løperen løper.
+    private var farten: Double {
+        guard let n = nylig.last, let e = nylig.last(where: { n.tid - $0.tid >= 1900 }), n.tid - e.tid < 10_000 else { return 3 }
+        return meter(e, n) / Double(n.tid - e.tid) * 1000
+    }
+
+    /// Så langt fra der varselet begynte er løperen om så mange ms.
+    private func kommet(om ms: Int64) -> Double {
+        guard let a = varselSted, let s = nylig.last else { return farten * Double(verden.naa - varselFra + ms) / 1000 }
+        return meter(a, s) + farten * Double(max(0, verden.naa - s.tid) + ms) / 1000
+    }
+
+    /// Det samme varselet én gang til, bare når løperen fortsatt står der.
+    private func kanskjeIgjen() {
+        guard let v = varselIgjen, verden.naa - varselFra >= (v == .post ? Klokke.postIgjen : Klokke.feilIgjen) else { return }
+        varselIgjen = nil
+        guard let a = varselSted, let s = fersk else { return }
+        if v == .post ? meter(a, s) <= 8 && farten < 1.5 : meter(a, s) <= Klokke.ferdigInnen { varsle(v, igjen: true) }
     }
 
     /// Rister og piper klokka nå?
@@ -203,6 +241,7 @@ public final class Klokke {
         guard varselTil != 0 else { return }
         varselTil = 0
         varselSted = nil
+        varselIgjen = nil
         verden.stille()
     }
 
@@ -374,7 +413,11 @@ public final class Klokke {
         if let s = sted, tid - s.tid < 500 { return } // reglene tar høyst én måling i sekundet
         let m = p.plass.maaling(lon: lon, lat: lat, feil: feil, tid: tid)
         sted = m
-        if let s = varselSted, feil >= 0, meter(s, m) > 25 { stille() } // løperen er på vei videre
+        if feil >= 0, feil <= p.loype.regler.grov {
+            nylig.append(m)
+            if nylig.count > 8 { nylig.removeFirst() }
+        }
+        if let s = varselSted, feil >= 0, meter(s, m) > Klokke.ferdigInnen { stille() } // løperen er på vei videre
         if iGang, let start = lop?.tilstand.start, tid >= start {
             if feil >= 0 && feil <= p.loype.regler.grov { sist = tid }
             raa.append((tid, lat, lon))
@@ -426,8 +469,9 @@ public final class Klokke {
         if iGang {
             if [.valg, .bekreft, .hvilken, .hvorTil].contains(skjerm) && t - fra > Klokke.liste { videre() }
             let uten = fersk == nil && t - gpsFra > 15_000 // rett etter start og omstart må GPS-en få litt tid
-            if uten && !gpsBorte { varsle(.borte) }
+            if uten && !gpsBorte && t - borteTid > 60_000 { borteTid = t; varsle(.borte) } // under trær kommer og går den
             if !uten && gpsBorte { stille() }
+            kanskjeIgjen()
             gpsBorte = uten
             if t - lagretTid > 10_000 { lagreLopet() }
         } else if [.resultat, .lagre, .ikkeLagret].contains(skjerm) && t - fra > 15 * 60_000 {
@@ -453,6 +497,8 @@ public final class Klokke {
         vei = nil
         fikkVei = false
         gpsBorte = false
+        borteTid = 0
+        nylig = []
         gpsFra = verden.naa
         sist = verden.naa
         lagres = false
@@ -722,6 +768,7 @@ public final class Klokke {
         guard let q = Veien(spor.map { $0.punkt }, til: v.plass) else { return }
         vei = q
         veiTil = v.maal
+        heleVeien = false
         saFeilVei = false
         if iGang { fikkVei = true }
         lagreLopet()
@@ -751,9 +798,23 @@ public final class Klokke {
         return Utsnitt(x: v.her.x, y: v.her.y, vinkel: opp ?? 0, skala: skala, bilde: Visning.bilde(p, skala, Visning.grovtStrekk), b: bredde, h: hoyde)
     }
 
+    /// Hjulet på «Vis veien tilbake»: nær løperen, eller hele veien med nord opp.
+    public func visHeleVeien(_ paa: Bool) {
+        guard skjerm == .tilbake, heleVeien != paa else { return }
+        heleVeien = paa
+        endret()
+    }
+
+    /// Der løperen har gått, med minst ti meter mellom stedene. Mer synes ikke på en klokke.
+    public var gaatt: [Sporpunkt] {
+        var ut: [Sporpunkt] = []
+        for g in spor where ut.last.map({ meter($0, g.punkt) >= 10 || g.punkt.hull }) ?? true { ut.append(g.punkt) }
+        return ut
+    }
+
     /// Dit pila peker, i radianer fra rett opp på skjermen med klokka. nil når klokka ikke vet veien, eller ikke vet hvor løperen er.
     public var pil: Double? {
-        guard let v = vei, let u = utsnitt, !v.hullForan, fersk != nil else { return nil }
+        guard !heleVeien, let v = vei, let u = utsnitt, !v.hullForan, fersk != nil else { return nil }
         let m = v.mot()
         guard meter(v.her, m) > 1 else { return nil }
         return atan2(m.x - v.her.x, -(m.y - v.her.y)) - u.vinkel
@@ -765,7 +826,7 @@ public final class Klokke {
         guard let p = pakke, lop != nil else { return nil }
         switch skjerm {
         case .kart, .her: return fri
-        case .tilbake: return vei.map { veiutsnitt(p, $0) }
+        case .tilbake: return vei.map { heleVeien ? Visning.heleVeien(p, $0.linje, bredde, hoyde) : veiutsnitt(p, $0) }
         case .lop, .tatt, .feilpost, .videre, .valg:
             switch visning {
             case .hele: return Visning.hele(p, bredde, hoyde)
@@ -853,6 +914,9 @@ public final class Klokke {
         gaa(lagreskjerm)
     }
 
+    /// Har løperen prøvd igjen to ganger uten hell, er det Helse på klokka som har stoppet. Da hjelper det bare å slå klokka av og på.
+    public var slaaAvOgPaa: Bool { return !ikkeLov && ganger >= 3 }
+
     private var lagreskjerm: Skjerm { return iTrening ? .lagret : (lagres ? .ikkeLagret : .lagre) }
 
     /// Merket turen får i Helse. Det er på fra start, for klokka kan lagre en økt selv når den avsluttes.
@@ -870,6 +934,7 @@ public final class Klokke {
         guard let t = tur else { return }
         if iTrening { return gaa(.lagret) }
         let foer = lagres
+        ganger = foer ? ganger + 1 : 1
         lagres = true
         ikkeLov = false
         lagreLopet()
@@ -883,7 +948,11 @@ public final class Klokke {
         if skriver == t.id { return }
         skriver = t.id
         Task {
-            let svar = await skriv(t, foer)
+            var svar = await skriv(t, foer)
+            if svar == .feil, tur?.id == t.id { // klokka prøver selv én gang til før den spør løperen
+                await verden.vent(3000)
+                if tur?.id == t.id { svar = await skriv(t, true) }
+            }
             if skriver == t.id { skriver = nil }
             guard tur?.id == t.id, !iTrening else { return } // løperen har hoppet over den
             if svar == .lagret {

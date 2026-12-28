@@ -28,11 +28,11 @@ Prøveutgaven heter «O-kart prøve» og kommer i TestFlight, slik det står i `
 ## Lyd og risting
 | | Lyden | Ristingen, kraftig | Ristingen, rolig |
 |---|---|---|---|
-| Post | Raske, lyse pip | To og to støt | To korte støt |
+| Post | Raske, lyse pip | Tre lange støt | To korte støt |
 | Feil post | Lange, mørke toner nedover | Ett langt støt | Ett støt |
 | Mål | Toner oppover til en lang | Tre korte støt og ett langt | Det samme, kortere |
 
-Varselet gjentas i omtrent ti sekunder. Det slutter før når løperen er 20 meter videre, tar på skjermen eller åpner appen.
+Ved en post varer varselet under tre sekunder. Det kommer høyst én gang til: ved riktig post bare når løperen fortsatt står der, og ved feil post når hen er i nærheten. Det slutter når løperen er 15 meter videre, tar på skjermen eller åpner appen (`Kjerne/Videre.swift`). Mål gjentas i omtrent ti sekunder.
 
 **Løperen velger selv**, i «Varsler ved postene», som nettsiden åpner med `innstillinger.apne` og `lyd`, eller under O-kart i innstillingene på telefonen. Det løperen velger, høres eller kjennes med en gang. Tallene er de samme som på Android (`felles/lyd/varsling.json`).
 - **Lydstyrke:** Høyest (vanlig), Høy, Middels og Lav. Høyest er så høyt som telefonen står. Android skrur opp selv, og det får ikke en app på iPhone, så skjermen sier det. Er lyden på telefonen under 70 %, sier appen fra øverst før start, unntatt når løperen har valgt Middels eller Lav.
@@ -44,7 +44,7 @@ Varselet gjentas i omtrent ti sekunder. Det slutter før når løperen er 20 met
 - **Skru opp lyden.** Bare løperen kan det. Appen kan bare si fra.
 - **Stoppe musikken** når appen ikke synes. Den blir dempet så lenge varselet går.
 - **Egen risting med telefonen låst.** Core Haptics, der vi velger styrke og lengde selv, [virker bare når appen er på skjermen](https://developer.apple.com/forums/thread/676629).
-- **Kraftigere risting i et varsel.** Da er det telefonens egen risting, med fast styrke, og den kan være slått av i innstillingene. Derfor kommer varselet igjen hvert tredje sekund.
+- **Kraftigere risting i et varsel.** Da er det telefonens egen risting, med fast styrke, og den kan være slått av i innstillingene. Derfor kommer varselet om mål igjen hvert tredje sekund.
 - **Bryte gjennom «lyden er av».** Det krever en egen tillatelse fra Apple («Critical Alerts»), som er for helse og fare.
 - **Bestemme hvor varselet kommer.** Har løperen Apple Watch på armen og telefonen låst, rister klokka i stedet.
 
@@ -81,6 +81,8 @@ GPS-en jobber fullt når løperen er i bevegelse. En post skal aldri gå tapt fo
 | `Debug` | Simulatoren | Ja | 0.9 |
 | `Prove` | TestFlight | Ja | 0.9. Kan ikke sendes til App Store ved en feil |
 | `Release` | App Store | Nei | 1.0 |
+
+**«Spill av» og «Ruter»** vises i appen, for løpene ligger der og ikke i nettleseren. Filvelgeren er iPhone sin egen. GPX, TCX og FIT står i `Info.plist`, ellers kan de ikke velges.
 
 **Hvem får bruke broen:** bare `https://omap.stromberg.no`, og bare siden selv, ikke en ramme i den. iPhone lar ikke nettvisningen åpne andre adresser (`WKAppBoundDomains`), `Skall` ser etter for hver side og hver melding, og alt annet åpnes i nettleseren. Den samme låsen er det som lar siden virke uten nett.
 

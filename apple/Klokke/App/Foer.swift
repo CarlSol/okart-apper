@@ -210,6 +210,7 @@ struct Klar: View {
                         .disabled(s == nil)
                     if k.manglerKart { Text(k.kartStopp.isEmpty ? "Henter kartet …" : "Kartet mangler. Bruk papirkartet.").bold().foregroundStyle(Color.gul) }
                     if !p.synfart { Text("Ikke synfart").bold().foregroundStyle(Color.gul) }
+                    if k.hinder == .helseHenger { Text("Slå klokka av og på før du løper. Ellers kan det bli stille når armen er nede.").foregroundStyle(Color.gul).accessibilityIdentifier("helse-henger") }
                     if k.hinder == .helseNei { Text("Klokka har ikke lov til å bruke Helse. Da kan den sovne når armen er nede. Se på den ofte.").foregroundStyle(Color.gul) }
                     if Volum.naa < 0.7 && !k.rolig { Text("Lyden er lav. Skru den opp under «Lyd og risting».").bold().foregroundStyle(Color.gul) }
                     Text(k.rolig ? "Klokka rister rolig." : "Klokka rister kraftigst når «Tydelig» er på: Innstillinger, «Lyd og følbar respons».")

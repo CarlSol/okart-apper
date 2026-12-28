@@ -83,7 +83,7 @@ I `lop.start` følger dessuten `pakke` med løypa, se `felles/pakke/format.md`, 
 - Et trykk som ikke gjelder lenger, gjør ingenting. GPS-en kan ha tatt posten like før, eller løpet kan være slutt. Svar med løpet slik det er.
 
 ## Slik oppfører appen seg
-**Lyd og risting.** Bare appen spiller lyd i et løp. Siden er stille. Kraftig er det vanlige, og varer i opptil ti sekunder: til løperen er 20 meter videre, trykker på skjermen eller åpner appen. Løperen velger lydstyrken i fire trinn, og ristingen for seg. Mønstrene og trinnene står i `felles/lyd/varsling.json`. På Android åpner `innstillinger.apne` med `lyd` de innstillingene.
+**Lyd og risting.** Bare appen spiller lyd i et løp. Siden er stille. Kraftig er det vanlige. Varselet ved en post varer i under tre sekunder, og kommer høyst én gang til: ved riktig post bare når løperen fortsatt står der. Det slutter når løperen er 15 meter videre, trykker på skjermen eller åpner appen. Løperen velger lydstyrken i fire trinn, og ristingen for seg. Mønstrene og trinnene står i `felles/lyd/varsling.json`. På Android åpner `innstillinger.apne` med `lyd` de innstillingene.
 
 | Når | Lyd i `felles/lyd/` |
 |---|---|
@@ -101,7 +101,11 @@ I `lop.start` følger dessuten `pakke` med løypa, se `felles/pakke/format.md`, 
 
 **Tilbake-knappen på Android** går ett steg tilbake i historikken i nettvisningen. Siden bruker den til å lukke ark, og spør før et løp avsluttes. Er det ingen historikk igjen, legges appen bort uten å stoppe løpet.
 
-**Sider i appen.** `/`, `/vis`, `/inn`, `/konto`, `/forside`, `/vilkar`, `/personvern` og `/manual` vises i appen. «Skriv ut» (`/skriv-ut`, og `/loyper` med `skriv=1`), `/loyper`, `/rediger`, `/nytt` og `/styring` åpnes i nettleseren. Der må løperen logge inn på nytt.
+**Sider i appen.** `/`, `/vis`, `/ruter`, `/inn`, `/konto`, `/slett`, `/melding`, `/forside`, `/vilkar`, `/personvern`, `/manual` og `/endringer` vises i appen. Løpene ligger i appen og ikke i nettleseren, så «Spill av» må aldri åpnes der.
+
+**Filer.** «Åpne rute fra fil» er en vanlig filvelger på siden. På Android må appen lage den selv, og slippe gjennom alle filer: telefonen kjenner ikke .gpx, .tcx og .fit. `fil.lagre` skal gi en fil som kan åpnes igjen samme sted.
+
+**Resten åpnes i nettleseren.** «Skriv ut» (`/skriv-ut`, og `/loyper` med `skriv=1`), `/loyper`, `/rediger`, `/nytt` og `/styring` åpnes i nettleseren. Der må løperen logge inn på nytt.
 
 **«Samle inn»** er ikke i første utgave. Siden åpner den i nettleseren med `lenke.ut`.
 
@@ -115,4 +119,4 @@ I `lop.start` følger dessuten `pakke` med løypa, se `felles/pakke/format.md`, 
 ## Prøv den
 - **I hver app:** les `bro.json` i en prøve. Gi appen teksten i `send`, og se at svaret har samme form som `svar`. `valgfritt` er feltene som kan mangle i `data`. `ord` er alle ordene som kan stå i et felt.
 - **I emulator og simulator:** `prove/` er en liten side som gjør alle kallene og viser om svarene er riktige. Bare i prøveutgaven svarer appen selv på `https://omap.stromberg.no/bro/prove/` med filene i `felles/bro/`, og slipper da ikke forespørselen ut på nettet. Slik er adressen den samme som ellers, og låsen trenger ikke noe unntak. Med `?auto` starter den av seg selv, og `document.title` blir `bestått` eller `feilet`.
-- **Et helt løp uten innlogging:** `prove/lop.html` lager en løype rundt der løperen står. I prøveutgaven svarer appen med den på `/vis?prove`, siden `sti` må begynne med `/vis?`. Med `&hav=1` brukes løypa i `bro.json`, som hører til `felles/spor/`. Uten nett svarer appen ikke, så siden må komme fra nettvisningens eget lager, som den ekte.
+- **Et helt løp uten innlogging:** `prove/lop.html` lager en løype rundt der løperen står. I prøveutgaven svarer appen med den på `/vis?prove`, siden `sti` må begynne med `/vis?`. «Spill av» går til `/ruter?prove`, som er `prove/ruter.html`. Med `&hav=1` brukes løypa i `bro.json`, som hører til `felles/spor/`. Uten nett svarer appen ikke, så siden må komme fra nettvisningens eget lager, som den ekte.

@@ -104,6 +104,7 @@ struct IkkeLagret: View {
             Text("Turen er ikke lagret i Trening ennå").font(.system(.body, design: .rounded, weight: .bold)).foregroundStyle(Color.gul).fixedSize(horizontal: false, vertical: true)
             Knapp(tekst: "Prøv igjen", farge: .groenn, svart: true) { k.lagreTuren() }
             Knapp(tekst: "Hopp over", farge: Color(white: 0.3)) { k.ikkeLagre() }
+            if k.slaaAvOgPaa { Text("Slå klokka av og på, og åpne O-kart igjen. Turen ligger her fortsatt.").font(.system(.body, design: .rounded)).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("av-og-paa") }
             if k.ikkeLov { Text("O-kart må få lov til å lagre. Det slås på i Innstillinger på klokka, under Helse.").font(.system(.footnote, design: .rounded)).foregroundStyle(.secondary) }
             Knapp(tekst: "Vis veien tilbake", ikon: "arrow.uturn.backward", farge: .blaa) { k.tilbake() }
             Strekkene(k: k)

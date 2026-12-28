@@ -24,7 +24,7 @@ jobs:
   simulator:
     name: ${{ matrix.modell }}
     runs-on: ${{ matrix.maskin }}
-    timeout-minutes: 75
+    timeout-minutes: 110
     strategy:
       fail-fast: false
       matrix:
@@ -43,6 +43,36 @@ jobs:
         if: always()
         with:
           name: klokke-${{ matrix.fil }}
+          path: ut
+          if-no-files-found: error
+
+  # Lagringen ti ganger på rad på hver klokke. Bare når det står [ti ganger] i meldingen, for det tar halvannen time
+  lagring:
+    if: contains(github.event.head_commit.message, '[ti ganger]')
+    name: lagring ${{ matrix.fil }} ${{ matrix.del }}
+    runs-on: macos-26
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        fil: [liten, stor]
+        del: [1, 2]
+        include:
+          - { fil: liten, modell: 'Apple Watch SE 3 (40mm)' }
+          - { fil: stor, modell: 'Apple Watch Ultra 3 (49mm)' }
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      LAGRE_GANGER: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lagrer turer fem ganger på rad
+        run: bash apple/Klokke/prov.sh "${{ matrix.modell }}" "$GITHUB_WORKSPACE/ut"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: lagring-${{ matrix.fil }}-${{ matrix.del }}
           path: ut
           if-no-files-found: error
 

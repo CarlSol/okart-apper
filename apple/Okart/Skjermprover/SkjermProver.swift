@@ -91,6 +91,23 @@ final class SkjermProver: Prover {
         XCTAssertTrue(tekst("I mål på").waitForExistence(timeout: 20), "Løpet kom ikke i mål: \(alleTekster)")
         bilde("14-resultatet")
         XCTAssertFalse(tekst("med knappen").exists)
+        // «Spill av» åpner sporet i appen, og aldri i Safari
+        side.links["Spill av"].firstMatch.tap()
+        XCTAssertTrue(tekst("Hvor løp du?").waitForExistence(timeout: 20), alleTekster)
+        XCTAssertEqual(app.state, .runningForeground)
+        XCTAssertTrue(side.buttons["Last ned sporet (GPX)"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 4)
+        bilde("14b-spill-av")
+        XCTAssertFalse(tekst("Fant ikke løpet").exists || tekst("ikke noe spor").exists, alleTekster)
+        XCTAssertTrue(tekst("0:").exists || tekst("1:").exists || tekst("2:").exists, alleTekster)
+        side.buttons["Åpne rute fra fil"].tap()
+        let velg = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Velg fil' OR label BEGINSWITH 'Choose File'")).firstMatch
+        if velg.waitForExistence(timeout: 3) { velg.tap() } // noen utgaver spør først hvor filen er
+        let lukk = app.buttons.matching(NSPredicate(format: "label IN {'Avbryt', 'Cancel', 'Lukk', 'Close'}")).firstMatch
+        XCTAssertTrue(lukk.waitForExistence(timeout: 20), "Filvelgeren åpnet seg ikke")
+        bilde("14c-filvelgeren")
+        lukk.tap()
+        XCTAssertTrue(tekst("Hvor løp du?").waitForExistence(timeout: 10))
     }
 
     /// Telefonen stopper appen midt i løpet. Den sier fra på låst skjerm, og løpet går videre når løperen åpner den.
@@ -138,7 +155,7 @@ final class SkjermProver: Prover {
         Thread.sleep(forTimeInterval: 2)
         app.buttons["Høyest"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 3)
-        app.staticTexts["Feil post"].tap()
+        app.staticTexts["Mål"].tap()
         Thread.sleep(forTimeInterval: 3)
         app.navigationBars.firstMatch.tap() // stopper det
         Thread.sleep(forTimeInterval: 1)

@@ -40,7 +40,8 @@ func vei(_ url: String, prove: Bool = false) -> Vei {
         let s = sti(url)
         if s.contains("..") { return .stopp }
         if passer(s, "/(logginn|inn/(google|microsoft)(/.*)?)") { return .innlogging }
-        if passer(s, "/(vis|inn|konto|vilkar|personvern|manual|forside|flyttet|trygg/barn)?(\\.html)?") || passer(s, "/(manual|forside)/.*") || (prove && s.hasPrefix("/bro/")) { return .her }
+        // Løpene og innloggingen ligger i appen, og ikke i nettleseren. Derfor må alt en løper trenger, vises her
+        if passer(s, "/(vis|ruter|inn|konto|slett|melding|vilkar|personvern|manual|hjelp|endringer|forside|flyttet|trygg/barn)?(\\.html)?") || passer(s, "/(manual|forside|endringer)/.*") || (prove && s.hasPrefix("/bro/")) { return .her }
         return .ut // tegning, utskrift og resten er laget for en større skjerm
     }
     if passer(url.replacingOccurrences(of: "%20", with: " "), "tel:\\+?[0-9 ]{3,20}") { return .ring }

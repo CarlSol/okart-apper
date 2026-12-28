@@ -7,7 +7,8 @@ import OkartRegler
 /// Bare i prøveutgaven: en egen O-kart-tjener, og skjermer som kan vises uten å løpe. Ingenting av dette er med i den ekte appen.
 ///   -tjener http://127.0.0.1:9141   hvor løypa hentes
 ///   -nullstill                       som om appen nettopp er lagt inn
-///   -helse aldri|sen|feil|henger|dobbelt    slik svarer Helse den første gangen turen lagres
+///   -helse aldri|sen|feil|henger|dobbelt    slik svarer Helse de første gangene turen lagres
+///   -tell                            teller turene i Trening
 ///   -vis <skjerm> -okk <fil>         viser én skjerm med en oppdiktet løper, og står stille der
 @MainActor
 final class Prove {
@@ -41,21 +42,21 @@ final class Prove {
     }
 
     // ---------- når Helse ikke svarer som den skal ----------
-    private static var brukt = false
+    private static var brukt = 0
     /// Den første økten lar seg ikke avslutte, og kallene som kaster den, blir stående.
     nonisolated static var henger: Bool { return UserDefaults.standard.string(forKey: "helse") == "henger" }
     static var hengt = false
     var dobbelt: Bool { return valg.string(forKey: "helse") == "dobbelt" }
 
-    /// Bare første gang etter at appen har startet. Etterpå svarer Helse som vanlig.
+    /// Bare første gang etter at appen har startet, og to ganger når den feiler, for klokka prøver selv én gang til. Etterpå svarer Helse som vanlig.
     static func helse<T>(_ ekte: () async throws -> T) async throws -> T {
-        let hvordan = brukt ? "" : UserDefaults.standard.string(forKey: "helse") ?? ""
-        brukt = true
+        let valgt = UserDefaults.standard.string(forKey: "helse") ?? "", hvordan = brukt < (valgt == "feil" ? 2 : 1) ? valgt : ""
+        brukt += 1
         switch hvordan {
         case "aldri": try await Task.sleep(for: .seconds(3600))
         case "sen": // turen er lagret, men svaret kommer etter fristen
             let svar = try await ekte()
-            try await Task.sleep(for: .seconds(18))
+            try await Task.sleep(for: .seconds(27))
             return svar
         case "feil": throw CocoaError(.featureUnsupported)
         default: break
@@ -111,13 +112,14 @@ final class Prove {
         case "kart-inn": til(1); til(2); staa(4); valgt(.seKart); k.zoom(til: 3.5); k.flytt(-60, 80)
         case "her": til(1); staa(4); gaa(x - 60, y - 90); valgt(.her); ja()
         case "hvortil": til(1); til(2); staa(4); gaa(x + 90, y - 80); gaa(x + 60, y + 10); valgt(.tilbake)
-        case "tilbake", "tilbake-feil", "framme", "tilbake-hull":
+        case "tilbake", "tilbake-hele", "tilbake-feil", "framme", "tilbake-hull":
             til(1); staa(4)
             let post = (x, y)
             gaa(x - 40, y - 130)
             if navn == "tilbake-hull" { staa(30, gps: false); x -= 60; y -= 20; staa(2) }
             gaa(x - 80, y + 30); valgt(.tilbake)
             if k.skjerm == .hvorTil, let v = k.tilbakevalg.first(where: { $0.maal == .post(1) }) { k.folgTilbake(v) }
+            if navn == "tilbake-hele" { gaa(post.0 - 40, post.1 - 130); k.visHeleVeien(true) }
             if navn == "tilbake" { gaa(post.0 - 40, post.1 - 130); gaa(post.0 - 36, post.1 - 110) }
             if navn == "tilbake-hull" { gaa(post.0 - 98, post.1 - 150) }
             if navn == "tilbake-feil" { gaa(x - 60, y - 40) }

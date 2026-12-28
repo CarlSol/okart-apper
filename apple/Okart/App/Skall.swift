@@ -58,7 +58,7 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
         }
     }
 
-    @objc private func trykket() { motor.signal.stopp("trykk") }
+    @objc private func trykket() { motor.tie("trykk") }
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith annen: UIGestureRecognizer) -> Bool { true }
 
     // ---------- nettvisningen ----------

@@ -27,6 +27,7 @@ public enum Lagresvar: Sendable { case lagret, feil, ikkeLov }
 public enum Hinder: Sendable {
     case posisjonNei
     case upresis // «Nøyaktig posisjon» er av
+    case helseHenger // den forrige treningsøkten lar seg ikke avslutte
     case helseNei // uten Helse stopper klokka appen når armen er nede
 }
 
@@ -36,7 +37,8 @@ public protocol Verden: AnyObject {
     var naa: Int64 { get } // millisekunder siden 1970
     func vent(_ ms: Int64) async
     func hent(_ sti: String, _ innhold: Data?) async -> Nettsvar? // nil når klokka ikke når fram
-    func varsle(_ v: Varsel, kraftig: Bool)
+    /// fortsett blir spurt før hver runde etter den første. igjen er true når det samme varselet kommer for andre gang.
+    func varsle(_ v: Varsel, kraftig: Bool, igjen: Bool, fortsett: @escaping @MainActor () -> Bool)
     func stille()
     func gps(_ paa: Bool)
 

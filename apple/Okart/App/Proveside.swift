@@ -13,15 +13,17 @@ enum Proveside {
 
     static func html(_ url: String) -> String? {
         guard erVaar(url), !Krok.har("tjener") else { return nil }
-        let fil = url.hasPrefix(VAAR + "/vis?prove") ? "lop.html" : ["/bro/prove/", "/bro/prove/index.html"].contains(sti(url)) ? "index.html" : sti(url) == "/bro/prove/trygg.html" ? "trygg.html" : nil
+        let fil = url.hasPrefix(VAAR + "/vis?prove") ? "lop.html" : url.hasPrefix(VAAR + "/ruter?prove") ? "ruter.html" : ["/bro/prove/", "/bro/prove/index.html"].contains(sti(url)) ? "index.html" : sti(url) == "/bro/prove/trygg.html" ? "trygg.html" : nil
         guard let fil, var side = les("prove/" + fil), let bro = les("bro.json") else { return nil }
-        for navn in ["prove", "lop", "trygg"] {
+        for navn in ["prove", "lop", "trygg", "ruter"] {
             bytt(&side, "<link rel=\"stylesheet\" href=\"[^\"]*\\b\(navn)\\.css\">", "<style>\(les("prove/\(navn).css") ?? "")</style>")
             bytt(&side, "<script type=\"module\" src=\"[^\"]*\\b\(navn)\\.js\"></script>", "<script type=\"module\">\(les("prove/\(navn).js") ?? "")</script>")
         }
         // Det eneste sidene henter selv, er eksemplene
         let hent = "<script>{const h=window.fetch,b=\(Json.tekst(bro).utskrift);window.fetch=(u,...m)=>String(u).endsWith('bro.json')?Promise.resolve(new Response(b)):h(u,...m)}</script>"
-        return side.replacingOccurrences(of: "<head>", with: "<head>" + hent)
+        // Det sidene deler, hentes som en modul (fra iOS 16.4)
+        let deler = "<script type=\"importmap\">{\"imports\":{\"/bro/prove/kall.js\":\"data:text/javascript;base64,\(Data((les("prove/kall.js") ?? "").utf8).base64EncodedString())\"}}</script>"
+        return side.replacingOccurrences(of: "<head>", with: "<head>" + hent + deler)
     }
 
     private static func bytt(_ side: inout String, _ monster: String, _ til: String) {
