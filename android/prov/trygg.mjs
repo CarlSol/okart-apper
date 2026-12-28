@@ -39,11 +39,11 @@ async function rot() { for (let i = 0; ; i++) { try { adb('root'); break; } catc
 // ---------- siden ----------
 async function js(kode) {
   adb('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${pid(ID)}`);
-  const side = (await (await fetch('http://127.0.0.1:9333/json')).json()).find(s => s.type === 'page'), ws = new WebSocket(side.webSocketDebuggerUrl);
+  const sider = (await (await fetch('http://127.0.0.1:9333/json')).json()).filter(s => s.type === 'page'), side = sider[0], ws = new WebSocket(side.webSocketDebuggerUrl);
   await new Promise((ja, nei) => { ws.onopen = ja; ws.onerror = () => nei(new Error('Får ikke kontakt med siden')); });
   try {
     const { result, error } = await new Promise((ja, nei) => { ws.onmessage = ({ data }) => { const m = JSON.parse(data); if (m.id === 1) ja(m); }; ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: kode, awaitPromise: true, returnByValue: true } })); setTimeout(() => nei(new Error('Siden svarte ikke')), 20_000); });
-    if (error || result.exceptionDetails) throw new Error(error?.message ?? result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+    if (error || result.exceptionDetails) throw new Error(`${error?.message ?? result.exceptionDetails.exception?.description ?? result.exceptionDetails.text} (kjørt i ${side.url}, åpne sider: ${sider.map(s => s.url).join(' ')})`);
     return result.result.value;
   } finally { ws.close(); }
 }
