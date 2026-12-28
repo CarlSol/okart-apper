@@ -3,7 +3,7 @@
 name: butikk
 on:
   push:
-    branches: [butikk, butikk-alt]
+    branches: [butikk, butikk-alt, varsel-last]
     paths: ['android/okart/**', 'android/regler/**', 'android/*.kts', 'android/gradle.properties', 'felles/**', '.github/workflows/butikk.yml']
   workflow_dispatch:
 permissions:
