@@ -98,6 +98,9 @@ class Trygg(private val lager: TryggLager, private val klokke: Klokke, private v
                 }
                 ko = lager.koen()
                 okt?.let { if (ko.isNotEmpty()) it.n = maxOf(it.n, ko.lastKey()) } // ble den drept rett etter at en melding ble lagt i køen, skal ikke den neste få det samme nummeret
+                // Stedene som ikke rakk å komme i en melding før appen ble stoppet. Ble den stoppet mellom de to, ligger de alt i køen
+                val alt = ko.values.flatMap { it.p }.maxOfOrNull { it.tid } ?: 0L
+                punkter += lager.steder().filter { it.tid > alt && klokke.naa() - it.tid in 0..KO_VARER }
             }
         } catch (e: JSONException) {
             okt = null
@@ -187,10 +190,12 @@ class Trygg(private val lager: TryggLager, private val klokke: Klokke, private v
         if (sistLagt == 0L) haster = true // det første stedet skal fram med en gang
         sistLagt = p.tid
         punkter += p
+        try { lager.leggSted(p) } catch (e: IOException) { return } // full telefon. Det ligger fortsatt i minnet
     }
 
     private fun glemStedene() {
         punkter.clear()
+        lager.glemSteder()
         siste = null
         anker = null
         sistLagt = 0L
@@ -241,9 +246,10 @@ class Trygg(private val lager: TryggLager, private val klokke: Klokke, private v
         if (o.hva != "send") fjern { true } // mens den venter, er det bare den siste som betyr noe
         do {
             val p = punkter.take(MANGE)
-            legg(Melding(++o.n, naa, p, verden.batteri(), gps(naa), o.h))
+            legg(Melding(++o.n, p.firstOrNull()?.let { minOf(it.tid, naa) } ?: naa, p, verden.batteri(), gps(naa), o.h)) // stedene kan være fra før appen ble stoppet, og slettes når de er for gamle
             punkter.subList(0, p.size).clear()
         } while (punkter.isNotEmpty())
+        lager.glemSteder()
         lagre() // nummeret må være lagret før det brukes, så det aldri brukes to ganger
     }
 

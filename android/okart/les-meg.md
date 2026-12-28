@@ -62,6 +62,8 @@ Telefonen til et barn sender hvor den er mens en trening går. Avtalen med tjene
 - **Prøveutgaven** sender til den ekte tjeneren, unntatt når prøvene i emulator har lagt en annen adresse i appens egne filer.
 
 ## Prøvene
+**På PC-en, før hver push:** `bash C:/Prosjekter/CPUOffload/tur2.sh bash C:/Prosjekter/okart-bygg.sh <arbeidstre> :okart:testProveDebugUnitTest` kjører enhetsprøvene. Uten det siste ordet bygges også begge appene, og Android ser over koden.
+
 `.github/workflows/okart.yml` bygger alt og kjører `prov/lop.mjs` i emulator på Android 11, 14, 16 og 17: alle kallene i broen, fremmede steder, et løp med skjermen av i dyp hvile, et uten nett der appen stoppes to ganger og løpet spilles av etterpå, sporet lagret og åpnet igjen fra filvelgeren, og et der nettsiden krasjer og appen sveipes bort. Svaret og skjermbildene ligger under kjøringen.
 
 `prov/trygg.mjs` prøver Trygg trening på Android 14, 16 og 17 mot liksom-tjeneren i `prov/trygg-tjener.mjs`: låst telefon i dyp hvile, dekningen borte, prosessen drept, telefonen slått av og på, klokka stilt, et løp samtidig, hjelp uten dekning, inne, og nei midt i.
