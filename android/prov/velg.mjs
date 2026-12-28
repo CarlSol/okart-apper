@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const ANDRE = [
   /\.md$/, /^felles\/bro\/bro\.json$/, /^felles\/bro\/prove\/(index|samle|ruter|side)\./, /^felles\/bro\/prove\/(prove|kall)\./, /^felles\/spor\/(?!lop\.json)/,
-  /^android\/prov\/(inn|lop)\.mjs$/, /^android\/(app|regler\/src\/test)\//, /^android\/okart\/src\/test\/(?!.*Trygg)/, /^android\/okart\/src\/ekte\//,
+  /^android\/prov\/(inn|lop|oppdatering)\.mjs$/, /^android\/signer-prove\.mjs$/, /^\.gitignore$/, /^android\/(app|regler\/src\/test)\//, /^android\/okart\/src\/test\/(?!.*Trygg)/, /^android\/okart\/src\/ekte\//,
   /^android\/okart\/src\/main\/kotlin\/no\/stromberg\/okart\/app\/(Innlogging|Logg\w*|Turer|Varselvalg)\.kt$/,
   /^(apple|garmin|klokke|skript|watch)\//,
 ];

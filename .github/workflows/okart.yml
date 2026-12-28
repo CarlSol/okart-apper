@@ -177,3 +177,36 @@ jobs:
         with:
           name: trygg-android-${{ matrix.utgave }}
           path: ut/trygg
+
+  oppdatering:
+    name: Ny utgave over den gamle
+    needs: bygg
+    if: inputs.alle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: okart-prove-apk
+          path: ut/ny
+      - name: Henter prøveappen fra en tidligere grønn kjøring
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NR=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/okart.yml/runs?status=success&per_page=30" -q "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID and .run_number < $GITHUB_RUN_NUMBER)][0].id")
+          echo "Fra kjøring $NR"
+          gh run download "$NR" -R "$GITHUB_REPOSITORY" -n okart-prove-apk -D ut/forrige
+      - name: Starter emulatoren
+        run: bash android/prov/emulator.sh 36
+      - name: Legger den nye over den gamle
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          node android/prov/oppdatering.mjs ut/forrige/okart-prove.apk ut/ny/okart-prove.apk ut/oppdatering
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: oppdatering
+          path: ut/oppdatering/resultat.md

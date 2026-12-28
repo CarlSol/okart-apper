@@ -64,6 +64,11 @@ Telefonen til et barn sender hvor den er mens en trening går. Avtalen med tjene
 - **Tvinger noen appen til å stoppe** i innstillingene, starter ingenting før den åpnes. Da kan ikke appen slette noe heller. Det som er for gammelt, slettes når den åpnes.
 - **Prøveutgaven** sender til den ekte tjeneren, unntatt når prøvene i emulator har lagt en annen adresse i appens egne filer.
 
+## Nøkkelen til prøveappen
+Prøveappen som legges ut, signeres med en fast nøkkel, så en ny utgave legges over den gamle og løpene blir liggende. Nøkkelen finnes bare på PC-en til eieren, aldri på GitHub og aldri i dette prosjektet. Avtrykket står i `android/signer-prove.mjs`.
+
+`node android/signer-prove.mjs signer <okart-prove.apk> <ferdig.apk>` signerer og kontrollerer. Skriptet nekter å signere andre apper, også butikkappen. APK-ene under kjøringene på GitHub har fortsatt en ny engangsnøkkel hver gang, og skal ikke deles ut.
+
 ## Prøvene
 **På PC-en, før hver push:** `bash C:/Prosjekter/CPUOffload/tur2.sh bash C:/Prosjekter/okart-bygg.sh <arbeidstre> :okart:testProveDebugUnitTest` kjører enhetsprøvene. Uten det siste ordet bygges også begge appene, og Android ser over koden.
 

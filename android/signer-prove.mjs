@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 /** Den eneste appen som kan signeres med nøkkelen. */
 export const APP = 'no.stromberg.okart.prove';
 /** SHA-256 av sertifikatet. Ikke hemmelig: det står i hver app som er signert med nøkkelen. */
-export const AVTRYKK = '';
+export const AVTRYKK = '9a71f5388c3838541ed316ac9779d112173bc7f18a2ab234511fbf8e5dd5661d';
 const MAPPE = path.join(os.homedir(), '.okart-prove'), NOKKEL = path.join(MAPPE, 'prove.p12'), LAAST = path.join(MAPPE, 'passord.key'), ALIAS = 'prove';
 const nei = t => { console.error(t); process.exit(1); };
 const kjor = (hva, a, miljo = {}) => { const r = spawnSync(hva, a, { encoding: 'utf8', env: { ...process.env, ...miljo } }); if (r.error) nei(`Fant ikke ${path.basename(hva)}.`); return r; };
