@@ -43,7 +43,7 @@ class Lager(private val mappe: File) {
             it.write(tekst.toByteArray())
             it.fd.sync() // ellers kan filen være tom når telefonen går tom for strøm
         }
-        if (!ny.renameTo(fil)) throw IOException("Kunne ikke bytte ${fil.name}")
+        bytt(ny, fil)
     }
 
     @Throws(IOException::class)

@@ -30,6 +30,8 @@ const pid = navn => prov(`pidof ${navn}`).split(' ')[0], trygg = () => pid(`${ID
 const filer = () => prov(`ls ${MAPPE}/trygg ${MAPPE}/trygg/ko`).split('\n').map(l => l.trim()).filter(l => l && !l.endsWith(':') && l !== 'ko' && !l.startsWith('ls'));
 const koen = () => prov(`ls ${MAPPE}/trygg/ko`).split('\n').filter(l => /^\d+$/.test(l.trim())).length;
 const varselet = () => [...prov(`dumpsys notification --noredact`).matchAll(new RegExp(`NotificationRecord\\([^)]*pkg=${ID.replaceAll('.', '\\.')} [^]*?android\\.title=\\w+ \\(([^\\n]*)\\)[^]*?android\\.text=\\w+ \\(([^\\n]*)\\)`, 'g'))].map(m => `${m[1]} · ${m[2]}`);
+/** Det Trygg trening har brukt siden den startet. En emulator har ikke et ekte batteri, så strømmen må måles på en telefon. */
+const bruk = () => { const p = trygg(), io = prov(`cat /proc/${p}/io`), t = prov(`cat /proc/${p}/stat`).split(') ')[1]?.split(' ') ?? []; return { skriv: Number(/syscw: (\d+)/.exec(io)?.[1]), byte: Number(/^write_bytes: (\d+)/m.exec(io)?.[1]), cpu: Number(t[11]) + Number(t[12]) }; };
 const fremst = () => /TryggTjeneste[^]*?isForeground=true/.test(prov(`dumpsys activity services ${ID}`));
 const logg = () => prov('logcat -d -v time -s okart:I').split('\n').filter(l => l.includes('/okart'));
 const apne = (hva = 'Skall') => sh(`am start -W -n ${ID}/${KLASSE}.${hva}`);
@@ -129,8 +131,10 @@ await del('Telefonen er låst, i dyp hvile', async () => {
   await skjermAv();
   si(prov('dumpsys deviceidle force-idle deep'));
   tjener.steder.clear();
-  const fra = tjener.meldinger.length;
+  const fra = tjener.meldinger.length, foer = bruk();
   await vent(90_000);
+  const etter = bruk();
+  si(`Trygg trening på 90 s, låst: ${etter.skriv - foer.skriv} skrivinger, ${etter.byte - foer.byte} byte til disken, ${etter.cpu - foer.cpu} hundredels sekunder prosessor`);
   const n = tjener.meldinger.length - fra;
   skal('telefonen sender mens den er låst', n >= 4 && n <= 7 && sekHull() <= 10, `${n} meldinger på 90 s, ${tjener.steder.size} steder, lengst ${sekHull()} s mellom to`);
   barn.gaar = false;
@@ -174,10 +178,9 @@ await del('Dekningen er borte, og appen drepes', async () => {
   await til('køen er tom', () => tjener.meldinger.length > fra && !koen(), 90);
   const nye = tjener.meldinger.slice(fra).map(m => m.n), eldre = nye.slice(1).filter(n => n <= nyest);
   skal('den nyeste kommer først, så resten fra den eldste', nye[0] >= nyest && eldre.every((n, i) => !i || n > eldre[i - 1]), nye.join(' '));
-  // Det som ikke var lagret da den ble drept, er borte, og GPS-en må finne stedet på nytt. Kommer det ett sted imellom, blir det til to hull. Alle andre hull er en feil.
-  // Det lagres hvert 20. sekund, på en puls på ett sekund, og det siste stedet kan da være seks sekunder gammelt. Hullet kan altså begynne 27 sekunder før
+  // Et sted lagres med en gang det er tatt, og det tas ett hvert femte sekund. Så må GPS-en finne stedet på nytt. Alle andre hull er en feil
   const tid = [...tjener.steder.keys()].filter(t => t >= telles).sort((a, b) => a - b), hull = tid.slice(1).map((v, i) => [tid[i] - drept, v - drept]).filter(([a, b]) => b - a > 12_000);
-  skal('alt annet enn det appen mistet da den ble drept, kom fram', hull.every(([a, b]) => a >= -27_000 && b < 45_000), `hull i sekunder fra den ble drept: ${hull.map(q => q.map(v => Math.round(v / 1000)).join(' til ')).join(', ') || 'ingen'}`);
+  skal('høyst det siste stedet ble borte da appen ble drept', hull.every(([a, b]) => a >= -7_000 && b < 45_000), `hull i sekunder fra den ble drept: ${hull.map(q => q.map(v => Math.round(v / 1000)).join(' til ')).join(', ') || 'ingen'}`);
 });
 
 await del('Et løp samtidig', async () => {

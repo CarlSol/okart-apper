@@ -41,6 +41,7 @@ class Melding(val n: Long, val laget: Long, val p: List<Sted>, val b: Int?, val 
  *   okt      billetten, numrene, hjelpen og det siste svaret. Byttes i ett, så den aldri er halv
  *   slutt    bare hvorfor treningen sluttet, og når
  *   ko/<n>   én fil for hver melding som ikke er kommet fram. Slettes når tjeneren har svart
+ *   steder   én linje for hvert sted som ikke er lagt i en melding ennå. Slettes når de er det
  */
 class TryggLager(private val mappe: File) {
     private val ko = File(mappe, "ko")
@@ -62,6 +63,24 @@ class TryggLager(private val mappe: File) {
 
     @Throws(IOException::class)
     fun legg(m: Melding) = skriv(File(ko, m.n.toString()), m.lagres())
+
+    /** Legger stedet bakerst. Ikke tvunget ned på disken: det overlever at appen drepes, men ikke alltid at strømmen går. Å vente på disken ville kostet mer strøm enn alt det andre her. */
+    @Throws(IOException::class)
+    fun leggSted(s: Sted) {
+        mappe.mkdirs()
+        FileOutputStream(File(mappe, STEDER), true).use { it.write("${s.json()}\n".toByteArray()) }
+    }
+
+    /** Stedene som ikke rakk å komme i en melding. En halv linje hoppes over. */
+    fun steder(): List<Sted> = try {
+        File(mappe, STEDER).takeIf { it.exists() }?.readLines().orEmpty().mapNotNull { try { Sted.fra(JSONArray(it)) } catch (e: JSONException) { null } }
+    } catch (e: IOException) {
+        emptyList()
+    }
+
+    fun glemSteder() {
+        File(mappe, STEDER).delete()
+    }
 
     fun fjern(n: Long) {
         File(ko, n.toString()).delete()
@@ -89,12 +108,13 @@ class TryggLager(private val mappe: File) {
             it.write(tekst.toByteArray())
             it.fd.sync()
         }
-        if (!ny.renameTo(f)) throw IOException("Kunne ikke bytte ${f.name}")
+        bytt(ny, f)
     }
 
     companion object {
         private const val OKT = "okt"
         private const val SLUTT = "slutt"
+        private const val STEDER = "steder"
 
         /** Mappen i appens egne filer. */
         const val NAVN = "trygg"

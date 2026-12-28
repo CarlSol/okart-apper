@@ -11,7 +11,7 @@ Et barn har med en telefon i lomma. Så lenge treningen går, sender appen hvor 
 2. **«Treneren ser hvor du er»** står bare når tjeneren har svart det siste minuttet, den har et sted som er under halvannet minutt gammelt, og en trener har siden åpen.
 3. **Ordet «OK» brukes aldri om et barn.**
 4. **Et varsel synes hele tiden**, også når telefonen er låst. Navn på folk står aldri der.
-5. **Når det er slutt, er alt borte fra telefonen**: billetten, køen, navnene og nummeret. Et sted ligger aldri i køen i mer enn to timer.
+5. **Når det er slutt, er alt borte fra telefonen**: billetten, køen, navnene og nummeret. Et sted ligger aldri på telefonen i mer enn to timer mens appen går.
 6. Steder, navn, koder og billetter skrives aldri i loggen, og står aldri i en adresse.
 
 ## Mellom appen og tjeneren
@@ -34,6 +34,7 @@ Et barn har med en telefon i lomma. Så lenge treningen går, sender appen hvor 
 | `slutt` | Sletter alt og slutter |
 
 - **Uten nett** legges meldingene i kø, én fil for hver. Når nettet er tilbake: den nyeste først, så resten fra den eldste, én i sekundet. Tjeneren tar imot 120 i minuttet, og et rop om hjelp skal aldri stå bak i den køen.
+- **Et sted lagres med en gang det er tatt**, også før det er lagt i en melding. Drepes appen, er høyst det siste stedet borte, rundt fem sekunder, og resten er med i den første meldingen etterpå. Et sted som er med to ganger, har den samme tiden.
 - **Et svar** må ha `fikk` lik nummeret på meldingen. Et hotellnett som svarer 200 med noe annet, er ikke et svar.
 - **401** avslutter. **400** kastes. **413** deles i to. Alt annet beholdes og prøves igjen hvert femte sekund.
 - **Hjelp** sendes med en gang, også uten posisjon, og så hvert tiende sekund. Den går foran en melding som alt er på vei.

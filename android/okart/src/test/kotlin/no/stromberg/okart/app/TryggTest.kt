@@ -327,12 +327,52 @@ class TryggTest {
         assertTrue("Den nyeste først", v.tjener.fikk[0].getLong("n") >= nyeste)
         gaa(60)
         assertEquals(0, stand("venter"))
-        assertEquals("Ingen filer ligger igjen i køen", listOf("okt"), filer())
+        assertEquals("Ingen filer ligger igjen i køen", listOf("okt"), filer() - "steder")
         val rest = v.tjener.fikk.drop(1).map { it.getLong("n") }.filter { it < nyeste }
         assertEquals("Så resten fra den eldste", rest.sorted(), rest)
         val hull = v.tjener.steder.keys.toList().zipWithNext().maxOf { (a, b) -> b - a }
-        assertTrue("Bare det som ikke var lagt i køen da appen ble drept, mangler: $hull", hull <= 26_000)
+        assertTrue("Ingen steder mangler, heller ikke de som ikke var lagt i køen da appen ble drept: $hull", hull <= 6_000)
         assertTrue("Tjeneren tar 120 i minuttet", v.tjener.fikk.size <= 70)
+    }
+
+    @Test
+    fun `appen kan drepes når som helst uten at mer enn det siste stedet blir borte`() {
+        ute()
+        v.nett = "nei"
+        val foer = mutableListOf<Long>()
+        for (sekund in 2..27) { // det går en melding når appen starter, og så hvert 20. sekund. Den drepes i hvert sekund mellom dem. GPS-en er i gang etter ett
+            gaa(sekund)
+            foer += naa()
+            begynn()
+        }
+        v.nett = "ja"
+        gaa(120)
+        val tider = v.tjener.steder.keys.toList()
+        val hull = tider.zipWithNext().maxOf { (a, b) -> b - a }
+        assertTrue("Lengst mellom to steder: $hull", hull <= 6_000)
+        for (t in foer) assertTrue("Drept $t", tider.any { t - it in 0..5_000 })
+        assertEquals("Ingen steder ligger igjen", 0, stand("venter"))
+        assertFalse("steder" in filer() && File(mappe.root, "trygg/steder").readLines().size > 4)
+    }
+
+    @Test
+    fun `stedene som ikke er sendt, slettes når de er for gamle eller barnet er inne`() {
+        ute()
+        v.nett = "nei"
+        gaa(12)
+        assertTrue("steder" in filer())
+        val linjer = File(mappe.root, "trygg/steder").readText()
+        File(mappe.root, "trygg/steder").writeText(linjer + "[17,6") // strømmen gikk midt i
+        v.ekte += 2 * 3_600_000 + 60_000
+        begynn()
+        v.tjener.steder.clear()
+        v.nett = "ja"
+        gaa(30)
+        assertTrue("Ingen gamle steder ble sendt", v.tjener.steder.keys.all { v.ekte - it < 60_000 })
+        v.tjener.hvor = "inne"
+        gaa(30)
+        assertEquals("hvil", stand("hva"))
+        assertEquals(listOf("okt"), filer())
     }
 
     @Test

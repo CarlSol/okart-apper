@@ -206,7 +206,7 @@ class Turer(private val mappe: File, private val verden: Turverden) {
                 it.write(t.lagres().toString().toByteArray())
                 it.fd.sync()
             }
-            if (!ny.renameTo(fil(t.id, "tur"))) throw IOException()
+            bytt(ny, fil(t.id, "tur"))
         } catch (e: IOException) {
             throw Nei("fullt")
         }
