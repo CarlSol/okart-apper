@@ -89,7 +89,7 @@ class TryggLager(private val mappe: File) {
             it.write(tekst.toByteArray())
             it.fd.sync()
         }
-        if (!ny.renameTo(f)) throw IOException("Kunne ikke bytte ${f.name}")
+        bytt(ny, f)
     }
 
     companion object {

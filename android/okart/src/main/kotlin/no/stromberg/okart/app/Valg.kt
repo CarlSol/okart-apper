@@ -44,7 +44,8 @@ class Valglager(private val mappe: File, private val alle: Valgene) {
         val ny = File(mappe, "varselvalg.ny")
         try {
             ny.writeText(JSONObject().put("lyd", lyd).put("risting", risting).toString())
-            if (ny.renameTo(fil)) gammel.delete()
+            bytt(ny, fil)
+            gammel.delete()
         } catch (e: IOException) {
             ny.delete() // full telefon. Det gamle valget står
         }
