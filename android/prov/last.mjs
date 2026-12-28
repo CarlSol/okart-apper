@@ -8,14 +8,15 @@ import { setTimeout as vent } from 'node:timers/promises';
 const [gammel, ny, ut] = process.argv.slice(2), ID = 'no.stromberg.okart.prove', KODE = 'no.stromberg.okart.app', VAAR = 'https://omap.stromberg.no';
 const ORD = JSON.parse(fs.readFileSync(new URL('../../felles/tekster/nb.json', import.meta.url), 'utf8')), LOP = JSON.parse(fs.readFileSync(new URL('../../felles/spor/lop.json', import.meta.url), 'utf8')).lop;
 let navn = 'gammel'; fs.mkdirSync(ut, { recursive: true });
+setTimeout(() => { console.log('Stoppet etter 25 minutter'); process.exit(1); }, 25 * 60_000).unref();
 const adb = (...a) => execFileSync('adb', ['-s', 'emulator-5554', ...a], { maxBuffer: 2 ** 28, timeout: 90_000 }), prov = k => { try { return adb('shell', k).toString().trim(); } catch (e) { return `${e.stdout ?? ''}`.trim(); } };
 const si = t => console.log(`${new Date().toISOString().slice(11, 19)} ${t}`), bilde = n => fs.writeFileSync(`${ut}/${navn}-${n}.png`, adb('exec-out', 'screencap', '-p'));
 const skjerm = () => { prov('rm -f /sdcard/s.xml; uiautomator dump /sdcard/s.xml'); return [...prov('cat /sdcard/s.xml').matchAll(/<node [^>]*?text="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)].map(([, tekst, a, b, c, d]) => ({ tekst, x: (+a + +c) >> 1, y: (+b + +d) >> 1 })); };
 async function trykk(ord) { for (let i = 0; i < 8; i++) { const q = skjerm().find(v => ord.includes(v.tekst)); if (q) { prov(`input tap ${q.x} ${q.y}`); await vent(2000); return true; } await vent(1000); } return false; }
 async function til(hva, f, sek = 40) { for (let i = 0; i < sek * 2; i++) { const v = await f(); if (v) return v; await vent(500); } throw new Error(`Ventet på: ${hva}`); }
 async function js(kode) {
-  const nr = prov(`pidof ${ID}`).split(' ')[0]; adb('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${nr}`);
-  const side = (await (await fetch('http://127.0.0.1:9333/json')).json()).find(s => s.type === 'page'), ws = new WebSocket(side.webSocketDebuggerUrl); await new Promise((ja, nei) => { ws.onopen = ja; ws.onerror = nei; });
+  const nr = prov(`pidof ${ID}`).split(' ')[0]; if (!nr) throw new Error('appen kjører ikke'); adb('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${nr}`);
+  const side = (await (await fetch('http://127.0.0.1:9333/json', { signal: AbortSignal.timeout(8000) })).json()).find(s => s.type === 'page'), ws = new WebSocket(side.webSocketDebuggerUrl); await new Promise((ja, nei) => { ws.onopen = ja; ws.onerror = nei; setTimeout(() => nei(new Error('får ikke kontakt med siden')), 8000); });
   try { return await new Promise((ja, nei) => { ws.onmessage = ({ data }) => ja(JSON.parse(data).result?.result?.value); setTimeout(() => nei(new Error('siden svarer ikke')), 15_000); ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: kode, awaitPromise: true, returnByValue: true } })); }); } finally { ws.close(); }
 }
 const jsEller = k => js(k).catch(() => null);
@@ -24,7 +25,7 @@ setInterval(() => { const p = LOP[0].punkter, [, lon, lat] = p[Math.min(nr, p.le
 
 const VALG = ['lock_screen_show_notifications', 'lock_screen_show_silent_notifications', 'lock_screen_notification_minimalism', 'lock_screen_show_only_unseen_notifications', 'lock_screen_allow_private_notifications'], maalt = [];
 const las = async () => { prov('input keyevent 223'); await vent(4000); prov('input keyevent 224'); await vent(3000); };
-async function se(hva, tittel, hvilket) { await las(); const alt = skjerm().map(q => q.tekst).filter(Boolean), last = /mShowingLockscreen=true|isKeyguardShowing=true|showing=true/i.test(prov('dumpsys window policy; dumpsys window | grep -i keyguard')), synes = alt.some(t => t.includes(tittel)); maalt.push([`${navn}, ${hvilket}`, hva, last, synes]); si(`${navn} ${hvilket}: ${hva}: låst ${last}, varselet synes ${synes}`); bilde(`${hvilket}-${hva.replace(/\W+/g, '-')}`); return synes; }
+async function se(hva, tittel, hvilket) { await las(); const alt = skjerm().map(q => q.tekst).filter(Boolean), last = /mShowingLockscreen=true|isKeyguardShowing=true|showing=true/i.test(prov('dumpsys window policy; dumpsys window | grep -i keyguard')), synes = alt.some(t => t.includes(tittel)); maalt.push([`${navn}, ${hvilket}`, hva, last, synes]); si(`${navn} ${hvilket}: ${hva}: låst ${last}, varselet synes ${synes}`); bilde(`${hvilket === 'løp' ? 'lop' : 'tur'}-${maalt.length}`); return synes; }
 const kanaler = () => [...new Set([...prov(`dumpsys notification | grep -A40 "AppSettings: ${ID}"`).matchAll(/mId='([^']+)', mName=[^\n]*?mImportance=(\d)/g)].map(m => `${m[1]} ${m[2]}`))];
 /** Telefonens egne innstillinger to ganger på rad, for varsler som er sett, kan også skjules. For den nye også hver innstilling som skjuler. */
 async function alle(tittel, hvilket) {
