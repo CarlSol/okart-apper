@@ -23,7 +23,7 @@ function skjerm() {
   }).filter(q => q.hoy > 0);
 }
 const skriv = navn => kodenVises || fs.writeFileSync(`${ut}/${navn}.txt`, skjerm().filter(q => q.tekst || q.slag === 'EditText').map(q => `${q.slag} ${q.x},${q.y} ${q.slag === 'EditText' ? '(felt)' : q.tekst}`).join('\n'));
-const finn = ord => { const alt = skjerm(), k = [ord].flat(); for (const o of k) { const q = alt.filter(v => v.tekst === o); if (q.length) return q.at(-1); } for (const o of k) { const q = alt.filter(v => v.tekst.startsWith(o) && v.tekst.length < o.length + 60); if (q.length) return q.at(-1); } return null; };
+const finn = ord => { const alt = skjerm(), k = [ord].flat(); for (const o of k) { const q = alt.filter(v => v.tekst === o); if (q.length) return q.at(-1); } for (const o of k) { const q = alt.filter(v => v.tekst.startsWith(o) && v.tekst.length < o.length + 160); if (q.length) return q.at(-1); } return null; };
 async function til(ord, sekunder = 30) { for (const slutt = Date.now() + sekunder * 1000; Date.now() < slutt;) { const q = finn(ord); if (q) return q; await vent(400); } skriv('fant-ikke'); throw new Error(`Fant ikke «${[ord].flat().join('» eller «')}»`); }
 async function trykk(ord, sekunder = 30, etter = 1500) { const q = await til(ord, sekunder); prov(`input tap ${q.x} ${q.y}`); si(`trykket «${[ord].flat()[0]}»`); await vent(etter); return q; }
 /** Ruller nedover til det synes, og trykker. */
