@@ -79,6 +79,15 @@ class TurerTest {
     }
 
     @Test
+    fun `er telefonen full, går turen likevel videre etter at appen ble drept`() {
+        turer().apply { kall("logg.start", data()); gaa(10) }
+        val ny = turer()
+        File(mappe.root, "tur/$id.ny").mkdir() // filen kan ikke skrives
+        assertTrue(ny.fortsett(ny.avbrutt()!!))
+        assertEquals(id, ny.aktiv?.id)
+    }
+
+    @Test
     fun `Stopp i varselet sier fra til siden, og sporet ligger der til siden sletter det`() {
         val t = turer()
         t.kall("logg.start", data())

@@ -116,7 +116,9 @@ class Turer(private val mappe: File, private val verden: Turverden) {
         if (verden.stengt() != null) return false
         rett(t.id)
         t.antall = tell(t.id)
-        return folg(t).also { if (it) lagre(t) }
+        if (!folg(t)) return false
+        try { lagre(t) } catch (e: Nei) { return true } // telefonen er full. Turen går likevel, for den forrige utgaven av filen sier det samme
+        return true
     }
 
     /** Turen som gikk da appen ble stoppet. */
