@@ -68,8 +68,17 @@ final class Motor: ObservableObject, Verden {
             Klokke.endring.send()
         }
         #if DEBUG
+        if CommandLine.arguments.contains("-tell") { // prov.sh teller turene til slutt
+            Task {
+                for _ in 0..<20 {
+                    if let n = await okt.alle() { return prove.si("til slutt: \(n.0) turer, \(n.1) ulike") }
+                    prove.si("Helse svarer ikke på tellingen")
+                }
+            }
+        }
         if prove.vis(self) { return }
         #endif
+        if okt.henger { Task { await signal.spoer() } } // løpet går uten økt, og da kommer varslene som meldinger når armen er nede
         sekund = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.klokke.tikk() }
         }
@@ -118,13 +127,13 @@ final class Motor: ObservableObject, Verden {
         return Nettsvar(status: status, data: d)
     }
 
-    func varsle(_ v: Varsel, kraftig: Bool) {
+    func varsle(_ v: Varsel, kraftig: Bool, igjen: Bool, fortsett: @escaping @MainActor () -> Bool) {
         #if DEBUG
-        prove.si("varsel \(v.rawValue)")
+        prove.si("varsel \(v.rawValue)\(igjen ? " igjen" : "")")
         if prove.stille { return }
         #endif
-        signal.gi(Varselplan.av(v, kraftig: kraftig))
-        if !okt.gaar && !framme { signal.melding(v) } // uten treningsøkt får ikke appen riste når armen er nede
+        signal.gi(Varselplan.av(v, kraftig: kraftig), fortsett: fortsett)
+        if !igjen && !okt.gaar && !framme { signal.melding(v) } // uten treningsøkt får ikke appen riste når armen er nede
     }
 
     func stille() { signal.stille() }
@@ -152,7 +161,7 @@ final class Motor: ObservableObject, Verden {
         #endif
         if posisjon.nei { return .posisjonNei }
         if posisjon.upresis { return .upresis }
-        return okt.nei ? .helseNei : nil
+        return okt.nei ? .helseNei : (okt.henger ? .helseHenger : nil)
     }
 
     func startOkt(_ tur: String, _ fra: Int64, videre: Bool) {
@@ -189,6 +198,7 @@ final class Motor: ObservableObject, Verden {
         }
         #endif
         let svar = await okt.skriv(tur)
+        if okt.henger { Task { await signal.spoer() } } // neste løp går uten økt, og da kommer varslene som meldinger når armen er nede
         #if DEBUG
         prove.si("lagret \(svar == .lagret) \(okt.siste)")
         if prove.dobbelt, svar == .lagret { // to forsøk som begge kommer fram, uten at noen ser etter først
@@ -200,7 +210,7 @@ final class Motor: ObservableObject, Verden {
             await vent(3000)
             let n = await okt.antall(id)
             let alle = await okt.alle()
-            prove.si("like turer i Trening: \(n.map { "\($0)" } ?? "vet ikke, \(okt.siste)"), alle: \(alle ?? -1)")
+            prove.si("like turer i Trening: \(n.map { "\($0)" } ?? "vet ikke, \(okt.siste)"), alle: \(alle?.0 ?? -1)")
         } }
         #endif
         return svar
@@ -226,7 +236,7 @@ final class Motor: ObservableObject, Verden {
         #if DEBUG
         Task {
             await vent(5000)
-            prove.si("kastet, alle: \(await okt.alle() ?? -1)")
+            prove.si("kastet, alle: \(await okt.alle()?.0 ?? -1)")
         }
         #endif
     }

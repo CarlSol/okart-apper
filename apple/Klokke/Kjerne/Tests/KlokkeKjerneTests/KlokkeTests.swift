@@ -228,6 +228,7 @@ final class KlokkeTests: XCTestCase {
         k.lagreTuren()
         await venter(l, .ikkeLagret)
         XCTAssertTrue(k.ikkeLov)
+        XCTAssertFalse(k.slaaAvOgPaa)
         l.verden.helse = "ja"
         k.lagreTuren()
         await venter(l, .lagret)
@@ -237,6 +238,17 @@ final class KlokkeTests: XCTestCase {
         k.lagreLopet() // appen legges bort mens «Lagret» vises
         l.omstart(etter: 1000)
         XCTAssertEqual(l.klokke.skjerm, .meny)
+    }
+
+    func testKlokkaProverSelvEnGangTilForDenSpor() async throws {
+        let l = try await Proveloper(), k = l.klokke
+        var saa: Set<Skjerm> = []
+        k.endret = { saa.insert(k.skjerm) }
+        l.lopOgLagre("feil1")
+        await venter(l, .lagret)
+        XCTAssertFalse(saa.contains(.ikkeLagret))
+        XCTAssertEqual(l.verden.turer.count, 2)
+        XCTAssertEqual(l.verden.iTrening.count, 1)
     }
 
     func testHelseSvarerAldri() async throws {
@@ -251,6 +263,12 @@ final class KlokkeTests: XCTestCase {
         l.verden.fristUte()
         await venter(l, .ikkeLagret)
         XCTAssertEqual(l.verden.turer.count, 1) // aldri et nytt forsøk mens det første kan komme fram
+        XCTAssertFalse(k.slaaAvOgPaa)
+        k.lagreTuren()
+        await ro()
+        l.verden.fristUte()
+        await venter(l, .ikkeLagret)
+        XCTAssertTrue(k.slaaAvOgPaa)
         l.verden.helse = "ja"
         l.omstart(etter: 60_000) // turen ligger på klokka fortsatt
         await venter(l, .lagret)
@@ -296,7 +314,7 @@ final class KlokkeTests: XCTestCase {
         l.verden.helse = "blind"
         k.lagreTuren()
         await venter(l, .ikkeLagret)
-        XCTAssertEqual(l.verden.turer.count, 1)
+        XCTAssertEqual(l.verden.turer.count, 2) // de to fra før klokka mistet svaret
     }
 
     func testHopperLoperenOverErTurenBorteOgNesteTurLagres() async throws {
@@ -368,6 +386,12 @@ final class KlokkeTests: XCTestCase {
         l.feil = 60 // en måling som er for dårlig, hjelper ikke
         l.staa(30)
         XCTAssertTrue(k.gpsBorte)
+        XCTAssertEqual(l.verden.varsler, [.start, .borte]) // høyst én gang i minuttet
+        l.feil = 5
+        l.staa(40)
+        XCTAssertFalse(k.gpsBorte)
+        l.feil = 60
+        l.staa(30)
         XCTAssertEqual(l.verden.varsler, [.start, .borte, .borte])
         l.feil = -1 // slik klokka sier at den ikke vet
         l.staa(3)
@@ -431,9 +455,13 @@ final class KlokkeTests: XCTestCase {
         let post = l.p.steder[1]
         while k.skjerm != .tatt { l.gaa((l.x + (post.x - l.x) * 0.1, l.y + (post.y - l.y) * 0.1)) }
         XCTAssertTrue(k.varsler && l.verden.braak && l.verden.kraftig)
-        l.staa(6)
+        l.staa(3)
+        XCTAssertFalse(k.varsler) // under tre sekunder
+        l.staa(2)
+        XCTAssertTrue(k.varsler) // står løperen fortsatt der, kommer det én gang til
+        XCTAssertEqual(l.verden.gjentatt, [.post])
+        l.staa(1)
         XCTAssertEqual(k.skjerm, .lop)
-        XCTAssertTrue(k.varsler) // står løperen fortsatt der, fortsetter det
         k.stille() // et trykk
         XCTAssertFalse(k.varsler || l.verden.braak)
         l.staa(1)
@@ -448,12 +476,71 @@ final class KlokkeTests: XCTestCase {
         XCTAssertTrue(l.klokke.rolig) // valget blir husket
     }
 
+    /// Eieren hørte pipene 50 meter etter posten. Nå er varselet ferdig innen 15, uansett fart.
+    func testVarseletErFerdigInnenFemtenMeterOgKommerBareEnGangTil() async throws {
+        for fart in [3.0, 4, 5, 6] {
+            let l = try await Proveloper(), k = l.klokke
+            l.start()
+            let post = l.p.steder[1]
+            while k.skjerm != .tatt { l.gaa((l.x + (post.x - l.x) * 0.1, l.y + (post.y - l.y) * 0.1)) }
+            let x = l.x, bit = Varselplan.av(.post, kraftig: true).ms
+            // varselet begynner i det løperen snur og løper videre. GPS-en kommer hvert sekund, og klokka spør før hver bit
+            var biter = 1, gaatt = 0.0, sist = 0
+            while biter < 3 {
+                for ms in stride(from: biter * bit - bit + 100, through: biter * bit, by: 100) {
+                    l.verden.naa += 100
+                    gaatt = fart * Double(ms) / 1000
+                    if ms / 1000 > sist {
+                        sist = ms / 1000
+                        let q = grader(l.g, x + gaatt, l.y)
+                        k.maaling(lon: q.lon, lat: q.lat, feil: 8, tid: l.verden.naa)
+                    }
+                }
+                if !l.verden.fortsett() { break }
+                biter += 1
+            }
+            XCTAssertLessThanOrEqual(fart * Double(biter * bit) / 1000, 16.5, "\(fart) m/s: \(biter) biter")
+            l.x = x + gaatt
+            for _ in 0..<12 { l.x += fart; l.sekund() }
+            XCTAssertEqual(l.verden.gjentatt, [], "\(fart) m/s")
+        }
+        let l = try await Proveloper()
+        l.start()
+        l.gaa(til: 1)
+        l.staa(60)
+        XCTAssertEqual(l.verden.gjentatt, [.post]) // aldri tredje gang
+    }
+
+    func testHeleVeienTilbakePaaKartet() async throws {
+        let l = try await Proveloper(), k = l.klokke
+        l.start()
+        l.gaa(til: 1)
+        l.gaa((l.x + 200, l.y - 150))
+        l.gaa((l.x + 100, l.y + 40))
+        k.visHeleVeien(true)
+        XCTAssertFalse(k.heleVeien) // bare på veien tilbake
+        k.tilbake()
+        k.folgTilbake(k.tilbakevalg.first { $0.maal == .start }!)
+        XCTAssertNotNil(k.pil)
+        k.visHeleVeien(true)
+        let u = try XCTUnwrap(k.utsnitt)
+        XCTAssertNil(k.pil) // løperen er en prikk
+        XCTAssertEqual(u.vinkel, 0)
+        for q in k.vei!.linje {
+            let s = u.punkt(q)
+            XCTAssertTrue(s.x > 0 && s.x < k.bredde && s.y > k.hoyde * 0.1 && s.y < k.hoyde * 0.9, "\(s)")
+        }
+        XCTAssertGreaterThan(k.gaatt.count, 20)
+        XCTAssertLessThan(k.gaatt.count, k.spor.count / 2)
+        k.visHeleVeien(false)
+        XCTAssertNotNil(k.pil)
+    }
+
     func testVarsleneErKraftigeOgForskjellige() {
         var hort: [String] = []
         for v in Varsel.allCases {
             let q = Varselplan.av(v, kraftig: true), rolig = Varselplan.av(v, kraftig: false)
-            XCTAssertLessThanOrEqual(q.varer, 10_000, v.rawValue)
-            if [.post, .feil, .maal, .borte].contains(v) { XCTAssertGreaterThanOrEqual(q.varer, 9000, v.rawValue) }
+            XCTAssertLessThanOrEqual(q.varer, v == .post ? 3000 : 5000, v.rawValue)
             XCTAssertEqual(rolig.runder, 1)
             XCTAssertLessThanOrEqual(q.toner.reduce(0) { $0 + $1.ms }, q.ms, v.rawValue)
             XCTAssertTrue(zip(q.rist, q.rist.dropFirst()).allSatisfy { $1.ms - $0.ms >= 400 }) // tettere kommer de oppå hverandre, og da blir de borte

@@ -14,14 +14,14 @@ Klokka henter en løype med fire sifre, og er med hele løpet: kart, risting og 
 1. Klokka viser fire sifre. Løperen, eller treneren, skriver dem på løypesiden på en telefon. Løypa og kartet kommer over. Etterpå trengs verken telefon eller nett.
 2. «Se deg for!» sier hva som er farlig, om kartet er synfart, og hvem som har laget det.
 3. **Løp!** virker når GPS-en er klar. Hjulet bytter mellom strekket, posten, hele løypa og sidene med tall. Et trykk på skjermen gjør ingenting under løpet, bortsett fra å stoppe ristingen.
-4. Klokka rister og piper ved riktig post, feil post, mål og når GPS-en er borte, i opptil ti sekunder. Den stopper når løperen trykker på skjermen eller har løpt 25 meter videre. «Lyd og risting» har et rolig valg.
+4. Klokka rister og piper ved riktig post, feil post, mål og når GPS-en er borte. Riktig post varer under tre sekunder, og er ferdig innen løperen er 15 meter videre. Blir hun stående, kommer det én gang til. Et trykk på skjermen stopper det. Reglene står i `felles/lyd/varsler.md`. «Lyd og risting» har et rolig valg.
 5. Et drag mot venstre gir valgene:
    - **Se på kartet:** hjulet zoomer og fingeren flytter. Den som lager løypa, kan slå det av.
-   - **Vis veien tilbake:** en stor pil langs løperens eget spor, tilbake til siste post, løypa eller start. Den tar aldri en snarvei, og viser ingen pil der GPS-en var borte. Ingen kan slå den av, og den virker også når løpet er avsluttet.
+   - **Vis veien tilbake:** kartet med løperen og sporet, og en stor pil langs sporet tilbake til siste post, løypa eller start. Vri hjulet ned for å se hele veien. Den tar aldri en snarvei, og viser ingen pil der GPS-en var borte. Ingen kan slå den av, og den virker også når løpet er avsluttet.
    - «Jeg er ved posten», «Her er jeg», «Hopp over posten» og «Avslutt». Alle spør en gang til.
 6. Etterpå kommer tid per strekk. Turen lagres i Trening bare når løperen sier ja, med én runde per post og sporet på kartet.
 
-   Apple Helse kan svare sent eller aldri. Tidene vises derfor med en gang. Etter tolv sekunder står det «Turen er ikke lagret i Trening ennå», med «Prøv igjen» og «Hopp over». Turen ligger på klokka til den er bekreftet lagret eller løperen hopper over, også når appen starter på nytt. Den har et fast merke i Helse, og klokka ser etter merket før hvert nytt forsøk, så den aldri ligger der to ganger.
+   Apple Helse kan svare sent eller aldri. Tidene vises derfor med en gang. Svarer ikke Helse, prøver klokka selv én gang til. Etter 25 sekunder står det «Turen er ikke lagret i Trening ennå», med «Prøv igjen» og «Hopp over». Hjelper ikke det, står det at løperen skal slå klokka av og på. Turen ligger på klokka til den er bekreftet lagret eller løperen hopper over, også når appen starter på nytt. Lar treningsøkten seg ikke avslutte, starter klokka ingen ny før den er borte. Løpet går da med posisjonen, varslene kommer som meldinger når armen er nede, og startskjermen sier at klokka bør slås av og på. Turen har et fast merke i Helse, og klokka ser etter merket før hvert nytt forsøk, så den aldri ligger der to ganger.
 
 Stopper appen eller klokka midt i løpet, går det videre når appen åpnes igjen. Er det gått mer enn seks timer, vises resultatet.
 

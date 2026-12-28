@@ -213,6 +213,14 @@ final class SkjermProver: XCTestCase {
         vent("tilbake")
         Thread.sleep(forTimeInterval: 1)
         bilde("17-tilbake")
+        let kart = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'kart'")).firstMatch
+        hjul(-0.5)
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertEqual(kart.value as? String, "hele veien")
+        bilde("17-hele-veien")
+        hjul(0.5)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(kart.value as? String, "nær")
         be("/gaa?til=1090,1760;1165,1690&fart=4")
         Thread.sleep(forTimeInterval: 8)
         bilde("18-paa-vei-tilbake")
@@ -250,7 +258,7 @@ final class SkjermProver: XCTestCase {
         vent("lagre")
         bilde("24-lagre")
         trykk("Ja, i Trening")
-        vent("lagret", 30)
+        blirLagret("hel tur")
         bilde("25-lagret")
         trykk("Ferdig")
         vent("meny")
@@ -317,20 +325,16 @@ final class SkjermProver: XCTestCase {
         hentLoypa()
         for i in 1...5 {
             kortTur()
-            vent("lagret", 30)
-            print("LAGRET \(i)")
+            blirLagret("tur \(i)")
             trykk("Ferdig")
             vent("meny")
             apneLoypa()
         }
 
+        // lagringen feiler. Klokka prøver selv én gang til, så løperen trenger ikke å få vite det
         paaNytt("feil")
         kortTur()
-        vent("ikkeLagret", 15)
-        bilde("50-ikke-lagret")
-        XCTAssertTrue(app.staticTexts["tiden"].exists && app.staticTexts["tatte"].exists, "Resultatet mangler")
-        trykk("Prøv igjen")
-        vent("lagret", 30)
+        blirLagret("feil")
 
         // Helse lagrer turen, men svarer etter fristen
         paaNytt("sen")
@@ -338,9 +342,9 @@ final class SkjermProver: XCTestCase {
         vent("lagrer")
         bilde("51-lagrer")
         XCTAssertTrue(app.staticTexts["tiden"].exists && app.staticTexts["tatte"].exists, "Resultatet mangler")
-        vent("ikkeLagret", 20)
-        trykk("Prøv igjen")
-        vent("lagret", 30)
+        XCTAssertEqual(utfall(), "ikkeLagret")
+        bilde("50-ikke-lagret")
+        blirLagret("sen")
         bilde("52-lagret-sent")
 
         // det samme, men appen stopper før svaret kommer
@@ -353,19 +357,13 @@ final class SkjermProver: XCTestCase {
         app.launchArguments = ["-tjener", tjener]
         app.launch()
         // klokka kan starte appen flere ganger etter et stopp. Da er turen lagret første gang, og menyen er framme
-        for _ in 0..<40 where !skjerm("lagret").exists && !skjerm("meny").exists { Thread.sleep(forTimeInterval: 1) }
-        XCTAssertTrue(skjerm("lagret").exists || skjerm("meny").exists, "Turen ble ikke lagret etter omstart")
+        blirLagret("etter stopp", ellerMeny: true)
         bilde("53-lagret-etter-stopp")
 
         paaNytt("aldri")
         kortTur()
-        vent("ikkeLagret", 20)
-        trykk("Prøv igjen")
-        vent("lagrer")
-        vent("ikkeLagret", 20)
-        Thread.sleep(forTimeInterval: 12) // nå har klokka gitt opp det første forsøket
-        trykk("Prøv igjen")
-        vent("lagret", 30)
+        XCTAssertEqual(utfall(), "ikkeLagret")
+        blirLagret("aldri")
 
         // sier løperen nei, skal ingenting ligge i Trening
         paaNytt("")
@@ -376,21 +374,73 @@ final class SkjermProver: XCTestCase {
         trykk("Ja")
         vent("meny")
 
+        paaNytt("dobbelt")
+        kortTur()
+        blirLagret("dobbelt")
+
         // økten lar seg ikke avslutte. Turen lagres likevel, og neste løp går som vanlig
         paaNytt("henger")
         for _ in 0..<2 {
             kortTur()
-            vent("lagret", 15)
+            blirLagret("henger")
             trykk("Ferdig")
             vent("meny")
             apneLoypa()
         }
-
-        paaNytt("dobbelt")
-        kortTur()
-        vent("lagret", 30)
-        Thread.sleep(forTimeInterval: 12)
+        Thread.sleep(forTimeInterval: 6)
         bilde("54-ferdig")
+    }
+
+    /// Det løperen får vite: «lagret» eller «ikkeLagret». Klokka skal si fra innen 25 sekunder. Blir skjermen stående uten beskjed, feiler prøven.
+    @discardableResult
+    private func utfall(_ ellerMeny: Bool = false, _ linje: UInt = #line) -> String {
+        let slutt = Date().addingTimeInterval(35)
+        while Date() < slutt {
+            for s in ["lagret", "ikkeLagret"] + (ellerMeny ? ["meny"] : []) where skjerm(s).exists { return s }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        bilde("feil-uten-beskjed")
+        XCTFail("Klokka sa verken at turen var lagret, eller at den ikke var det", line: linje)
+        return ""
+    }
+
+    /// Turen skal bli lagret, enten med en gang eller når løperen har fått beskjed og prøver igjen. Begge deler er riktig når Helse er treg.
+    /// Hvor mange som ligger i Trening, ser prov.sh etterpå.
+    private func blirLagret(_ navn: String, ellerMeny: Bool = false, _ linje: UInt = #line) {
+        for forsoek in 0..<5 {
+            let u = utfall(ellerMeny, linje)
+            if u != "ikkeLagret" {
+                print("LAGRET \(navn), etter \(forsoek) trykk på «Prøv igjen»")
+                Thread.sleep(forTimeInterval: 2)
+                svarVarsler()
+                return
+            }
+            svarVarsler() // ligger oppå knappene
+            XCTAssertTrue(app.staticTexts["tiden"].exists, "Tiden mangler", line: linje)
+            if forsoek == 4 { break }
+            let k = app.buttons["Prøv igjen"].firstMatch
+            if k.exists && k.isHittable { k.tap() } // den kan bli lagret akkurat nå
+            Thread.sleep(forTimeInterval: 1.5)
+        }
+        // Helse på klokka kan ha stoppet helt. prov.sh ser om det stemmer, starter klokka på nytt, og ser at turen da blir lagret
+        for _ in 0..<4 where !(app.staticTexts["av-og-paa"].exists && app.staticTexts["av-og-paa"].isHittable) { app.swipeUp(velocity: .slow) }
+        bilde("55-av-og-paa")
+        XCTAssertTrue(app.staticTexts["av-og-paa"].exists, "Løperen får ikke vite hva som hjelper", line: linje)
+        XCTFail("HELSE STILLE: \(navn)", line: linje)
+    }
+
+    /// Har økten hengt seg, spør klokka om lov til å sende varsler.
+    private func svarVarsler() {
+        for q in [app, XCUIApplication(bundleIdentifier: "com.apple.Carousel")] {
+            let k = q.buttons["Tillat"].firstMatch
+            guard k.exists else { continue }
+            for _ in 0..<6 where !k.isHittable { q.swipeUp(velocity: .slow) }
+            print("LAGRET: sa ja til varsler")
+            bilde("56-varsler")
+            k.tap()
+            Thread.sleep(forTimeInterval: 1.5)
+            return
+        }
     }
 
     private func paaNytt(_ helse: String) {
@@ -400,6 +450,8 @@ final class SkjermProver: XCTestCase {
         app.launchArguments = ["-tjener", tjener, "-helse", helse]
         app.launch()
         vent("meny", 30)
+        Thread.sleep(forTimeInterval: 1)
+        svarVarsler()
         apneLoypa()
     }
 

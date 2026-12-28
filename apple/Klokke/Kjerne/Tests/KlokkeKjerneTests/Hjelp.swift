@@ -53,7 +53,7 @@ final class Proveverden: Verden {
     var okter: [String] = []
     var turer: [Tur] = []
     var iTrening: [String] = [] // det som virkelig ligger i Helse
-    var helse = "ja" // ja, feil, ikkeLov, aldri, sen (ligger der, men svaret mangler) eller blind (svarer ikke på om den ligger der)
+    var helse = "ja" // ja, feil, feil1 (bare første gang), ikkeLov, aldri, sen (ligger der, men svaret mangler) eller blind (svarer ikke på om den ligger der)
     var frister: [CheckedContinuation<Void, Never>] = [] // de som venter på en frist i prøven
     var svarer: [CheckedContinuation<Void, Never>] = [] // de som venter på Helse
 
@@ -67,7 +67,14 @@ final class Proveverden: Verden {
         await Task.yield()
         return svar.isEmpty ? nil : svar.removeFirst()
     }
-    func varsle(_ v: Varsel, kraftig: Bool) { varsler.append(v); self.kraftig = kraftig; braak = true }
+    var gjentatt: [Varsel] = []
+    var fortsett: () -> Bool = { true }
+    func varsle(_ v: Varsel, kraftig: Bool, igjen: Bool, fortsett: @escaping @MainActor () -> Bool) {
+        if igjen { gjentatt.append(v) } else { varsler.append(v) }
+        self.kraftig = kraftig
+        self.fortsett = fortsett
+        braak = true
+    }
     func stille() { braak = false }
     func gps(_ paa: Bool) { gpsPaa = paa }
     func spoer() async { maaSpoerre = false }
@@ -81,6 +88,7 @@ final class Proveverden: Verden {
         let sen = helse == "sen"
         if helse == "aldri" || sen { await withCheckedContinuation { svarer.append($0) } } else { await Task.yield() }
         if sen { return helse == "feil" ? .feil : .lagret }
+        if helse == "feil1" { helse = "ja"; return .feil }
         if helse == "feil" { return .feil }
         if helse == "ikkeLov" { return .ikkeLov }
         iTrening.append(tur.id)
