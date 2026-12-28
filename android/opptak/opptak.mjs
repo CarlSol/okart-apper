@@ -57,8 +57,8 @@ async function opptak(navn, f) { // høyst tre minutter i hver film
 }
 const las = async () => { prov('input keyevent 223'); await vent(2500); }, vekk = async () => { prov('input keyevent 224'); await vent(1500); }, opne = async () => { prov('input keyevent 224; wm dismiss-keyguard'); await vent(2000); };
 
-/** Låseskjermen med varselet fra appen. Synes det ikke av seg selv, drar vi ned listen, som en bruker gjør. */
-async function visVarsel(navn) { await vekk(); await vent(2500); bilde(`${navn}-last`); if (!skjerm().some(q => /O-kart|løp|Post|Samler|tur/i.test(q.tekst))) { merk('drar ned varslene'); prov('cmd statusbar expand-notifications'); await vent(2500); } bilde(navn); skriv(navn); }
+/** Låseskjermen, slik den er når telefonen vekkes uten å låses opp. */
+async function visVarsel(navn) { await vekk(); await vent(3500); bilde(navn); skriv(navn); }
 const vaken = async sek => { for (let i = 0; i < sek; i += 3) { prov('input keyevent 224'); await vent(3000); } };
 const loperTil = async m => { for (let i = 0; i < 400 && gps.m < m; i++) await vent(1000); };
 
@@ -96,10 +96,10 @@ try {
   await del('2-post-tas', () => opptak('2-post-tas', async () => { // varselet på låst skjerm skifter når posten er tatt
     merk('før post 1'); await visVarsel('varsel-for-post'); await loperTil(knekk(1) - 1); merk('ved post 1'); await vaken(12); bilde('varsel-post-tatt'); skriv('varsel-post-tatt'); await vaken(3);
   }));
-  prov('cmd statusbar collapse'); await las(); await loperTil(knekk(4) - 45); await vekk();
+  await las(); await loperTil(knekk(4) - 45); await vekk();
   await del('3-maal', () => opptak('3-maal', async () => {
     merk('før mål'); await visVarsel('varsel-for-maal'); await loperTil(knekk(4) - 1); merk('i mål'); await vaken(18); bilde('varsel-i-maal'); skriv('varsel-i-maal');
-    prov('cmd statusbar collapse'); await opne(); merk('låst opp'); await vent(5000); bilde('resultatet'); skriv('resultatet'); await vent(3000); prov('input swipe 540 1500 540 900 500'); await vent(3000); bilde('resultatet-2');
+    await opne(); merk('låst opp'); await vent(5000); bilde('resultatet'); skriv('resultatet'); await vent(3000); prov('input swipe 540 1500 540 900 500'); await vent(3000); bilde('resultatet-2');
   }));
   gps.fart = 0; fs.writeFileSync(`${ut}/tider.txt`, prov(`cd /data/data/${ID}/files/lop && for f in *.spor; do echo $f; cut -d' ' -f1 $f; done; cat *.tilstand`));
   prov(`am force-stop ${ID}`); prov(`am start -a android.intent.action.VIEW -d https://omap.stromberg.no/`);
@@ -117,13 +117,15 @@ try {
   await del('4-samle-start', () => opptak('4-samle-start', async () => {
     merk('startsiden'); await trykk(NAVN, 20, 4000); await kanskje('Jeg har lest det', 10); skriv('kartet'); merk('kartet'); await trykk('Samle inn', 20, 2500); merk('teksten om posisjon'); bilde('samle-tekst'); skriv('samle-tekst'); await vent(6000);
     await trykk('Start', 10, 2500); merk('spørsmålet fra Android'); await vent(1500); await kanskje(['While using the app'], 10); await kanskje(['Allow'], 5); await vent(4000); skriv('samle-i-gang'); bilde('samle-i-gang');
-    merk('logg sti'); await trykk('Logg sti'); skriv('velg-sti'); bilde('velg-sti'); await vent(1000); await trykk(['Tydelig sti', 'Sti', 'Liten sti']); await vent(1500); skriv('sti-gaar'); gps.fart = 1.8; await vent(6000);
+    merk('logg sti'); await trykk('Logg sti'); skriv('velg-sti'); bilde('velg-sti'); await vent(1000); await trykk('Sti', 20, 4000);
+    for (let i = 0; i < 3 && !finn('Stien er slutt'); i++) { merk('prøver «Logg sti» igjen'); await vent(5000); await trykk('Logg sti', 20, 2500); await trykk('Sti', 20, 5000); }
+    await til('Stien er slutt'); merk('stien logges'); bilde('sti-gaar'); gps.fart = 1.8; await vent(6000);
     merk('låser'); await las(); await vent(1500); merk('låst skjerm'); await visVarsel('varsel-samle'); await vaken(4);
   }), før);
   await las(); await vent(75_000); await vekk();
   prov('cmd statusbar collapse');
   await del('5-samle-slutt', () => opptak('5-samle-slutt', async () => {
-    merk('låst skjerm'); await visVarsel('varsel-samle-2'); await vaken(3); prov('cmd statusbar collapse'); await opne(); merk('låst opp'); await vent(4000); bilde('stien-er-husket'); skriv('stien-er-husket'); gps.fart = 0;
+    merk('låst skjerm'); await visVarsel('varsel-samle-2'); await vaken(3); await opne(); merk('låst opp'); await vent(4000); bilde('stien-er-husket'); skriv('stien-er-husket'); gps.fart = 0;
     await trykk(['Stien er slutt', 'Ferdig']); await vent(2500); skriv('sti-ferdig'); bilde('sti-ferdig'); merk('send'); await trykk('Samler inn', 15, 2500); bilde('samler-meny'); skriv('samler-meny'); await trykk('Send'); await vent(2000); skriv('send'); await kanskje('Send nå', 5); await vent(3500); bilde('sendt'); skriv('sendt');
   }), før);
   si(galt ? `${galt} deler gikk galt` : 'Ferdig'); if (galt) process.exitCode = 1;
