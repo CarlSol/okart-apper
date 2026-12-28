@@ -57,7 +57,7 @@ En app skal overse felter den ikke kjenner.
 - **Knekken er aldri med i reglene for når en post er tatt.** Fasiten er den samme.
 - **Ingenting på skjermen, i lyd eller i risting endrer seg når løperen passerer knekken.** Ellers røper klokka hvor hun er. «Streken knekker» står på samme side som kartet hele strekket.
 
-**En knekk skal aldri tas bort eller forenkles i stillhet.** Er løypa over 12 000 byte, kortes tekstene først. Får den fortsatt ikke plass, er svaret 413.
+**En knekk skal aldri tas bort eller forenkles i stillhet.** Er løypa over 12 000 byte, kortes tekstene først. Får den fortsatt ikke plass, sendes den uten `k` og `kl`, som til en eldre app: med «Streken knekker. Følg arket.» først i teksten til posten, med setningen i `pass`, og siden sier fra til den som sender. Det samme gjelder `po`: uten det står «20 poeng.» i teksten. Setningene skal aldri kortes bort. Først når heller ikke det får plass, er svaret 413.
 
 ### `kl`
 `"kl": [[3, 245]]`
