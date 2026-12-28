@@ -219,7 +219,8 @@ final class SkjermProver: Prover {
         let kode = """
         const a = document.createElement('a'), b = document.createElement('a');
         a.textContent = 'Ny fane'; a.href = '/ruter?prove=1'; a.target = '_blank'; b.textContent = 'Gå herfra'; b.href = '/ruter?prove=1';
-        document.querySelector('h1').after(a, ' ', b); addEventListener('beforeunload', h => h.preventDefault()); return 1
+        const u = document.createElement('a'); u.textContent = 'Fremmed fane'; u.href = 'https://example.com/'; u.target = '_blank';
+        document.querySelector('h1').after(a, ' ', b, ' ', u); addEventListener('beforeunload', h => h.preventDefault()); return 1
         """
         start(["-nullstill", "-side", "/bro/prove/index.html", "-js64", b64(kode)])
         let ny = side.links["Ny fane"]
@@ -231,6 +232,12 @@ final class SkjermProver: Prover {
         bilde("32-ny-fane")
         lukk.tap()
         XCTAssertTrue(ny.waitForExistence(timeout: 10), "Siden under er borte")
+        // En lenke ut i en ny fane åpnes i nettleseren, og det blir ingen tom fane igjen
+        side.links["Fremmed fane"].tap()
+        XCTAssertTrue(XCUIApplication(bundleIdentifier: "com.apple.mobilesafari").wait(for: .runningForeground, timeout: 60), "Safari åpnet seg ikke")
+        app.activate()
+        XCTAssertTrue(ny.waitForExistence(timeout: 20))
+        XCTAssertFalse(lukk.exists, "En tom fane ble stående")
         side.links["Gå herfra"].tap()
         let sporsmaal = app.alerts["Vil du gå herfra?"]
         XCTAssertTrue(sporsmaal.waitForExistence(timeout: 20))

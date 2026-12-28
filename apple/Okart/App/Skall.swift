@@ -143,11 +143,13 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
         linjer.append(l)
         linje = l
         visNettvisning(c, under: l)
+        tomFane = nett
         Krok.logg("fane \(under.count)")
         return nett
     }
 
     private var linjer: [UIView] = []
+    private weak var tomFane: WKWebView? // en ny fane som ikke har vist noe ennå
 
     /// Tar bort fanen som er øverst, og viser siden under slik den var.
     private func lukkFane() {
@@ -160,6 +162,7 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
         linje = linjer.last
         linje?.isHidden = false
         nett = u.nett
+        tomFane = nil
         simulert = nil
         folgPosisjon(u.posisjon)
         ferdigLastet()
@@ -263,7 +266,11 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
         let url = a.request.url?.absoluteString ?? ""
         if let ramme = a.targetFrame, !ramme.isMainFrame { return decisionHandler(erVaar(url) || url == "about:blank" || url == "about:srcdoc" ? .allow : .cancel) } // siden vår har ingen rammer med andres sider
         if a.shouldPerformDownload { return decisionHandler(erVaar(url) || url.hasPrefix("blob:\(VAAR)/") ? .download : .cancel) }
-        guard skalVises(url) else { return decisionHandler(.cancel) }
+        guard skalVises(url) else {
+            decisionHandler(.cancel)
+            if v === tomFane { DispatchQueue.main.async { if self.nett === v, self.tomFane === v { self.lukkFane() } } } // en ny fane som skulle til et sted utenfor. Den skal ikke bli stående tom
+            return
+        }
         if a.targetFrame == nil { return decisionHandler(.allow) } // en ny fane, se createWebViewWith
         #if PROVE
         if simulert != url, Proveside.html(url) != nil {
@@ -302,6 +309,7 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
     /// Skal ikke kunne skje, men et fremmed sted skal aldri bli stående i appen.
     func webView(_ v: WKWebView, didCommit n: WKNavigation!) {
         let url = v.url?.absoluteString ?? ""
+        if v === tomFane, !url.isEmpty, url != "about:blank" { tomFane = nil }
         if url.isEmpty || url == "about:blank" || vei(url, prove: Skall.PROVE) == .her { return }
         v.stopLoading()
         apne(VAAR + "/")
@@ -576,6 +584,7 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
     /// Åpner adressen i nettleseren, også når den er vår egen. En app som åpner sin egen lenke, får den ikke tilbake.
     func apneUt(_ url: String) {
         guard let u = URL(string: url) else { return }
+        Krok.logg("ut")
         UIApplication.shared.open(u) { [weak self] gikk in if !gikk { self?.si(nil, "ingen_app") } }
     }
 }

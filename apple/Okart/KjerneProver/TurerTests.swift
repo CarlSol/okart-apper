@@ -80,6 +80,27 @@ final class TurerTests: XCTestCase {
         XCTAssertEqual(s["side"]?.utskrift, #"{"kart":12}"#)
     }
 
+    func testErTelefonenFullGaarTurenVidere() throws {
+        let t = turer()
+        _ = try t.kall("logg.start", data())
+        gaa(t, 10)
+        t.legg()
+        let ny = turer()
+        try FileManager.default.createDirectory(at: mappe.appendingPathComponent("\(ID).ny"), withIntermediateDirectories: false) // filen kan ikke skrives
+        XCTAssertTrue(ny.fortsett(try XCTUnwrap(ny.avbrutt())))
+        XCTAssertEqual(ny.aktiv?.id, ID)
+        XCTAssertEqual(nei(ny, "logg.merk", .av(("id", .tekst(ID)), ("side", .objekt([])))), "fullt")
+        // Stedene som ikke får plass, ligger i minnet og skrives når det er plass igjen
+        let steder = mappe.appendingPathComponent("\(ID).steder"), vekk = mappe.appendingPathComponent("vekk")
+        try FileManager.default.moveItem(at: steder, to: vekk)
+        try FileManager.default.createDirectory(at: steder, withIntermediateDirectories: false)
+        gaa(ny, 12)
+        try FileManager.default.removeItem(at: steder)
+        try FileManager.default.moveItem(at: vekk, to: steder)
+        gaa(ny, 6)
+        XCTAssertEqual(try hent(ny).count, 28)
+    }
+
     /// Siden ber om den samme turen når løperen åpner appen igjen.
     func testStartMedSammeIdGaarVidereEtterStopp() throws {
         let t = turer()

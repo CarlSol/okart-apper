@@ -32,7 +32,8 @@ echo "Signalene i løpet: $(signaler test5EtHeltLop)"
 skal "Lydene ble spilt: start, feil post, tre poster og mål" "[ '$(signaler test5EtHeltLop)' = 'start feil post post post mål' ]"
 skal "Alle postene ble tatt av GPS-en" "[ \$(grep -o '\"hvordan\":\"gps\"' '$UT/logg/test5EtHeltLop.json' | wc -l) = 4 ]"
 skal "GPS-en hadde ingen hull" "grep -q '\"hull\":\[\]' '$UT/logg/test5EtHeltLop.json'"
-skal "Varselet ved en post varer under tre sekunder, og høyst én gang til" "! grep -E '(signal|igjen) (post|feil) ' '$UT/logg/test5EtHeltLop-appen.txt' | grep -v -E 'sek=[0-2][.]' && [ \$(grep -c -E 'igjen (post|feil) ' '$UT/logg/test5EtHeltLop-appen.txt') -le 4 ]"
+# varer er lyden. sek er til appen har ryddet etter den, og det kan ta noen tideler til
+skal "Varselet ved en post varer under tre sekunder, og høyst én gang til" "! grep -E '(signal|igjen) (post|feil) ' '$UT/logg/test5EtHeltLop-appen.txt' | grep -v -E 'varer=[0-2][.][0-9] sek=([0-2][.]|3[.][0-3])' && [ \$(grep -c -E 'igjen (post|feil) ' '$UT/logg/test5EtHeltLop-appen.txt') -le 4 ]"
 skal "Appen gikk med skjermen låst" "[ \$(grep -c -E 'puls [a-z]+ 0 ' '$UT/logg/test5EtHeltLop-appen.txt') -ge 120 ]"
 prove test6Stoppet "Appen stoppes midt i løpet, sier fra, og går videre når den åpnes"
 skal "Alle postene ble tatt, og hullet står i resultatet" "[ \$(grep -o '\"hvordan\":\"gps\"' '$UT/logg/test6Stoppet.json' | wc -l) = 4 ] && ! grep -q '\"hull\":\[\]' '$UT/logg/test6Stoppet.json'"
@@ -53,6 +54,23 @@ pkill -9 -f 'com.apple.WebKit.WebContent' || echo "Fant ikke prosessen til netts
 til 'nettsiden krasjet' 20 || true; sleep 8
 bilde 22-etter-krasj; cp "$(krok)" "$UT/logg/krasj-appen.txt"
 skal "Nettsiden krasjer, siden kommer tilbake, og løpet merker det ikke" "[ \$(grep -c 'følger 1' '$UT/logg/krasj-appen.txt') = 1 ] && ! grep -q 'følger 0' '$UT/logg/krasj-appen.txt' && sed -n '/nettsiden krasjet/,\$p' '$UT/logg/krasj-appen.txt' | grep -q 'side /vis'"
+echo "::endgroup::"
+
+echo "::group::Alle sidene i felles/bro/funksjoner.md"
+# Fra en side som alt er åpen, slik løperen gjør det. Uten innlogging sender tjeneren noen av dem til /inn, og det skal også skje i appen
+ADRESSER=$(python3 -c 'import re; a = re.findall(r"^\| [^|]+ \| `(/[^`]*)` \| ja", open("../../felles/bro/funksjoner.md", encoding="utf8").read(), re.M); print("\n".join(dict.fromkeys(["/ruter?k=1&l=2#lop=3"] + [x for x in a if x != "/trygg/barn"])))')
+skal "Fasiten har alle sidene" "[ \$(wc -l <<< '$ADRESSER') -ge 16 ]"
+IKKE=""
+while read -r A; do
+  FRA=/personvern; [ "$A" = "$FRA" ] && FRA=/vilkar
+  starte -nullstill -side "$FRA" -js "setTimeout(() => { location.href = '$A'; }, 300); return 'videre'" < /dev/null
+  for _ in $(seq 40); do [ "$(sed -n '/js videre/,$p' "$(krok)" 2> /dev/null | grep -c -E 'side /|uten nett| ut$')" -ge 1 ] && break; sleep 1; done
+  BLE=$(sed -n '/js videre/,$p' "$(krok)" | grep -o -E 'side /[^ ]*|uten nett.*| ut$' | head -1); echo "$A ga $BLE"
+  S=${A%%[?#]*}
+  case "$BLE" in "side $S" | "side /inn") ;; *) IKKE="$IKKE $A" ;; esac
+done <<< "$ADRESSER"
+echo "Ikke i appen:$IKKE"
+skal "Alle sidene våre åpnes i appen, og ingen i Safari" "[ -z '$IKKE' ]"
 echo "::endgroup::"
 
 echo "::group::Utskrift og nedlasting"
