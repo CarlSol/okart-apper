@@ -564,6 +564,13 @@ await del('Synfaring: låst, uten nett, og med siden og appen drept', async () =
   await js(`document.querySelector('#slett').click()`);
   await til('sporet er slettet', () => !prov(`ls ${TUR}`), 10);
   skal('sporet slettes for godt når siden er ferdig med det', true);
+  // Et glemt spor: 31 dager gammelt, og ingen åpner appen
+  const gammel = crypto.randomUUID(), da = Date.now() - 31 * 86_400_000, eier = prov(`stat -c %u:%g /data/data/${ID}`);
+  prov(`echo '${JSON.stringify({ id: gammel, hvem: null, sti: '/vis?k=1', start: da, slutt: da, sist: da, side: {} })}' > ${TUR}/${gammel}.tur; echo '1 0.0 0.0 5.0' > ${TUR}/${gammel}.steder; chown ${eier} ${TUR}/${gammel}.*; restorecon -R ${TUR}`);
+  const lagt = prov(`ls ${TUR}`).split('\n').length;
+  si(prov(`cmd jobscheduler run -f ${ID} 1`));
+  await til('det gamle sporet er borte', () => !prov(`ls ${TUR}`), 20).catch(() => {});
+  skal('et spor ingen har slettet, blir borte etter 30 dager uten at appen åpnes', lagt === 2 && !prov(`ls ${TUR}`), `${lagt} filer før, ${prov(`ls ${TUR}`) || 'ingen'} etter`);
   skal('ingenting ble åpnet i nettleseren', iNettleseren() === 0);
   await nett(true);
 });

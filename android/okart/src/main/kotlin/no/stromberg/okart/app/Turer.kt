@@ -252,8 +252,8 @@ class Turer(private val mappe: File, private val verden: Turverden) {
     }
 
     /** Et spor sier hvor noen har vært, så ingen skal ligge igjen her for alltid. Siden sletter turen selv når den er sendt. */
-    private fun rydd() {
-        for (t in alle()) if (verden.naa() - maxOf(t.sist, t.slutt ?: 0) > BEHOLD) slett(t.id)
+    fun rydd() {
+        for (t in alle()) if (t.id != aktiv?.id && verden.naa() - maxOf(t.sist, t.slutt ?: 0) > BEHOLD) slett(t.id)
     }
 
     companion object {

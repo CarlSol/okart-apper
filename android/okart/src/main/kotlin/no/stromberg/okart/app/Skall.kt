@@ -124,6 +124,7 @@ class Skall : Activity(), Skjermen {
             })
         }
         snarvei()
+        LoggRydd.planlegg(this)
         lagSide()
         val sist = savedInstanceState?.getString(SIDEN)?.takeIf { vei(it, BuildConfig.PROVE) == Vei.HER }
         val skal = if (savedInstanceState == null) fraLenke(intent) else null

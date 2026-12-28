@@ -142,6 +142,20 @@ class TurerTest {
         assertEquals(0, turer().alle().size)
     }
 
+    @Test
+    fun `ryddingen i bakgrunnen tar aldri turen som går`() {
+        val t = turer()
+        t.kall("logg.start", data())
+        t.gaa(5)
+        verden.klokke += Turer.BEHOLD + 1000
+        t.rydd()
+        assertEquals(5, t.hent().size)
+        t.stopp()
+        verden.klokke += Turer.BEHOLD + 1000
+        t.rydd()
+        assertEquals(0, t.alle().size)
+    }
+
     /** Svarene skal ha de samme feltene som eksemplene nettsiden prøves mot. */
     @Test
     fun `svarene ligner eksemplene i avtalen`() {
