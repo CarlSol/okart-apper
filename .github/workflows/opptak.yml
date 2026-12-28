@@ -5,7 +5,7 @@ name: opptak
 on:
   push:
     branches: [opptak]
-    paths: ['android/opptak/**', '.github/workflows/opptak.yml']
+    paths: ['android/opptak/opptak.mjs'] # en ny klippeliste skal ikke gi et nytt opptak
 permissions:
   contents: read
   actions: read

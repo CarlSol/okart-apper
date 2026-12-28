@@ -1,0 +1,47 @@
+# Klipper opptaket fra opptak.yml sammen til én film, etter listen i android/opptak/klipp.json. Tekstene ligger under bildet, så ingenting i appen dekkes. Der det er spolt eller klippet, står det i filmen.
+# Kjøres bare på grenen «opptak». Filmen krypteres før den lagres, som opptaket.
+name: klipp
+on:
+  push:
+    branches: [opptak]
+    paths: ['android/opptak/klipp.*', '.github/workflows/klipp.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: klipp
+  cancel-in-progress: true
+jobs:
+  klipp:
+    if: github.ref == 'refs/heads/opptak'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: opptak
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
+      - name: Henter opptaket
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOKKEL: ${{ secrets.OPPTAK_NOKKEL }}
+        run: |
+          printf '%s\n' "$NOKKEL" > "$RUNNER_TEMP/n.pem"
+          gh run download "$(node -p "require('./android/opptak/klipp.json').opptak")" -R "$GITHUB_REPOSITORY" -n opptak-kryptert -D "$RUNNER_TEMP/r"
+          openssl cms -decrypt -binary -inform DER -in "$RUNNER_TEMP/r/opptak.cms" -inkey "$RUNNER_TEMP/n.pem" | tar -xz -C "$RUNNER_TEMP/r"
+          rm "$RUNNER_TEMP/n.pem"
+      - name: Klipper
+        run: node android/opptak/klipp.mjs android/opptak/klipp.json "$RUNNER_TEMP/r/ut" ut
+      - name: Krypterer filmen
+        env:
+          SERT: ${{ vars.OPPTAK_SERT }}
+        run: |
+          printf '%s\n' "$SERT" > "$RUNNER_TEMP/opptak.crt"
+          tar -czf - ut | openssl cms -encrypt -binary -stream -aes-256-cbc -outform DER -out opptak.cms "$RUNNER_TEMP/opptak.crt"
+          rm -rf ut "$RUNNER_TEMP/r"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: klipp-kryptert
+          path: opptak.cms
+          retention-days: 5

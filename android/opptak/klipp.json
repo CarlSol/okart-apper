@@ -1,0 +1,172 @@
+{
+ "opptak": 52376795419,
+ "biter": [
+  {
+   "sek": 4,
+   "tekst": [
+    "O-kart bruker posisjonen også når skjermen er låst. Slik starter brukeren det.",
+    "O-kart uses location while the screen is locked. This is how the user starts it. Real recording of app version 1.0.1010 on an Android 16 emulator, with a demo map, a test account and simulated GPS. Cuts and sped-up parts are marked."
+   ]
+  },
+  {
+   "fil": "1-lop-start.mp4",
+   "fra": 17,
+   "til": 23,
+   "tekst": [
+    "Del 1: løp. Brukeren åpner en løype og trykker «Løp» og «Uten postskjermer».",
+    "Part 1: a run. The user opens a course and taps \"Løp\" (Run) and \"Uten postskjermer\" (no control flags in the forest)."
+   ],
+   "fart": 2
+  },
+  {
+   "fil": "1-lop-start.mp4",
+   "fra": 25,
+   "til": 30.5,
+   "tekst": [
+    "Før Android spør, sier appen hva posisjonen brukes til.",
+    "Before Android asks: \"O-kart uses location to tell you when you are at a control, also when the screen is locked or the app is closed. It stops when the run is over. The run stays on the phone.\""
+   ],
+   "merke": "KLIPPET  /  CUT"
+  },
+  {
+   "fil": "1-lop-start.mp4",
+   "fra": 36.9,
+   "til": 40.6,
+   "tekst": [
+    "Brukeren trykker «Tillat posisjon», og Android spør.",
+    "The user taps \"Tillat posisjon\" (Allow location), and Android asks."
+   ],
+   "merke": "KLIPPET  /  CUT"
+  },
+  {
+   "fil": "1-lop-start.mp4",
+   "fra": 58.3,
+   "til": 63,
+   "tekst": [
+    "Brukeren trykker «Start». Først da starter tjenesten som bruker posisjonen.",
+    "The user taps \"Start\". Only then does the foreground service with location start."
+   ],
+   "merke": "KLIPPET  /  CUT"
+  },
+  {
+   "fil": "1-lop-start.mp4",
+   "fra": 71.8,
+   "til": 77,
+   "tekst": [
+    "Skjermen låses. Varselet viser tiden og neste post.",
+    "The screen is locked. The notification shows the time and the next control."
+   ],
+   "merke": "KLIPPET  /  CUT"
+  },
+  {
+   "fil": "2-post-tas.mp4",
+   "fra": 22.5,
+   "til": 27.8,
+   "tekst": [
+    "Løperen når post 1, og varselet går til post 2. Telefonen piper og rister. Det kan ikke sees her.",
+    "The runner reaches control 1, and the notification moves to control 2. The phone beeps and vibrates, which cannot be seen in this recording."
+   ],
+   "merke": "KLIPPET  /  CUT"
+  },
+  {
+   "fil": "3-maal.mp4",
+   "fra": 7.3,
+   "til": 11.3,
+   "tekst": [
+    "I mål. Tjenesten stopper av seg selv.",
+    "Finish. The service stops by itself."
+   ],
+   "merke": "KLIPPET  /  CUT"
+  },
+  {
+   "fil": "3-maal.mp4",
+   "fra": 40.5,
+   "til": 44.5,
+   "tekst": [
+    "Resultatet. Løpet ligger bare på telefonen.",
+    "The result. The run is stored only on the phone."
+   ],
+   "merke": "KLIPPET  /  CUT"
+  },
+  {
+   "fil": "4-samle-start.mp4",
+   "fra": 13,
+   "til": 17,
+   "tekst": [
+    "Del 2: «Samle inn». En kartansvarlig retter kartet i skogen.",
+    "Part 2: map survey (\"Samle inn\"). A map maker corrects the map in the forest."
+   ],
+   "merke": "KLIPPET  /  CUT"
+  },
+  {
+   "fil": "4-samle-start.mp4",
+   "fra": 19,
+   "til": 25,
+   "tekst": [
+    "Også her sier appen det før Android spør.",
+    "Before Android asks: \"O-kart uses location to remember where you walk, also when the screen is off or the app is closed. It stops when you end the survey. The track stays on the phone.\""
+   ],
+   "merke": "KLIPPET  /  CUT"
+  },
+  {
+   "fil": "4-samle-start.mp4",
+   "fra": 29.8,
+   "til": 33,
+   "tekst": [
+    "Brukeren trykker «Start», og Android spør.",
+    "The user taps \"Start\", and Android asks."
+   ],
+   "merke": "KLIPPET  /  CUT"
+  },
+  {
+   "fil": "4-samle-start.mp4",
+   "fra": 56.5,
+   "til": 63,
+   "tekst": [
+    "Brukeren velger «Logg sti» og «Sti», og begynner å gå.",
+    "The user chooses \"Logg sti\" (Record path) and \"Sti\" (Path), and starts walking."
+   ],
+   "fart": 2
+  },
+  {
+   "fil": "4-samle-start.mp4",
+   "fra": 79.3,
+   "til": 84.8,
+   "tekst": [
+    "Skjermen låses. Varselet sier at O-kart husker hvor du går.",
+    "The screen is locked. The notification says that O-kart remembers where you walk."
+   ],
+   "merke": "KLIPPET  /  CUT"
+  },
+  {
+   "fil": "5-samle-slutt.mp4",
+   "fra": 9.5,
+   "til": 19.5,
+   "tekst": [
+    "To minutter senere: Stien på 200 meter er husket med skjermen låst.",
+    "Two minutes later: the 200 metre path was recorded while the screen was locked."
+   ],
+   "fart": 2
+  },
+  {
+   "fil": "5-samle-slutt.mp4",
+   "fra": 27,
+   "til": 31,
+   "tekst": [
+    "Brukeren trykker «Stien er slutt».",
+    "The user taps \"Stien er slutt\" (End of path)."
+   ],
+   "merke": "KLIPPET  /  CUT"
+  },
+  {
+   "fil": "5-samle-slutt.mp4",
+   "fra": 40.5,
+   "til": 54,
+   "tekst": [
+    "Først når brukeren trykker «Send», går stien til klubben.",
+    "The path is sent to the club only when the user taps \"Send\"."
+   ],
+   "fart": 3
+  }
+ ]
+}
