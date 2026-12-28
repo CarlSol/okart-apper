@@ -395,6 +395,11 @@ await del('Telefonen slås av og på', async () => {
 });
 
 await del('Inne, og nei midt i', async () => {
+  // Skjermen barnet har: appens egen, som den viser når siden ikke er der
+  sh(`am force-stop ${ID}`);
+  await vent(1000);
+  apne();
+  await til('hjelpeknappen er på skjermen', () => staar('Jeg trenger hjelp'), 40);
   tjener.inne = true;
   await til('telefonen vet at barnet er inne', () => varselet().some(v => v.startsWith('Du er inne')), 60);
   await vent(2000);

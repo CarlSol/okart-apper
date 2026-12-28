@@ -333,7 +333,7 @@ await del('Sidene våre', async () => {
   bilde('07c-ny-fane');
   sh('input keyevent 4');
   await til('siden under er tilbake', () => jsEller(`window.merke === 'siden under'`), 15);
-  skal('en ny fane legges oppå, og tilbakeknappen gir siden under slik den var', fane === '/inn' && fremst() && iNettleseren() === foer, fane);
+  skal('en ny fane legges oppå, og tilbakeknappen gir siden under slik den var', fane === (process.env.EKTE_SIDE ? '/inn' : '/melding') && fremst() && iNettleseren() === foer, fane);
   await trykkLenke('https://example.com/', '_blank');
   skal('en lenke ut av O-kart åpnes i nettleseren', await til('nettleseren er startet', () => iNettleseren() > foer, 20));
   sh(`am start -W -n ${ID}/${KODE}.Skall`);
