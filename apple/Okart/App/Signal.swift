@@ -6,8 +6,8 @@ import CoreHaptics
 /// Et varsel gjentas til tiden er ute, til noen kaller stopp, eller til det neste begynner.
 final class Signal {
     private final class Gang {
-        let navn: String, v: Varsling, lov: Bool, spiller: AVAudioPlayer?, fra = Date()
-        init(_ navn: String, _ v: Varsling, lov: Bool, spiller: AVAudioPlayer?) { (self.navn, self.v, self.lov, self.spiller) = (navn, v, lov, spiller) }
+        let navn: String, v: Varsling, lov: Bool, spiller: AVAudioPlayer?, igjen: Bool, fra = Date()
+        init(_ navn: String, _ v: Varsling, lov: Bool, spiller: AVAudioPlayer?, igjen: Bool) { (self.navn, self.v, self.lov, self.spiller, self.igjen) = (navn, v, lov, spiller, igjen) }
     }
 
     private let ko = DispatchQueue(label: "lyd", qos: .userInitiated)
@@ -27,8 +27,8 @@ final class Signal {
     private var volumet: Int { Int((okt.outputVolume * 100).rounded()) }
 
     /// synes: appen er på skjermen. Da kan den riste så lenge den vil. Ellers må den bruke telefonens egen risting.
-    /// svar får vite om lyden går, og er skrudd på.
-    func spill(_ navn: String, enRunde: Bool = false, synes: Bool, _ svar: ((Bool) -> Void)? = nil) {
+    /// svar får vite om lyden går, og er skrudd på. igjen: det kommer for andre gang.
+    func spill(_ navn: String, enRunde: Bool = false, igjen: Bool = false, synes: Bool, _ svar: ((Bool) -> Void)? = nil) {
         guard let hele = Varsling.av(navn, Signal.styrke) else { svar?(false); return }
         let v = enRunde ? hele.enRunde : hele
         nummer += 1
@@ -43,7 +43,7 @@ final class Signal {
             spiller?.volume = 1
             spiller?.numberOfLoops = v.runder - 1
             spiller?.play()
-            let g = Gang(navn, v, lov: lov, spiller: spiller)
+            let g = Gang(navn, v, lov: lov, spiller: spiller, igjen: igjen)
             gaar = g
             ko.asyncAfter(deadline: .now() + .milliseconds(v.ms + 100)) { [self] in if gaar === g { slutt("tid") } }
             if let svar {
@@ -73,7 +73,7 @@ final class Signal {
         let spilt = g.spiller.map { $0.isPlaying || $0.currentTime > 0 || hvorfor == "tid" } ?? false, volum = volumet, sek = -g.fra.timeIntervalSinceNow
         g.spiller?.stop()
         try? okt.setActive(false, options: .notifyOthersOnDeactivation)
-        Krok.logg("signal \(g.navn) spilt=\(spilt && g.lov ? 1 : 0) volum=\(volum) sek=\(String(format: "%.1f", sek)) slutt=\(hvorfor)")
+        Krok.logg("\(g.igjen ? "igjen" : "signal") \(g.navn) spilt=\(spilt && g.lov ? 1 : 0) volum=\(volum) sek=\(String(format: "%.1f", sek)) slutt=\(hvorfor)")
         if hvorfor == "nytt" { return } // et nytt varsel tar over med en gang
         let alle = venter
         venter = []

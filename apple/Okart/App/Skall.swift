@@ -47,7 +47,7 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
         apne(forst ?? Krok.verdi("side").map { VAAR + $0 } ?? VAAR + (motor.lopene.sti() ?? "/"))
     }
 
-    @objc private func trykket() { motor.signal.stopp("trykk") }
+    @objc private func trykket() { motor.stille("trykk") }
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith annen: UIGestureRecognizer) -> Bool { true }
 
     // ---------- nettvisningen ----------
