@@ -133,7 +133,7 @@ final class BroTests: LopProve {
     /// Trygg trening er ikke med i denne utgaven, så siden får vite at appen ikke kan det.
     func testKalleneTilTryggTreningFinnesIkke() throws {
         XCTAssertEqual(Bro.KAN, ["lop", "regler", "posisjon", "varsler", "lyd", "innstillinger", "fil", "lenke", "logg"])
-        for hva in try XCTUnwrap(felles("trygg/bro.json")["kall"]).liste.compactMap({ $0["hva"]?.ord }) {
+        for hva in ["trygg.bli", "trygg.tilstand", "trygg.hjelp", "trygg.lukk", "trygg.stille"] {
             XCTAssertEqual(send(.av(("v", .nr(1)), ("id", .nr(2)), ("hva", .tekst(hva)), ("data", .av(("ms", .nr(5)), ("kode", .tekst("135790"))))))?["feil"], .tekst("ukjent"), hva)
         }
         XCTAssertEqual(skjerm.gjort, [])

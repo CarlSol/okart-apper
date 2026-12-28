@@ -1,6 +1,3 @@
-import groovy.json.JsonOutput
-import groovy.json.JsonSlurper
-
 plugins {
     id("com.android.application")
 }
@@ -16,7 +13,7 @@ val harNokkel = nokkel.all { it.isNotEmpty() } && file(nokkel[0]).isFile
 // Med -Pokart.usignert blir filen til Google Play uten signatur. Den signeres etterpå på egen PC med android/signer.mjs
 val usignert = providers.gradleProperty("okart.usignert").isPresent
 
-/** Legger det appene deler, i appen når den bygges: lydene og ordene, og bare i prøveutgaven broen med prøvesidene og det som hører til Trygg trening. */
+/** Legger det appene deler, i appen når den bygges: lydene og ordene, og bare i prøveutgaven broen med prøvesidene. */
 abstract class Felles : DefaultTask() {
     @get:InputDirectory
     @get:PathSensitive(PathSensitivity.RELATIVE)
@@ -33,10 +30,8 @@ abstract class Felles : DefaultTask() {
         val ut = til.get().asFile
         val felles = fra.get().asFile
         ut.deleteRecursively()
-        for (fil in if (erProve.get()) listOf("varsling.json", "hjelp.json") else listOf("varsling.json")) felles.resolve("lyd/$fil").copyTo(ut.resolve("lyd/$fil"))
-        val ord = felles.resolve("tekster/nb.json")
-        val tilOrd = ut.resolve("tekster/nb.json").apply { parentFile.mkdirs() }
-        if (erProve.get()) ord.copyTo(tilOrd) else tilOrd.writeText(JsonOutput.toJson((JsonSlurper().parse(ord) as Map<*, *>).filterKeys { !it.toString().startsWith("trygg_") }))
+        felles.resolve("lyd/varsling.json").copyTo(ut.resolve("lyd/varsling.json"))
+        felles.resolve("tekster/nb.json").copyTo(ut.resolve("tekster/nb.json"))
         felles.resolve("bro/android.js").copyTo(ut.resolve("telefon/android.js"))
         if (erProve.get()) {
             felles.resolve("bro/bro.json").copyTo(ut.resolve("bro/bro.json"))
@@ -81,7 +76,7 @@ android {
             applicationId = fastId
             manifestPlaceholders["appNavn"] = navn
             buildConfigField("boolean", "PROVE", "false")
-            buildConfigField("boolean", "TRYGG", "false") // koden til Trygg trening ligger i src/prove, og er ikke med her
+            buildConfigField("boolean", "TRYGG", "false") // Trygg trening er på pause, se Trygg.kt
             signingConfig = if (usignert) null else signingConfigs.getByName(if (harNokkel) "play" else "debug")
         }
         // Til den som prøver appen før den slippes. Den ligger ved siden av den ekte på telefonen, og har prøvesidene i seg
@@ -90,7 +85,7 @@ android {
             applicationId = "$fastId.prove"
             manifestPlaceholders["appNavn"] = "$navn prøve"
             buildConfigField("boolean", "PROVE", "true")
-            buildConfigField("boolean", "TRYGG", "true")
+            buildConfigField("boolean", "TRYGG", "false")
             signingConfig = signingConfigs.getByName("debug")
         }
     }

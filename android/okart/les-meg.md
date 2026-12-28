@@ -2,7 +2,7 @@
 
 Appen viser nettsiden `https://omap.stromberg.no`. Når et løp starter, følger appen løperen med skjermen av: den tar imot GPS-en, avgjør når en post er tatt, piper, rister og lagrer. Avtalen med siden står i `felles/bro/bro.md`.
 
-**I et løp blir posisjonen, sporet og tidene på telefonen.** Appen sender dem ingen steder. Bare **Trygg trening** sender hvor telefonen er, og den er av til tjeneren slår den på (se under).
+**I et løp blir posisjonen, sporet og tidene på telefonen.** Appen sender dem ingen steder. Trygg trening er på pause og er ikke med. Koden ligger på grenen `android-trygg`.
 
 ## Prøv appen på din egen telefon
 1. Få tak i `okart-prove.apk`. Den ligger under kjøringen «okart» på GitHub (du må være logget inn, og filen er pakket i en zip).
@@ -17,7 +17,6 @@ Appen viser nettsiden `https://omap.stromberg.no`. Når et løp starter, følger
 |---|---|---|
 | Id | `no.stromberg.okart.prove` | `no.stromberg.okart` |
 | Prøvesidene fra `felles/bro/prove/` | Ja | Nei |
-| Trygg trening | Ja | Nei. Koden ligger i `src/prove`, og `src/ekte/…/Trygg.kt` svarer at telefonen aldri er med |
 | Kan ses på med kabel (`chrome://inspect`) | Ja | Nei |
 
 Apk-ene har en ny prøvenøkkel for hvert bygg.
@@ -39,9 +38,7 @@ Med Android SDK på maskinen kan `gradle -p android :okart:bundleEkteRelease` gj
 | `LopDor.kt` | Veien fra skjermen til løpet, som går i en egen prosess |
 | `Lopene.kt`, `Lop.kt`, `Lager.kt` | Løpet og lagringen. Ren Kotlin uten Android, så alt kan prøves uten telefon |
 | `LopTjeneste.kt` | Forgrunnstjenesten, GPS-en og varslene |
-| `Trygg.kt`, `TryggLager.kt`, `Klokke.kt` | Trygg trening: hva som sendes og når, køen, og klokka. Ren Kotlin uten Android |
-| `TryggTjeneste.kt`, `TryggDor.kt`, `Nett.kt` | Tjenesten, varslene og GPS-en til Trygg trening, veien dit fra skjermen, og det eneste stedet i appen som sender noe |
-| `Tryggskjerm.kt` | Hjelpeknappen når nettsiden ikke kan hentes |
+| `Trygg.kt` | Tomme utgaver av det `Skall` og `Bro` spør Trygg trening om. Telefonen er aldri med |
 | `Signal.kt`, `Varsling.kt`, `Videre.kt`, `Varselvalg.kt` | Pip og rist, og innstillingene for dem |
 | `Turer.kt`, `LoggTjeneste.kt`, `LoggDor.kt`, `LoggRydd.kt` | Sporet mens noen synfarer, i en egen prosess. `Turer.kt` er ren Kotlin |
 | `Tillegg.kt`, `felles/bro/android.js` | Det nettvisningen mangler: nedlasting, utskrift, deling, kopiering og tent skjerm |
@@ -60,21 +57,9 @@ Kraftig er det vanlige, med de samme tonene og støtene som på iPhone (`felles/
 - **«Ikke forstyrr»** slipper vanligvis alarmer gjennom. Har løperen valgt helt stille, eller slått av alarmer der, kan ikke appen gjøre noe med det.
 - **Med hodetelefoner** går lyden bare dit, på nivå med vanlig musikk, og appen skrur aldri opp. Det samme gjelder høreapparat og bluetooth-høyttalere, for appen ser ikke forskjell. Settes de i eller tas ut midt i, bytter lyden vei.
 - **Lydstyrken** har fire trinn: Høyest (vanlig), Høy, Middels og Lav. Alarmkanalen står alltid på høyeste, og trinnet demper tonene. Slik blir det likt på alle telefoner. **Ristingen** velges for seg: Kraftig, Rolig eller Av. «Rolige varsler» fra før blir Lav og Rolig.
-- **Innstillingene** ligger i `Varselvalg`: hold på ikonet, eller gå til appen i innstillingene på telefonen. Hjelpeknappen i Trygg trening følger dem ikke, for den skal alltid høres.
-
-## Trygg trening
-Telefonen til et barn sender hvor den er mens en trening går. Avtalen med tjeneren og siden står i `felles/trygg/les-meg.md`.
-
-- **Den går i sin egen prosess**, `:trygg`, og deler ingenting med løpet. Et løp og Trygg trening kan gå samtidig, og går det galt med den ene, går den andre videre.
-- **Ingenting starter før tjeneren har godtatt en kode.** Er delen av, svarer tjeneren nei, og da er det ingen tjeneste, ingen varselkanal og ingen fil.
-- **Når Android dreper appen**, starter den ofte tjenesten igjen. Får den bruke posisjonen, går alt videre. Ellers sier den fra til barnet med et varsel, og til treneren med `g: "av"`.
-- **Når telefonen slås av og på:** på Android 8 til 10 går den videre av seg selv. Fra Android 11 får ingen app posisjonen før noen åpner den, så barnet får et varsel, og treneren får vite at telefonen ikke måler. Har telefonen skjermlås, skjer dette først når den er låst opp én gang.
-- **Tvinger noen appen til å stoppe** i innstillingene, starter ingenting før den åpnes. Da kan ikke appen slette noe heller. Det som er for gammelt, slettes når den åpnes.
-- **Prøveutgaven** sender til den ekte tjeneren, unntatt når prøvene i emulator har lagt en annen adresse i appens egne filer.
+- **Innstillingene** ligger i `Varselvalg`: hold på ikonet, eller gå til appen i innstillingene på telefonen.
 
 ## Prøvene
 `.github/workflows/okart.yml` bygger alt og kjører `prov/lop.mjs` i emulator på Android 11, 14, 16 og 17: alle kallene i broen, fremmede steder, et løp med skjermen av i dyp hvile, et uten nett der appen stoppes to ganger og løpet spilles av etterpå, sporet lagret og åpnet igjen fra filvelgeren, og et der nettsiden krasjer og appen sveipes bort. Svaret og skjermbildene ligger under kjøringen.
-
-`prov/trygg.mjs` prøver Trygg trening på Android 14, 16 og 17 mot liksom-tjeneren i `prov/trygg-tjener.mjs`: låst telefon i dyp hvile, dekningen borte, prosessen drept, telefonen slått av og på, klokka stilt, et løp samtidig, hjelp uten dekning, inne, og nei midt i.
 
 **Emulatoren kan ikke vise** hvordan GPS-en er i skogen, om noen hører pipet, hvor mye strøm det tar, eller hva Samsung og andre gjør med apper i bakgrunnen.

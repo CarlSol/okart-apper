@@ -261,6 +261,6 @@ class LopeneTest {
 
     @Test
     fun `appen sier at den kan alt i eksemplet`() {
-        assertEquals(kall("app.hei").getJSONObject("svar").getJSONObject("data").getJSONObject("kan").navn() + listOfNotNull(if (BuildConfig.TRYGG) "trygg" else null), Bro.KAN.toSet()) // trygg er forklart i felles/trygg
+        assertEquals(kall("app.hei").getJSONObject("svar").getJSONObject("data").getJSONObject("kan").navn(), Bro.KAN.toSet())
     }
 }

@@ -300,7 +300,7 @@ await del('Den ekte siden', async () => {
   const havnet = [], foer = iNettleseren();
   const lest = () => jsEller(`!document.documentElement.dataset.gammel && document.readyState === 'complete' && location.pathname + location.search`);
   // Hver adresse i fasiten som skal vises i appen, og lenken fra et resultat til Ruter
-  const fasit = [...new Set([...fs.readFileSync(new URL('../../felles/bro/funksjoner.md', import.meta.url), 'utf8').matchAll(/^\| [^|]+ \| `(\/[^`]*)` \| ja \|/gm)].map(m => m[1]))].filter(v => v !== '/trygg/barn'); // den har sin egen prøve
+  const fasit = [...new Set([...fs.readFileSync(new URL('../../felles/bro/funksjoner.md', import.meta.url), 'utf8').matchAll(/^\| [^|]+ \| `(\/[^`]*)` \| ja \|/gm)].map(m => m[1]))];
   skal('fasiten har alle sidene', fasit.length >= 16, fasit.join(' '));
   for (const fra of ['/ruter?k=1&l=2#lop=3', ...fasit]) { // uten innlogging sender tjeneren de første til /inn, og det skal også skje i appen
     await trykkLenke(fra, '');

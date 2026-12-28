@@ -24,7 +24,6 @@ Dette er fasiten for hovedappen på Android og iPhone. **Alt som hører til O-ka
 | Logge inn med kode på e-post | `/inn` | ja | nei | ikke aktuelt |
 | Logge inn med Google og Microsoft | `/inn/google` | nei (4) | nei | ikke aktuelt |
 | Min konto | `/konto` | ja | nei | ikke aktuelt |
-| Trygg trening, telefonen til barnet (bare i prøveutgaven) | `/trygg/barn` | ja | ja | ja |
 | Siste endringer | `/endringer` | ja | ja | ikke aktuelt |
 | Brukermanual | `/manual` | ja | ja | ikke aktuelt |
 | Personvern | `/personvern` | ja | etter første gang | ikke aktuelt |

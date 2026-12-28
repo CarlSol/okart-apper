@@ -12,7 +12,7 @@ enum class Vei {
     STOPP, // åpnes ikke
 }
 
-/** Skjermen på telefonen til et barn på Trygg trening. Er delen av på tjeneren, finnes ikke siden. Utgaven til Google Play viser den aldri i appen. */
+/** Skjermen på telefonen til et barn på Trygg trening. Er delen av på tjeneren, finnes ikke siden. Appen viser den aldri mens delen er på pause. */
 const val TRYGG = "/trygg/barn"
 
 private val NUMMER = Regex("tel:\\+?[0-9 ]{3,20}")
@@ -33,7 +33,7 @@ fun vei(url: String, prove: Boolean = false): Vei {
         return when {
             ".." in sti -> Vei.STOPP
             INNLOGGING.matches(sti) -> Vei.INNLOGGING
-            (sti == "/trygg" || sti.startsWith("/trygg/")) && !BuildConfig.TRYGG -> Vei.UT // ikke med i utgaven til Google Play
+            (sti == "/trygg" || sti.startsWith("/trygg/")) && !BuildConfig.TRYGG -> Vei.UT // på pause, og ikke med
             sti.startsWith("/api/") || (sti.startsWith("/bro/") && !prove) -> Vei.STOPP // ikke sider
             else -> Vei.HER // løpene, kartene og innloggingen ligger i appen, og ikke i nettleseren. Derfor vises alle våre sider her
         }

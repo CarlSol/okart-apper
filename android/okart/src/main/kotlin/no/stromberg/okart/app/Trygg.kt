@@ -7,8 +7,8 @@ import android.view.View
 import org.json.JSONObject
 import java.io.File
 
-// Trygg trening er ikke med i utgaven til Google Play. Koden, tillatelsen og tjenesten ligger i src/prove.
-// Skall og Bro er de samme i begge utgavene, så her er det de bruker. Telefonen er aldri med, og ingenting sendes.
+// Trygg trening er på pause og er ikke med i noen av utgavene. Koden, tillatelsen og tjenesten ligger på grenen android-trygg.
+// Skall og Bro er de samme der, så her er det de bruker. Telefonen er aldri med, og ingenting sendes.
 
 object TryggLager {
     @Suppress("UNUSED_PARAMETER")
@@ -22,7 +22,7 @@ object TryggDor {
 }
 
 object TryggMotor {
-    /** Nummeret til varselet i prøveutgaven. Det er aldri vist her. */
+    /** Nummeret til varselet. Det er aldri vist her. */
     const val BESKJED = 4
 }
 
