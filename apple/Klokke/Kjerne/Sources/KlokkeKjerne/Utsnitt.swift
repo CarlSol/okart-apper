@@ -33,6 +33,9 @@ public struct Utsnitt: Equatable, Sendable {
         self.h = h
     }
 
+    /// Hvor stor ringen rundt en post er på skjermen: 30 meter ute i terrenget, men aldri så liten at den ikke synes.
+    public var ring: Double { return max(b * 0.033, 30 * skala) }
+
     /// Fra midten til det ytterste som synes, i meter.
     public var radius: Double { return (b * b + h * h).squareRoot() / 2 / skala }
 
@@ -163,6 +166,35 @@ func fraStreken(_ q: some Punkt, _ a: some Punkt, _ c: some Punkt) -> Double {
 func meter(_ a: some Punkt, _ b: some Punkt) -> Double {
     let dx = b.x - a.x, dy = b.y - a.y
     return (dx * dx + dy * dy).squareRoot()
+}
+
+extension Visning {
+    /// Der «Streken knekker» skal stå: i det hjørnet eller den kanten som dekker minst av strekket fram til sted i. Øverst til høyre står klokkeslettet.
+    /// Plassen er valgt ut fra løypa, aldri ut fra hvor løperen er, så den røper ingenting.
+    public static func knekkplass(_ p: Pakke, _ i: Int, _ u: Utsnitt, hele: Bool) -> CGRect {
+        let bred: Double = u.b * 0.38, hoy: Double = u.b * 0.2, oppe: Double = u.h * 0.125, nede: Double = u.h * 0.875 - hoy, midt: Double = (u.h - hoy) / 2, r = u.ring
+        let plasser = [(0, nede), (u.b - bred, nede), (0, oppe), (0, midt), (u.b - bred, midt)].map { CGRect(x: $0.0, y: $0.1, width: bred, height: hoy) }
+        func pris(_ k: CGRect) -> Double {
+            var sum = 0.0
+            for (nr, s) in p.steder.enumerated() where hele || nr == i || nr == i - 1 {
+                let q = u.punkt(s)
+                if hypot(max(k.minX - q.x, 0, q.x - k.maxX), max(k.minY - q.y, 0, q.y - k.maxY)) < r { sum += nr == i || nr == i - 1 ? 1000 : 100 }
+            }
+            for nr in 1..<p.steder.count where hele || nr == i {
+                let l = p.streken(nr).map { u.punkt($0) }
+                let inni = zip(l, l.dropFirst()).reduce(0) { $0 + treff($1.0, $1.1, k) }
+                if inni > 0 { sum += (40 + Double(inni)) * (nr == i ? 1 : 0.2) }
+            }
+            return sum
+        }
+        return plasser.map { ($0, pris($0)) }.min { $0.1 < $1.1 }!.0
+    }
+
+    /// Hvor mye av streken fra a til z som er inni k.
+    private static func treff(_ a: Skjermpunkt, _ z: Skjermpunkt, _ k: CGRect) -> Int {
+        let m = max(1, Int(hypot(z.x - a.x, z.y - a.y) / 4))
+        return (0...m).filter { let t = Double($0) / Double(m); return k.contains(CGPoint(x: a.x + (z.x - a.x) * t, y: a.y + (z.y - a.y) * t)) }.count
+    }
 }
 
 /// Streken på skjermen fra ring til ring, gjennom alle knekkene. Tom når ringene dekker den. r er hvor stor ringen er.

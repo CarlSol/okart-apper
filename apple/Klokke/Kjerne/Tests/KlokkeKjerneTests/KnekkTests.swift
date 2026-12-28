@@ -124,7 +124,8 @@ final class KnekkTests: XCTestCase {
         l.start()
         l.staa(6)
         XCTAssertTrue(k.knekker)
-        let u = k.utsnitt, tekst = k.nesteTekst, igjen = k.tider?.meterIgjen, varsler = l.verden.varsler
+        XCTAssertNotNil(k.knekkplass)
+        let u = k.utsnitt, plass = k.knekkplass, tekst = k.nesteTekst, igjen = k.tider?.meterIgjen, varsler = l.verden.varsler
         var steg = 0, likt = true
         let naerPosten = Knekkpunkt(l.p.steder[1].x, l.p.steder[1].y + 60)
         for q in Array(l.p.streken(1).dropFirst().dropLast()) + [naerPosten] {
@@ -134,7 +135,7 @@ final class KnekkTests: XCTestCase {
                 l.y += (q.y - l.y) / d * 3
                 l.sekund()
                 steg += 1
-                likt = likt && k.knekker && k.utsnitt == u && k.nesteTekst == tekst && k.tider?.meterIgjen == igjen && k.skjerm == .lop
+                likt = likt && k.knekker && k.knekkplass == plass && k.utsnitt == u && k.nesteTekst == tekst && k.tider?.meterIgjen == igjen && k.skjerm == .lop
                 likt = likt && l.verden.varsler == varsler && l.verden.gjentatt.isEmpty
             }
         }
@@ -168,5 +169,27 @@ final class KnekkTests: XCTestCase {
         XCTAssertFalse(k.knekker)
         let f = try eksempel("knekk"), m = try await Proveloper(f.json, f.alt)
         XCTAssertEqual(m.klokke.beskrivelse(1), "Østre kolle")
+    }
+
+    /// Teksten dekket en gang starten og den forrige posten, akkurat der løperen skal begynne å følge streken.
+    func testStrekenKnekkerDekkerIkkeStrekket() throws {
+        let p = try Pakke(json: eksempel("knekk").json)
+        func dekker(_ k: CGRect, _ i: Int, _ u: Utsnitt) -> Bool {
+            let l = p.streken(i).map { u.punkt($0) }
+            let ringer = [l[0], l[l.count - 1]].contains { hypot(max(k.minX - $0.x, 0, $0.x - k.maxX), max(k.minY - $0.y, 0, $0.y - k.maxY)) < u.ring }
+            let strek = zip(l, l.dropFirst()).contains { a, z in (0...200).contains { k.contains(CGPoint(x: a.x + (z.x - a.x) * Double($0) / 200, y: a.y + (z.y - a.y) * Double($0) / 200)) } }
+            return ringer || strek
+        }
+        for (b, h) in [(324.0, 394.0), (416, 496), (422, 514)] {
+            for i in [1, 3] {
+                for (navn, u, hele) in [("strekket", Visning.strekk(p, i, b, h), false), ("posten", Visning.posten(p, i, b, h), false), ("hele", Visning.hele(p, b, h), true)] {
+                    let k = Visning.knekkplass(p, i, u, hele: hele)
+                    XCTAssertFalse(dekker(k, i, u), "\(navn) \(i) \(b)")
+                    XCTAssertTrue(k.minX >= 0 && k.maxX <= b && k.minY >= h * 0.125 - 0.01 && k.maxY <= h * 0.875 + 0.01, "\(navn) \(i) \(b)") // mellom feltene
+                    XCTAssertFalse(k.intersects(CGRect(x: b * 0.64, y: 0, width: b * 0.36, height: h * 0.165))) // og ikke bak klokkeslettet
+                }
+                XCTAssertTrue(dekker(CGRect(x: b * 0.1, y: h * 0.775, width: b * 0.8, height: h * 0.1), i, Visning.strekk(p, i, b, h))) // der den sto før
+            }
+        }
     }
 }

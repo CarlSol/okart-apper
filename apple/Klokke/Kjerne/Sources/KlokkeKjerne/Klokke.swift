@@ -859,6 +859,12 @@ public final class Klokke {
     /// Er streken til neste post knekt? Det er det samme hele strekket. Ble det borte ved knekken, ville klokka røpe hvor løperen er.
     public var knekker: Bool { return pakke.map { p in lop?.neste.map { p.knekk[$0] != nil } ?? false } ?? false }
 
+    /// Der «Streken knekker» står på kartet, i ekte skjermpunkter.
+    public var knekkplass: CGRect? {
+        guard knekker, skjerm == .lop, let p = pakke, let u = utsnitt else { return nil }
+        return Visning.knekkplass(p, nesteEllerSist, u, hele: serHele)
+    }
+
     /// Beskrivelsen av et sted, med poengene først i postplukk.
     public func beskrivelse(_ i: Int) -> String {
         guard let p = pakke, p.tekst.indices.contains(i) else { return "" }

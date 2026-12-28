@@ -18,6 +18,7 @@ struct Kartinnhold: Equatable {
     var pil: Double?
     var stor: Bool // bildet er større enn skjermen, fordi løperen kan flytte på det
     var kryss: Bool // krysset står øverst til venstre
+    var knekk: CGRect? // der «Streken knekker» står
 }
 
 /// Det ferdige bildet av kartet. Motor ber om det hver gang noe endres, og minst hvert sekund. Går en tegning galt, prøver klokka derfor igjen av seg selv, så løperen aldri står uten kart.
@@ -83,7 +84,7 @@ struct Kart: View, Equatable {
 
     // ---------- løypa ----------
     private func loype(_ c: inout GraphicsContext) {
-        let u = q.u, b = u.b, r = max(b * 0.033, 30 * u.skala), strek = max(2, b / 145) // ringen er 30 meter ute i terrenget, men aldri så liten at den ikke synes
+        let u = q.u, b = u.b, r = u.ring, strek = max(2, b / 145)
         let lilla = Color(rgb: p.lilla), steder = p.steder.map { u.punkt($0) }
         func farge(_ i: Int) -> Color { return q.plukk && q.tatt.contains(i) ? Color(white: 0.33) : lilla }
         func med(_ i: Int) -> Bool { return q.hele || abs(i - q.naa) <= 1 }
@@ -107,6 +108,7 @@ struct Kart: View, Equatable {
         let n: Double = b * 0.042, nord = u.vinkel == 0 ? nil : nordpunkt(r, n)
         var brukt = [CGRect(x: b * 0.64, y: 0, width: b * 0.36, height: u.h * 0.165)] // klokkeslettet
         if let m = nord { brukt.append(CGRect(x: m.x - n, y: m.y - n, width: 2 * n, height: 2 * n)) }
+        if let k = q.knekk { brukt.append(k) }
         numre(&c, steder, r, farge, med, brukt)
         if let m = q.meg { meg(&c, m, strek) }
         if let m = nord {
@@ -263,6 +265,7 @@ struct Kart: View, Equatable {
         if abs(m.y - h / 2) > hoy - n && abs(m.x - b / 2) < luft { m.x = m.x < b / 2 ? b / 2 - luft : b / 2 + luft } // aldri oppå ringen
         if q.kryss && m.x < b * 0.35 && m.y < h * 0.24 { m = m.y < m.x ? Skjermpunkt(x: b * 0.35, y: m.y) : Skjermpunkt(x: m.x, y: h * 0.24) } // heller ikke bak krysset
         if m.x > b * 0.6 && m.y < h * 0.21 { m.y = h * 0.21 } // eller bak klokkeslettet
+        if let k = q.knekk, k.insetBy(dx: -n, dy: -n).contains(m.cg) { m.y = k.midY > h / 2 ? k.minY - n * 1.3 : k.maxY + n * 1.3 } // eller bak «Streken knekker»
         return m
     }
 }

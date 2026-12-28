@@ -12,7 +12,7 @@ extension Klokke {
         let viser = skjerm == .her || skjerm == .tilbake
         return Kartinnhold(u: u, id: p.id, harKart: kartfil != nil, naa: nesteEllerSist, hele: serHele, streker: skjerm != .tilbake, plukk: plukk,
                            tatt: Set((lop?.tilstand.tatt ?? [:]).keys), meg: viser ? fersk : nil, vei: skjerm == .tilbake ? vei?.linje ?? [] : [], gaatt: skjerm == .tilbake ? gaatt : [], pil: skjerm == .tilbake ? pil : nil,
-                           stor: kanFlytte || skjerm == .tilbake, kryss: skjerm == .kart || viser)
+                           stor: kanFlytte || skjerm == .tilbake, kryss: skjerm == .kart || viser, knekk: knekkplass)
     }
 }
 
@@ -29,7 +29,7 @@ struct Lop: View {
             Color.black.ignoresSafeArea()
             if let q = k.kartinnhold, let p = k.pakke, !dempet {
                 Kart(p: p, k: k.kartfil, q: q).equatable()
-                Felt(k: k, nede: k.nesteTekst, knekk: k.knekker)
+                Felt(k: k, nede: k.nesteTekst, knekk: q.knekk.map { ($0, q.u.b) })
             } else if k.visning.rawValue >= Bildevalg.tider.rawValue && !dempet {
                 Tidside(k: k, side: k.visning)
             } else {
@@ -68,7 +68,7 @@ struct Felt: View {
     var oppe: String?
     var kryss: (() -> Void)?
     var tykt = false
-    var knekk = false // «Streken knekker» over feltet nederst
+    var knekk: (plass: CGRect, b: Double)? // «Streken knekker», i skjermpunkter på en skjerm som er b bred
 
     var body: some View {
         GeometryReader { g in
@@ -90,17 +90,6 @@ struct Felt: View {
                 .frame(height: felt)
                 .background(.black)
                 Spacer(minLength: 0)
-                if knekk {
-                    Text("Streken knekker")
-                        .font(.system(size: felt * 0.62, weight: .bold, design: .rounded))
-                        .foregroundStyle(Color.lys)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .padding(.horizontal, 10)
-                        .frame(height: felt * 0.8)
-                        .background(.black, in: UnevenRoundedRectangle(topLeadingRadius: 8, topTrailingRadius: 8))
-                        .accessibilityIdentifier("knekker")
-                }
                 Text(nede)
                     .font(.system(size: felt * (tykt ? 0.85 : 0.78), weight: .bold, design: .rounded).monospacedDigit())
                     .foregroundStyle(.white)
@@ -112,6 +101,20 @@ struct Felt: View {
                     .background(.black)
                     .accessibilityIdentifier("nede")
                     .accessibilityValue(k.visning.navn)
+            }
+            if let q = knekk {
+                let m = b / q.b
+                Text("Streken\nknekker")
+                    .font(.system(size: b * 0.08, weight: .bold, design: .rounded))
+                    .foregroundStyle(Color.lys)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.6)
+                    .frame(width: q.plass.width * m, height: q.plass.height * m)
+                    .background(.black, in: RoundedRectangle(cornerRadius: 7))
+                    .position(x: q.plass.midX * m, y: q.plass.midY * m)
+                    .accessibilityLabel("Streken knekker")
+                    .accessibilityIdentifier("knekker")
             }
         }
         .background(alignment: .topTrailing) { // på de største klokkene står klokkeslettet lavere enn feltet
