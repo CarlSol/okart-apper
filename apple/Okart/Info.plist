@@ -42,11 +42,11 @@
 	</array>
 	<!-- De samme ordene som i felles/tekster/nb.json. En prøve ser etter at de er like -->
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>O-kart ser når du er ved en post, også når skjermen er av. Posisjonen blir på telefonen.</string>
+	<string>O-kart ser når du er ved en post, også når skjermen er av. Stedet sendes bare når du selv velger det.</string>
 	<key>NSLocationTemporaryUsageDescriptionDictionary</key>
 	<dict>
 		<key>lop</key>
-		<string>Med omtrentlig posisjon vet ikke O-kart når du er ved posten. Posisjonen blir på telefonen.</string>
+		<string>Med omtrentlig posisjon vet ikke O-kart når du er ved posten. Løpet blir på telefonen.</string>
 	</dict>
 	<!-- Sporene løperen kan åpne på «Ruter». iPhone kjenner dem ikke fra før, og da kan de ikke velges -->
 	<key>UTImportedTypeDeclarations</key>

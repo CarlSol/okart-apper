@@ -73,7 +73,11 @@ final class FileneTests: XCTestCase {
         let p = try plist("App/PrivacyInfo.xcprivacy")
         XCTAssertEqual(p["NSPrivacyTracking"] as? Bool, false)
         let samlet = try XCTUnwrap(p["NSPrivacyCollectedDataTypes"] as? [[String: Any]])
-        XCTAssertFalse(samlet.contains { ($0["NSPrivacyCollectedDataType"] as? String ?? "").contains("Location") }, "Posisjonen blir på telefonen")
+        let sted = samlet.filter { ($0["NSPrivacyCollectedDataType"] as? String ?? "").contains("Location") }
+        XCTAssertEqual(sted.map { $0["NSPrivacyCollectedDataType"] as? String }, ["NSPrivacyCollectedDataTypePreciseLocation"], "«Her er jeg» sender stedet når løperen trykker Send")
+        XCTAssertEqual(sted.first?["NSPrivacyCollectedDataTypeLinked"] as? Bool, true)
+        XCTAssertEqual(sted.first?["NSPrivacyCollectedDataTypePurposes"] as? [String], ["NSPrivacyCollectedDataTypePurposeAppFunctionality"])
+        XCTAssertFalse(try lesTekst("felles/tekster/nb.json").contains("Posisjonen blir på telefonen"), "Da ville teksten si noe annet enn filen")
         XCTAssertTrue(samlet.allSatisfy { $0["NSPrivacyCollectedDataTypeTracking"] as? Bool == false })
     }
 

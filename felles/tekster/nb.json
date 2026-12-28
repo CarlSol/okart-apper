@@ -24,8 +24,8 @@
   "stoppet_tittel": "Telefonen stoppet O-kart",
   "stoppet_tekst": "Trykk for å fortsette løpet.",
 
-  "lov_posisjon_iphone": "O-kart ser når du er ved en post, også når skjermen er av. Posisjonen blir på telefonen.",
-  "lov_noyaktig_iphone": "Med omtrentlig posisjon vet ikke O-kart når du er ved posten. Posisjonen blir på telefonen.",
+  "lov_posisjon_iphone": "O-kart ser når du er ved en post, også når skjermen er av. Stedet sendes bare når du selv velger det.",
+  "lov_noyaktig_iphone": "Med omtrentlig posisjon vet ikke O-kart når du er ved posten. Løpet blir på telefonen.",
 
   "lav_lyd": "Lyden er lav: {volum} %. Skru opp med knappen på siden av telefonen.",
 

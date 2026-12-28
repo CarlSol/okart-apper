@@ -72,9 +72,9 @@ Appen skal kunne brukes av alle, også de minste. Svar **nei** eller **«None»*
 | User Content: **Customer Support** | Tilbakemeldinger |
 | Usage Data: **Product Interaction** | Hvilken dag du sist var inne |
 
-For hver av dem: brukes til «App Functionality», er knyttet til personen («linked»), og brukes **ikke** til sporing («tracking»). De samme svarene ligger i appen (`App/PrivacyInfo.xcprivacy`), og en prøve ser etter at stedet ikke er med.
+For hver av dem: brukes til «App Functionality», er knyttet til personen («linked»), og brukes **ikke** til sporing («tracking»). De samme svarene ligger i appen (`App/PrivacyInfo.xcprivacy`), og en prøve ser etter at stedet er med.
 
-**Location skal ikke krysses av nå.** Posisjonen, sporet og tidene i et løp blir på telefonen, og det som bare er på telefonen, regnes [ikke som samlet inn](https://developer.apple.com/app-store/app-privacy-details/).
+**Location: kryss av for Precise Location**, med de samme svarene som de andre. Trykker noen «Her er jeg» i «Noe er feil her» og så «Send», følger stedet med meldingen. Sporet og tidene i et løp blir på telefonen, og det som bare er på telefonen, regnes [ikke som samlet inn](https://developer.apple.com/app-store/app-privacy-details/).
 
 Usikkert: tjeneren husker IP-adressen i ett døgn når noen ber om en kode på e-post. Apple sier at det skal oppgis etter hva adressen brukes til. Vi bruker den bare mot misbruk, og finner ikke noe slag som passer.
 
@@ -85,7 +85,7 @@ Apple må kunne logge inn, og kontrolløren får ikke kode på vår e-post. Lag 
 >
 > How to test: Open the app, tap "Logg inn", and enter the code from the password field under "Koden i lenken". Open the map and the course, tap "Løp" and "Uten postskjermer". Allow precise location and notifications, and tap "Start". Background location is used only between "Start" and the finish, and the blue indicator is shown the whole time.
 >
-> The controls are in a forest in Norway, so a video of a real run is attached. The Apple Watch app is included. It runs a workout session so it can follow the run with the wrist down, and saves the workout to Apple Health only if the runner says yes afterwards. It reads nothing from Health. The app has no purchases, ads or tracking. The position stays on the phone.
+> The controls are in a forest in Norway, so a video of a real run is attached. The Apple Watch app is included. It runs a workout session so it can follow the run with the wrist down, and saves the workout to Apple Health only if the runner says yes afterwards. It reads nothing from Health. The app has no purchases, ads or tracking. The run and its track stay on the phone. A position is sent only if the user reports a map error, taps "Her er jeg" (Here I am) and then "Send".
 
 Legg ved en kort video fra et ekte løp: start, låst telefon, varselet ved en post, og resultatet.
 
@@ -103,8 +103,8 @@ Legg ved en kort video fra et ekte løp: start, låst telefon, varselet ved en p
 **Den dagen posisjonen sendes til en trener eller en forelder**, må dette være på plass før utgaven slippes:
 1. Løperen får vite hvem som ser den, og sier ja før noe sendes ([5.1.5](https://developer.apple.com/app-store/review/guidelines/#5.1.5)). Er løperen under 13 år, er det i Norge en forelder som må si ja når vi bygger på samtykke ([personopplysningsloven § 5](https://lovdata.no/lov/2018-06-15-38/§5)).
 2. Det synes hele tiden at den sendes, og det er lett å slå av.
-3. Teksten iPhone viser når den spør om posisjon, må endres. I dag sier den at posisjonen blir på telefonen. Den ligger i appen, så det krever en ny utgave.
-4. «Precise Location» krysses av under App Privacy og legges i `PrivacyInfo.xcprivacy`, «Shared Location» blir ja under aldersgrensen, og personvernsiden sier hvem som ser den og når den slettes.
+3. Teksten iPhone viser når den spør om posisjon, må endres. I dag sier den at stedet bare sendes når løperen selv velger det. Den ligger i appen, så det krever en ny utgave.
+4. «Precise Location» er alt krysset av. «Shared Location» blir ja under aldersgrensen, og personvernsiden sier hvem som ser den og når den slettes.
 5. Appen må ikke selges inn som nødhjelp. Apple godtar ikke posisjon brukt til å tilby redning.
 
 ## 4. Tekst til butikken
@@ -132,7 +132,7 @@ Et utkast. Apple teller tegn, og alle er innenfor.
 >
 > Med Apple Watch kan du løpe uten telefon. Klokka viser kartet, rister ved posten og lagrer turen i Apple Helse hvis du sier ja.
 >
-> Posisjonen blir på telefonen eller klokka. Appen er gratis, og har ingen reklame, ingen kjøp og ingen sporing.
+> Løpet blir på telefonen eller klokka. Stedet ditt sendes bare når du selv velger det. Appen er gratis, og har ingen reklame, ingen kjøp og ingen sporing.
 >
 > Å følge løpet i bakgrunnen bruker batteri. Lad telefonen før du løper, og se deg for: kartet kan ta feil.
 >
