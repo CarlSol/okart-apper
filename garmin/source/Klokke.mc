@@ -858,12 +858,21 @@ class Klokke {
         }
         if (s == S_VEIER) {
             var f = fot as Fotspor;
-            ut.add(new Valg("Stien på kartet", langt((_funnet as Rute).igjen), :spor_sti, _leterEtter));
-            if (_leterEtter == MOT_START) {
+            var igjen = (_funnet as Rute).igjen;
+            var sti = new Valg("Stien på kartet", langt(igjen), :spor_sti, _leterEtter);
+            ut.add(sti);
+            if (_leterEtter == MOT_START) { // sporet går bare til start
                 steder = f.steder();
                 ut.add(new Valg("Samme vei tilbake", langt(f.lengde) + " i sporet", :spor_vei, steder.size() - 1));
+                if (Strek.sporetForst(f.lengde, igjen)) {
+                    ut.remove(sti);
+                    ut.add(sti);
+                }
             }
-            ut.add(new Valg("Bare luftlinja", "velg vei selv", :spor_luft, _leterEtter));
+            var her = fersk();
+            var p = pakke as Pakke;
+            var i = _leterEtter == MOT_START ? 0 : _leterEtter;
+            ut.add(new Valg("Bare luftlinja", (her == null ? "" : langt(Regning.avstand(her[0], her[1], p.x[i], p.y[i])) + ", ") + "velg vei selv", :spor_luft, _leterEtter)); // alltid sist
             return ut;
         }
         if (s == S_VEIVALG) {

@@ -39,3 +39,4 @@ test('de siste 12 meterne: ingen strek over et gjerde, og løperen får vite det
   const fri = finn(RUNDT, [200, 111], [120, 100]); assert.equal(fri.fritt, true); assert.deepEqual(fri.vei.at(-1), [200, 111]);
   const to = { sti: { k: dm([0, 100, 300, 100, 0, 125, 300, 125, 320, 112]), e: [[0, 1], [2, 3], [1, 4], [3, 4]] }, fare: fare(60, 60, (x, y) => y > 100 && y < 110) }, q = finn(to, [150, 111], [320, 112]); assert.equal(q.fritt, true); assert.equal(q.vei.at(-2)[1], 125); // stien på den frie siden, 14 m unna, og ikke den 11 m unna bak gjerdet
 });
+test('«Hvilken vei?»: den korteste øverst, og eget spor når det er omtrent like langt', () => { for (const [spor, sti, først] of [[170, 620, true], [600, 600, true], [719, 600, true], [721, 600, false], [1400, 700, false]]) assert.equal(M.kall('Strek', 'sporetForst', M.F(spor), M.F(sti)), først, `${spor} og ${sti}`); });

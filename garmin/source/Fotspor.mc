@@ -41,6 +41,11 @@ module Strek {
         return t < 0.0 ? 0.0 : (t > 1.0 ? 1.0 : t);
     }
 
+    //! Skal «Samme vei tilbake» stå over «Stien på kartet»? Ja når den er kortest, og når den er høyst en femdel lengre, for der har løperen alt gått
+    function sporetForst(spor as Float, sti as Float) as Boolean {
+        return spor <= sti * 1.2;
+    }
+
     //! Meter fra (x, y) til streken fra a til b
     function langt(x as Float, y as Float, ax as Float, ay as Float, bx as Float, by as Float) as Float {
         var t = del(x, y, ax, ay, bx, by);
