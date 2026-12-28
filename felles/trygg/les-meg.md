@@ -60,6 +60,8 @@ De andre svarer med det samme. Fra appen, av seg selv: `trygg.endret`, som et vi
 | `grunn` | Bare ved `slutt`: `ferdig`, `nei` (foresatte sa nei), `fjernet` (treneren koblet fra) eller `gammel`. Vises i ti minutter |
 | `navn`, `barn`, `ser`, `folger`, `telefon`, `kart` | Slik tjeneren sa det sist. Når treningen er slutt, er `telefon` alltid `null`: nummeret er slettet |
 | `hjelp` | `null`, `sender`, `ikke`, `sendt` eller `kommer` |
+| `mangler` | Ett minutt etter et rop: `fatt` når ingen trener har fått det, `svar` når ingen har svart. Ellers `null`. Da står «Ring treneren» der |
+| `vakt` | Så mange trenere får alarmer med skjermen av. `null` når tjeneren ikke sier det |
 | `kontakt` | Har tjeneren svart det siste minuttet? |
 | `svarFor` | ms siden det siste svaret |
 | `nytt` | Har tjeneren et sted som er under halvannet minutt gammelt? |
@@ -85,3 +87,31 @@ Et barn som har gått seg bort, åpner telefonen der det ikke er dekning. Da kan
 **Knappen holdes inne i ti sekunder.** Tallene, pipene og ristingen står i `felles/lyd/hjelp.json`, og er de samme som på nettsiden. Pipene går i alarmkanalen på minst et vanlig volum, og volumet settes tilbake etterpå. Så lenge knappen holdes, og mens «sendt» eller «ikke sendt» spilles, er varslene om poster stille. Posten blir tatt som vanlig.
 
 «Ring treneren» åpner telefonappen med nummeret. Appen ringer aldri selv.
+
+# Vakten: alarmen til treneren når skjermen er av
+
+**Stillhet betyr aldri at alt er bra.** Appen til treneren spør tjeneren selv, uten nettsiden, så lenge treningen går. Tjeneren avgjør hva som er en alarm. Bare i prøveutgaven av Android foreløpig, og av til tjeneren slår den på.
+
+`POST /t/vakt` med billetten i `Authorization`, hvert tiende sekund, og hvert femte når noe venter. Inn: `hores`, `hort`, `fatt` og `gjor`. Ut: hele listen over alarmer hver gang. Billetten gjelder bare alarmene på den ene treningen, og innloggingen til treneren er aldri i appen.
+
+| Kall fra siden | Hva appen gjør |
+|---|---|
+| `vakt.start` | `{ billett, id, navn, adresse }`. `navn: true` viser navnet på en låst skjerm. `adresse` må begynne med `/trygg/trener`. Nei: `ugyldig`, `varsler-nei`, `fullt` |
+| `vakt.prov` | Spiller alarmen, og spør i et varsel om treneren hørte den. Svaret teller bare når telefonen faktisk slapp lyden gjennom |
+| `vakt.tilstand` | `{ hva, grunn, id, svarFor, ute, andre, prov, hores, navn, alarmer }`. `hva` er `av`, `vakt`, `borte` eller `slutt` |
+| `vakt.stopp` | Slår av og sletter |
+
+Fra appen, av seg selv: `vakt.endret`.
+
+| Når | Lyd og risting (`felles/lyd/vakt.json`) |
+|---|---|
+| Et barn trenger hjelp, eller finner ikke veien | Hvert 8. sekund i ett minutt, så hvert 30., til barnet har fått svar |
+| Mistet kontakt med et barn, eller langt utenfor | Hvert 5. minutt til noen trykker «Sett» |
+| Treneren har stoppet lyden uten å svare barnet | En påminnelse etter ett minutt, og så hvert minutt |
+| Et svar som ikke er kommet fram på 15 sekunder | «Ikke sendt», og så hvert minutt |
+| Ikke svar fra tjeneren på 60 sekunder | «Du får ikke alarmer nå», og så hvert 2. minutt. Teksten kommer etter 30 |
+| Vakten er over | Én gang |
+
+- Lyden går i alarmkanalen på høyeste volum, og volumet settes tilbake. `fatt` sendes bare når lyden gikk og telefonen slapp den gjennom.
+- Stopper en annen trener bare lyden, ringer det videre her. Svarer hun barnet, blir det stille hos alle.
+- Dør appen, starter Android den igjen, og den starter selv når telefonen er slått på og låst opp én gang. Går ikke det, sier tjeneren fra til de andre etter 40 sekunder.

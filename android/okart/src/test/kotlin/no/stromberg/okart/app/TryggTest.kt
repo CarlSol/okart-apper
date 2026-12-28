@@ -65,7 +65,7 @@ private class Tjener(private val naa: () -> Long) {
         slutt?.let { return JSONObject().put("hva", "slutt").put("grunn", it).put("fikk", n).put("naa", naa()) }
         val hva = if (!koblet) "vent" else if (hvor == "ute") "send" else "hvil"
         val (om, stille) = if (hva == "vent") 3 to 3 else if (hva == "hvil") 20 to 20 else if (hjelp != null) 10 to 10 else 20 to 45
-        val hj = hjelp?.takeIf { hva == "send" }?.let { JSONObject().put("id", if (h in rop) h else it.getLong("id")).put("sett", if (sett) naa() else JSONObject.NULL).put("navn", if (sett) "Berit" else JSONObject.NULL) }
+        val hj = hjelp?.takeIf { hva == "send" }?.let { JSONObject().put("id", if (h in rop) h else it.getLong("id")).put("sett", if (sett) naa() else JSONObject.NULL).also { h -> if (hjelp!!.has("fatt")) h.put("fatt", hjelp!!.get("fatt")) }.put("navn", if (sett) "Berit" else JSONObject.NULL) }
         return JSONObject().put("hva", hva).put("fikk", n).put("naa", naa()).put("om", om).put("stille", stille).put("navn", "Gul 3").put("barn", if (koblet) "Ulv" else JSONObject.NULL).put("folger", folger)
             .put("ser", JSONArray(if (hva == "send") listOf("Far") else emptyList<String>())).put("hjelp", hj ?: JSONObject.NULL).put("telefon", if (koblet) "+47 000 00" else JSONObject.NULL).put("kart", koblet)
     }
@@ -247,6 +247,29 @@ class TryggTest {
         v.trygg.lukk()
         assertEquals("kode", stand("hva"))
         assertTrue("trygg" in Bro.KAN)
+    }
+
+    @Test
+    fun `svarer ingen trener på ett minutt, får barnet vite det, og det skiller mellom ikke fått og ikke svart`() {
+        val ord = Ord(File("../../felles/tekster/nb.json").readText())
+        ute()
+        v.trygg.hjelp()
+        gaa(70)
+        assertNull("En tjener som ikke sier noe om det, gir ingen ny påstand", stand("mangler"))
+        v.tjener.hjelp!!.put("fatt", JSONObject.NULL)
+        v.rist.clear()
+        gaa(12)
+        assertEquals("fatt", stand("mangler"))
+        assertEquals("Treneren har ikke fått beskjeden ennå" to "Bli der du er. Ring treneren.", ord.trygg(v.trygg.tilstand(), true))
+        v.tjener.hjelp!!.put("fatt", v.ekte)
+        gaa(12)
+        assertEquals("svar", stand("mangler"))
+        assertEquals("Treneren har ikke svart ennå", ord.trygg(v.trygg.tilstand()).first)
+        assertEquals("Rister én gang for hver", listOf("mangler", "mangler"), v.rist)
+        v.tjener.sett = true
+        gaa(12)
+        assertNull(stand("mangler"))
+        assertEquals("kommer", stand("hjelp"))
     }
 
     // ---------- det vanlige ----------

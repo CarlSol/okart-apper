@@ -58,7 +58,7 @@ class VaktTest {
         }
         override fun lyd(hva: Vaktlyd, id: String?) {
             lyder += Triple(naa, hva, id)
-            if (hva == Vaktlyd.ALARM && id != null && svarer) ko.addLast { vakt.spilt(id) }
+            if (hva == Vaktlyd.ALARM && svarer) ko.addLast { if (id != null) vakt.spilt(id) else vakt.provSpilt() }
         }
         override fun stille() { stille++ }
         override fun hores() = kanHore
@@ -84,6 +84,8 @@ class VaktTest {
     private fun paa() {
         t.alarmer.clear()
         vakt.start(V, "3", false, STI)
+        t.svarene()
+        vakt.prov()
         t.svarene()
         vakt.bekreft()
         t.svarene()
@@ -334,6 +336,14 @@ class VaktTest {
         assertEquals("lydlos", assertThrows(Nei::class.java) { vakt.bekreft() }.feil)
         assertFalse(vakt.tilstand().getBoolean("prov"))
         t.kanHore = "ja"
+        assertThrows("Ingen har spilt den ennå", Nei::class.java) { vakt.bekreft() }
+        t.svarer = false
+        vakt.prov()
+        t.svarene()
+        assertThrows("Telefonen slapp den ikke gjennom", Nei::class.java) { vakt.bekreft() }
+        t.svarer = true
+        vakt.prov()
+        t.svarene()
         vakt.bekreft()
         t.svarene()
         assertTrue(t.inn.last().second.getBoolean("hort"))
@@ -365,6 +375,8 @@ class VaktTest {
         t.svarene()
         assertEquals("Vakt på. 12 ute.", v().tittel)
         assertEquals("Hør prøvealarmen før treningen starter. Sjekket kl. 14.32.", v().tekst)
+        vakt.prov()
+        t.svarene()
         vakt.bekreft()
         t.svarene()
         val id = t.alarm("hjelp", leder = true)
@@ -377,7 +389,7 @@ class VaktTest {
         assertEquals("Rev trenger hjelp", v().tittel)
         t.nett = "nei"
         vakt.trykk(id, "kommer")
-        assertEquals("Mistet kontakt med Rev", v().tittel)
+        assertEquals("Ikke hørt fra Rev på 5 minutter", v().tittel)
         assertEquals(listOf("sett"), v().svar)
         t.svarene()
         t.alarmer.clear()

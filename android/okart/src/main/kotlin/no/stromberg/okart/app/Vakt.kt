@@ -103,6 +103,7 @@ class Vakt(private val lager: VaktLager, private val klokke: Klokke, private val
     private var visNavn = false
     private var id = ""
     private var adresse = "/"
+    private var provSpilt = false // prøvealarmen kunne høres
     private var hort = false // treneren har hørt prøvealarmen, og sagt det
     private var grunn: String? = null // hvorfor den er over
 
@@ -192,16 +193,23 @@ class Vakt(private val lager: VaktLager, private val klokke: Klokke, private val
 
     /** Spiller alarmen på ekte, så treneren hører den på akkurat denne telefonen. */
     fun prov() {
+        provSpilt = false
         sistLyd = klokke.naa()
         verden.lyd(Vaktlyd.ALARM, null)
     }
 
-    /** Treneren trykket «Jeg hørte den». */
+    /** Telefonen slapp prøvealarmen gjennom. */
+    fun provSpilt() {
+        provSpilt = true
+    }
+
+    /** Treneren trykket «Jeg hørte den». Det teller bare når telefonen faktisk spilte den. */
     @Throws(Nei::class)
     fun bekreft() {
         if (!gaar) throw Nei("finnes-ikke")
         hores = verden.hores()
         if (hores != "ja") throw Nei(hores)
+        if (!provSpilt) throw Nei("ugyldig")
         hort = true
         haster = true
         lagre()
@@ -330,6 +338,7 @@ class Vakt(private val lager: VaktLager, private val klokke: Klokke, private val
         billett = null
         grunn = null
         hort = false
+        provSpilt = false
         alarmer = emptyList()
         for (m in listOf(trykk, spilt, minnet)) m.clear()
         fatt.clear()
@@ -445,11 +454,11 @@ class Vakt(private val lager: VaktLager, private val klokke: Klokke, private val
 }
 
 /** Det varselet viser: tittel, tekst, og alarmen knappene gjelder. */
-class Vaktvarsel(val tittel: String, val tekst: String, val alarm: String?, val svar: List<String>)
+class Vaktvarsel(val tittel: String, val tekst: String, val alarm: String?, val svar: List<String>, val haster: Boolean)
 
 /** Navnet står bare der når treneren har valgt det, for varselet synes på en låst skjerm. kl lager et klokkeslett av ms siden 1970. */
 fun Ord.vakt(t: JSONObject, naa: Long, kl: (Long) -> String): Vaktvarsel {
-    fun enkel(tittel: String, tekst: String) = Vaktvarsel(tittel, tekst, null, emptyList())
+    fun enkel(tittel: String, tekst: String, haster: Boolean = false) = Vaktvarsel(tittel, tekst, null, emptyList(), haster)
     val hva = t.getString("hva")
     if (hva == "slutt" || hva == "av") return enkel(gi("vakt_slutt"), gi(if (t.tekst("grunn") == "ferdig") "vakt_slutt_ferdig" else "vakt_slutt_annet"))
     val svarte = t.tall("svarFor")?.let { kl(naa - it) }
@@ -459,19 +468,20 @@ fun Ord.vakt(t: JSONObject, naa: Long, kl: (Long) -> String): Vaktvarsel {
     val venter = alle.filter { (o, a) -> !a.dempet && o.isNull("sender") }
     val ubesvart = alle.filter { (o, _) -> o.getBoolean("ubesvart") }
     val (o, a) = (venter + ubesvart + sender).firstOrNull() ?: return when {
-        borte != null -> enkel(gi("vakt_borte"), borte)
-        t.getString("hores") != "ja" -> enkel(gi("vakt_lydlos"), gi("vakt_lydlos_tekst"))
+        borte != null -> enkel(gi("vakt_borte"), borte, svarte != null)
+        t.getString("hores") != "ja" -> enkel(gi("vakt_lydlos"), gi("vakt_lydlos_tekst"), true)
         else -> enkel(gi("vakt_paa", "ute" to t.getInt("ute")), listOfNotNull(if (!t.getBoolean("prov")) gi("vakt_prov") else null, if (t.getInt("andre") == 0) gi("vakt_alene") else null, svarte?.let { gi("vakt_sjekket", "kl" to it) }).joinToString(" "))
     }
     val stoppet = ubesvart.any { it.first === o }
     val underveis = !stoppet && sender.any { it.first === o }
     val tittel = if (stoppet) "vakt_ubesvart" else mapOf("hjelp" to "vakt_hjelp", "vei" to "vakt_vei", "borte" to "vakt_mistet", "ute" to "vakt_ute")[a.slag] ?: "vakt_ukjent"
-    val barn = a.navn?.takeIf { t.getBoolean("navn") } ?: gi("vakt_barn").let { if (tittel == "vakt_mistet" || tittel == "vakt_ukjent") it.replaceFirstChar(Char::lowercase) else it }
+    val barn = a.navn?.takeIf { t.getBoolean("navn") } ?: gi("vakt_barn").let { if (tittel in listOf("vakt_mistet", "vakt_ukjent", "vakt_ubesvart")) it.replaceFirstChar(Char::lowercase) else it }
     val flere = (venter + ubesvart).map { it.second.id }.distinct().size - 1
     return Vaktvarsel(
         gi(tittel, "barn" to barn),
         listOfNotNull(gi(if (stoppet) "vakt_ubesvart_tekst" else if (underveis) "vakt_sender" else if (a.haster) "vakt_vent" else "vakt_gjelder"), if (flere > 0) gi("vakt_flere", "antall" to flere) else null, borte).joinToString(" "),
         a.id,
         if (underveis) emptyList() else a.svarene,
+        true,
     )
 }

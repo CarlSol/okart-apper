@@ -242,7 +242,7 @@ class Tryggskjerm(ctx: Context, private val ord: Ord, foran: (Boolean) -> Unit, 
         for (v in listOf(tittel, under, merk, bort)) v.setTextColor(foran)
         sett(tittel, a)
         sett(under, b)
-        sett(merk, if (rop == "ikke") ord.gi("trygg_prover") else if (rop == "sendt") ord.gi("trygg_ikke_sett") else "")
+        sett(merk, if (rop == "ikke") ord.gi("trygg_prover") else if (rop == "sendt" && t.isNull("mangler")) ord.gi("trygg_ikke_sett") else "")
         nummer = t.tekst("telefon")
         ringer.visibility = if (nummer != null && (rop != null || !t.getBoolean("kontakt") || t.tekst("grunn") in listOf("nei", "fjernet"))) VISIBLE else GONE
         val ute = hva == "send" && rop == null

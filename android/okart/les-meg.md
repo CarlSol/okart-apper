@@ -79,6 +79,8 @@ Til vanlig svarer prøveutgaven selv på adressene våre med en etterlignet side
 
 `prov/lop.mjs` prøver løpet på Android 11, 14, 16 og 17: alle kallene i broen, fremmede steder, et løp med skjermen av i dyp hvile, et uten nett der appen stoppes to ganger og løpet spilles av etterpå, sporet lagret og åpnet igjen fra filvelgeren, og et der nettsiden krasjer og appen sveipes bort. Svaret og skjermbildene ligger under kjøringen.
 
+`prov/vakt.mjs` prøver alarmen til en trener mot liksom-tjeneren i `prov/vakt-tjener.mjs`: låst telefon i dyp hvile, lydløs, uten nett, appen drept, telefonen slått av og på, og to trenere. Den skriver tidene til alarmen er hørt.
+
 `prov/trygg.mjs` prøver Trygg trening på Android 14, 16 og 17 mot liksom-tjeneren i `prov/trygg-tjener.mjs`: låst telefon i dyp hvile, dekningen borte, prosessen drept, telefonen slått av og på, klokka stilt, et løp samtidig, hjelp uten dekning, inne, og nei midt i.
 
 **Emulatoren kan ikke vise** hvordan GPS-en er i skogen, om noen hører pipet, hvor mye strøm det tar, eller hva Samsung og andre gjør med apper i bakgrunnen.

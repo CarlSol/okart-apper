@@ -368,7 +368,7 @@ await del('Hjelp uten dekning', async () => {
   skal('«sendt» har sin egen lyd, én gang', lyder().filter(l => l === 'sendt').length === 1, lyder().filter(l => l.length > 3).join(' '));
   await holdInne(10_600);
   await til('et vanlig langt trykk er hjelp', () => tjener.hjelp, 20);
-  skal('et vanlig langt trykk er hjelp', true);
+  { const m = tjener.meldinger.find(q => q.h === tjener.hjelp.id), ms = m.kom - (m.h + tjener.rett); skal('et vanlig langt trykk er hjelp, og tjeneren har det med en gang', ms < 5000, `${(ms / 1000).toFixed(1)} s fra knappen var holdt lenge nok`); }
   tjener.ferdigMedHjelpen();
   await til('knappen er tilbake', () => staar('Jeg trenger hjelp'), 30);
 });

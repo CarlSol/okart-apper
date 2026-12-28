@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Vakten til en trener går i forgrunnen så lenge treningen varer. dataSync stoppes etter seks timer og kan ikke starte når telefonen slås på, og da ville alarmen blitt stille. Bare i prøveutgaven -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
     <!-- Liksom-tjeneren i prøvene ligger på maskinen emulatoren går på, uten kryptering -->
     <application android:networkSecurityConfig="@xml/prove_nett">
         <!-- Svaret fra nettleseren når noen logger inn med Google eller Microsoft. Bare her til svaret kan komme på en https-adresse bare vår app får -->
@@ -13,6 +16,33 @@
                 <data android:scheme="${applicationId}" />
             </intent-filter>
         </activity>
+        <!-- Vakten går i en egen prosess: krasjer nettsiden, går den videre -->
+        <service
+            android:name=".VaktTjeneste"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:process=":vakt">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Safety alarm for a coach during a children's orienteering training. It asks our server every ten seconds whether a child has pressed the help button, and sounds an alarm also when the phone is locked." />
+        </service>
+        <provider
+            android:name=".VaktDor"
+            android:authorities="${applicationId}.vakt"
+            android:exported="false"
+            android:process=":vakt" />
+        <receiver
+            android:name=".VaktTrykk"
+            android:exported="false"
+            android:process=":vakt" />
+        <receiver
+            android:name=".VaktOppstart"
+            android:exported="false"
+            android:process=":vakt">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
         <!-- Et eget ikon til prøveløypa, som virker uten innlogging -->
         <activity-alias
             android:name=".Proveloype"

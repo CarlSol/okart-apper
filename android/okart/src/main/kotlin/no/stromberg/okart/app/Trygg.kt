@@ -81,6 +81,7 @@ class Trygg(private val lager: TryggLager, private val klokke: Klokke, private v
     private var sistLaget = 0L
     private var haster = false
     private var vist = ""
+    private var savnet: String? = null // det barnet sist fikk vite at det mangler
 
     /** Posisjonen er slått av, eller appen får ikke bruke den. */
     var nektet = false
@@ -399,6 +400,13 @@ class Trygg(private val lager: TryggLager, private val klokke: Klokke, private v
         return if (o.kvittert) { if (sett(o.svar)) "kommer" else "sendt" } else if (feilet || naa - o.h > VENT_SVAR) "ikke" else "sender"
     }
 
+    /** Ett minutt etter et rop: «fatt» når ingen trener har fått det, «svar» når ingen har svart. null når alt er som det skal, og når tjeneren ikke sier noe om det. */
+    private fun mangler(naa: Long): String? {
+        val o = okt?.takeIf { it.h != 0L && it.kvittert && it.hva == "send" && naa - it.h >= MANGLER } ?: return null
+        val h = o.svar.optJSONObject("hjelp")?.takeIf { it.has("fatt") && it.isNull("sett") } ?: return null
+        return if (h.isNull("fatt")) "fatt" else "svar"
+    }
+
     /** Slik siden og varselet får det. Feltene er forklart i felles/trygg/les-meg.md. */
     fun tilstand(): JSONObject {
         val naa = klokke.naa()
@@ -413,6 +421,8 @@ class Trygg(private val lager: TryggLager, private val klokke: Klokke, private v
             .put("folger", s?.optInt("folger") ?: 0)
             .put("ser", s?.optJSONArray("ser") ?: JSONArray())
             .put("hjelp", ropet(naa) ?: nul)
+            .put("mangler", mangler(naa) ?: nul)
+            .put("vakt", s?.tall("vakt") ?: nul)
             .put("telefon", s?.tekst("telefon") ?: nul)
             .put("kart", s?.optBoolean("kart") ?: false)
             .put("kontakt", o != null && naa - o.sistSvar < KONTAKT)
@@ -426,6 +436,9 @@ class Trygg(private val lager: TryggLager, private val klokke: Klokke, private v
     private fun meld() {
         val t = tilstand().apply { for (k in listOf("svarFor", "venter")) remove(k) }.toString()
         if (t == vist) return
+        val m = mangler(klokke.naa())
+        if (m != null && m != savnet) verden.rist("mangler")
+        savnet = m
         vist = t
         verden.endret()
     }
@@ -446,6 +459,7 @@ class Trygg(private val lager: TryggLager, private val klokke: Klokke, private v
     companion object {
         const val VENT_SVAR = 8_000L // ms vi venter på et svar
         const val IGJEN = 5_000L // ms til neste forsøk
+        const val MANGLER = 60_000L // ms fra ropet til barnet får vite at ingen har svart
         const val KONTAKT = 60_000L // ms uten svar før skjermen sier fra
         const val NYTT = 90_000L // så gammelt kan det siste stedet hos tjeneren være når det står at treneren ser barnet
         const val BORTE = 30_000L // ms uten en måling
@@ -476,13 +490,14 @@ fun Ord.trygg(t: JSONObject, skjermen: Boolean = false): Pair<String, String> {
     val hjelp = t.tekst("hjelp")
     return when {
         t.getString("hva") == "slutt" -> t.getString("grunn").let { g -> if (g == "nei" || g == "fjernet") gi("trygg_$g") to gi("trygg_${g}_tekst") else gi("trygg_ferdig") to gi("trygg_ferdig_tekst") }
-        hjelp != null -> gi("trygg_hjelp_$hjelp") to gi(if (hjelp == "ikke" && skjermen && t.tekst("telefon") != null) "trygg_ikke_tekst" else "trygg_bli") // «Ring treneren» står bare der knappen er
+        hjelp != null -> gi(t.tekst("mangler")?.let { "trygg_mangler_$it" } ?: "trygg_hjelp_$hjelp") to gi(if ((hjelp == "ikke" || t.tekst("mangler") != null) && skjermen && t.tekst("telefon") != null) "trygg_ikke_tekst" else "trygg_bli") // «Ring treneren» står bare der knappen er
         t.getString("hva") == "hvil" -> gi("trygg_inne") to gi("trygg_inne_tekst")
         t.getString("hva") == "vent" -> gi("trygg_navn", "navn" to t.tekst("navn").orEmpty()) to gi(if (t.getString("gps") == "av") "trygg_av" else if (t.getBoolean("kontakt")) "trygg_navn_tekst" else "trygg_vent_borte")
         !t.getBoolean("kontakt") -> gi("trygg_borte") to gi("trygg_ser_ikke")
         t.getString("gps") == "av" -> gi("trygg_av") to gi("trygg_av_tekst")
         !t.getBoolean("nytt") -> gi("trygg_leter") to gi("trygg_ser_ikke")
         t.getInt("folger") > 0 -> gi("trygg_ser") to (hvem?.let { gi("trygg_ser_og", "hvem" to it) } ?: gi("trygg_ser_tekst"))
+        t.tall("vakt") != null -> gi("trygg_sender") to gi(if (t.getLong("vakt") > 0) "trygg_vakt_tekst" else "trygg_ingen_tekst")
         else -> gi("trygg_sender") to (hvem?.let { gi("trygg_sender_og", "hvem" to it) } ?: gi("trygg_sender_tekst"))
     }
 }

@@ -26,6 +26,7 @@ abstract class Felles : DefaultTask() {
         felles.resolve("tekster/nb.json").copyTo(ut.resolve("tekster/nb.json"))
         felles.resolve("bro/android.js").copyTo(ut.resolve("telefon/android.js"))
         if (medBroen.get()) {
+            felles.resolve("lyd/vakt.json").copyTo(ut.resolve("lyd/vakt.json")) // vakten til en trener er bare i prøveutgaven
             felles.resolve("bro/bro.json").copyTo(ut.resolve("bro/bro.json"))
             felles.resolve("bro/prove").copyRecursively(ut.resolve("bro/prove"))
         }

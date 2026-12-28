@@ -29,7 +29,7 @@ import java.io.IOException
  *
  * spill() varer til lyden er ferdig, så den må aldri kalles fra tråden som tar imot GPS. ny() og stopp() kan kalles fra alle.
  */
-class Signal(private val ctx: Context) {
+class Signal(private val ctx: Context, husk: String = "alarmvolum") {
     private val lyd = ctx.getSystemService(AudioManager::class.java)
     private val rister: Vibrator =
         if (Build.VERSION.SDK_INT >= 31) ctx.getSystemService(VibratorManager::class.java).defaultVibrator
@@ -37,7 +37,7 @@ class Signal(private val ctx: Context) {
     private val data by lazy { JSONObject(ctx.assets.open("lyd/varsling.json").use { it.readBytes().decodeToString() }) }
     private val alle by lazy { Varsling.alle(data) }
     private val bolger = HashMap<String, ShortArray>() // bare på tråden til lyden
-    private val foer = File(ctx.filesDir, "alarmvolum") // volumet slik det var, så lenge vi har skrudd det opp
+    private val foer = File(ctx.filesDir, husk) // volumet slik det var, så lenge vi har skrudd det opp
 
     @Volatile
     private var nummer = 0
@@ -106,6 +106,9 @@ class Signal(private val ctx: Context) {
     fun hevTilVanlig() {
         if (!hodetelefoner()) hev(kotlin.math.ceil(lyd.getStreamMaxVolume(AudioManager.STREAM_ALARM) * VANLIG).toInt())
     }
+
+    /** Alarmen på høyeste volum. senk() setter den tilbake. */
+    fun hevHelt() = hev()
 
     private fun hev(mest: Int = lyd.getStreamMaxVolume(AudioManager.STREAM_ALARM)) {
         val naa = lyd.getStreamVolume(AudioManager.STREAM_ALARM)
