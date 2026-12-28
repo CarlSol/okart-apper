@@ -117,7 +117,7 @@ Gruppen `logg`. Eksemplene står i `bro.json`. Når `kan` har `logg`, skal siden
 | `logg.punkter` | Stedene fra nummer `fra`, høyst 2 000 om gangen. Siden spør igjen til lista er tom | `[tid, lengde, bredde, feil]` for hvert |
 | `logg.merk` | Bytter ut `side`. Der legger siden det den må huske om den blir lukket: hva som logges, når det begynte, og hvor mange steder den har brukt | `null` |
 | `logg.stopp` | Avslutter turen. Sporet blir liggende | Tilstanden |
-| `logg.slett` | Sletter sporet for godt. Siden gjør det når alt er lagret som funn. Glemmer den det, sletter appen etter 30 dager | `null` |
+| `logg.slett` | Sletter sporet for godt. Siden gjør det når alt er lagret som funn. Glemmer den det, sletter appen det etter 30 dager, i en jobb som går én gang i døgnet. Er telefonen slått av og på imens, skjer det neste gang appen åpnes. På iPhone er det ingen slik jobb: der skjer det neste gang appen åpnes etter 30 dager | `null` |
 
 - **Appen siler ikke.** Også grove steder er med. Siden bruker de samme reglene som når skjermen er på, men med `tid` fra stedet, og ikke klokka nå.
 - **Slik våkner siden:** `logg.tilstand`, så `logg.punkter` fra det nummeret som står i `side`, og hvert sted gjennom det samme som `posisjon.ny`. Bare stedene fra `logg.punkter` skal bli til stier og ruter. Ellers kommer noen to ganger.

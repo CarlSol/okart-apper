@@ -2,7 +2,9 @@
 
 Appen viser nettsiden `https://omap.stromberg.no`. Når et løp starter, følger appen løperen med telefonen låst: den tar imot GPS-en, avgjør når en post er tatt, piper, rister og lagrer. Avtalen med siden står i `felles/bro/bro.md`, og oppførselen er den samme som på Android (`android/okart/`).
 
-**I et løp blir posisjonen, sporet og tidene på telefonen.** Bare **Trygg trening** sender hvor telefonen er, og den er av til tjeneren slår den på (se under).
+**I et løp blir posisjonen, sporet og tidene på telefonen.** **Trygg trening** sender hvor telefonen er, og den er av til tjeneren slår den på (se under). «Her er jeg» sender stedet når løperen trykker Send.
+
+**Sporet fra «Samle inn»** blir på telefonen til siden sletter det. Glemmer den det, sletter appen det neste gang den åpnes etter 30 dager. Løpene og sporene blir ikke med i sikkerhetskopien (`App/Mapper.swift`).
 
 Det eieren må gjøre hos Apple, og teksten til butikken, står i `til-app-store.md`.
 

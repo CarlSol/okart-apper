@@ -74,8 +74,10 @@ final class FileneTests: XCTestCase {
         XCTAssertEqual(p["NSPrivacyTracking"] as? Bool, false)
         let samlet = try XCTUnwrap(p["NSPrivacyCollectedDataTypes"] as? [[String: Any]])
         let sted = samlet.filter { ($0["NSPrivacyCollectedDataType"] as? String ?? "").contains("Location") }
-        XCTAssertEqual(sted.count, 1, "Trygg trening sender posisjonen, og bare den")
+        XCTAssertEqual(sted.map { $0["NSPrivacyCollectedDataType"] as? String }, ["NSPrivacyCollectedDataTypePreciseLocation"], "Trygg trening sender stedet, og «Her er jeg» gjør det når løperen trykker Send")
+        XCTAssertEqual(sted.first?["NSPrivacyCollectedDataTypeLinked"] as? Bool, true)
         XCTAssertEqual(sted.first?["NSPrivacyCollectedDataTypePurposes"] as? [String], ["NSPrivacyCollectedDataTypePurposeAppFunctionality"])
+        XCTAssertFalse(try lesTekst("felles/tekster/nb.json").contains("Posisjonen blir på telefonen"), "Da ville teksten si noe annet enn filen")
         XCTAssertTrue(samlet.allSatisfy { $0["NSPrivacyCollectedDataTypeTracking"] as? Bool == false })
     }
 
@@ -88,6 +90,15 @@ final class FileneTests: XCTestCase {
             XCTAssertEqual(v["DefaultValue"] as? String, alle[0])
             XCTAssertEqual(v["Titles"] as? [String], alle.map { ord.gi("\(navn)_\($0)") })
             XCTAssertTrue(kode.contains("\"\(v["Key"] as? String ?? "?")\""))
+        }
+    }
+
+    /// Bare Mapper.swift lager mapper, så ingen ny mappe med steder glemmer sikkerhetskopien. Krok er bare med i prøvene.
+    func testAlleMappeneErUtenSikkerhetskopi() throws {
+        for f in ["Motor", "TryggMotor", "TurMotor"] {
+            let kode = try lesTekst("apple/Okart/App/\(f).swift")
+            XCTAssertTrue(kode.contains("egenMappe(") && kode.contains("utenKopi"), f)
+            XCTAssertFalse(kode.contains("applicationSupportDirectory"), f)
         }
     }
 

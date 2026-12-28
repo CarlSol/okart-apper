@@ -75,11 +75,9 @@ final class Motor: NSObject, Verden {
     private override init() {
         ord = Ord(Bundle.main.url(forResource: "nb", withExtension: "json").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "")
         varsler = Varsler(ord)
-        var mappe = URL.applicationSupportDirectory.appendingPathComponent("lop", isDirectory: true)
+        let mappe = egenMappe("lop")
         lager = Lager(mappe)
-        var ikkeKopi = URLResourceValues()
-        ikkeKopi.isExcludedFromBackup = true // løpene skal bli på telefonen, og ikke til iCloud
-        try? mappe.setResourceValues(ikkeKopi)
+        utenKopi(mappe)
         super.init()
         lopene = Lopene(lager, self)
         mottakere = [

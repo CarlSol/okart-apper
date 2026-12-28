@@ -42,7 +42,7 @@
 	</array>
 	<!-- De samme ordene som i felles/tekster/nb.json. En prøve ser etter at de er like -->
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>O-kart ser når du er ved en post. Bare på Trygg trening ser treneren og foresatte hvor du er.</string>
+	<string>O-kart ser når du er ved en post, og husker turen når du samler inn. Stedet sendes bare når du har valgt det.</string>
 	<key>NSLocationTemporaryUsageDescriptionDictionary</key>
 	<dict>
 		<key>lop</key>

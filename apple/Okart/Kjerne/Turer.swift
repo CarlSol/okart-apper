@@ -53,10 +53,18 @@ final class Turer {
     /// Har ikke telefonen visst hvor den er på en stund?
     private(set) var borte = false
 
-    init(_ mappe: URL, _ verden: Turverden) {
-        (self.mappe, self.verden) = (mappe, verden)
-        // Et spor sier hvor noen har vært, så ingen skal ligge igjen her for alltid. Siden sletter turen selv når den er sendt
-        for t in alle() where verden.naa() - max(t.sist, t.slutt ?? 0) > Turer.BEHOLD { slett(t.id) }
+    /// Kjøres når mappen er laget. Appen sier der at den ikke skal til iCloud.
+    private let nyMappe: (URL) -> Void
+
+    init(_ mappe: URL, _ verden: Turverden, nyMappe: @escaping (URL) -> Void = { _ in }) {
+        (self.mappe, self.verden, self.nyMappe) = (mappe, verden, nyMappe)
+        if FileManager.default.fileExists(atPath: mappe.path) { nyMappe(mappe) } // laget av en eldre utgave
+        rydd()
+    }
+
+    /// Et spor sier hvor noen har vært, så ingen skal ligge igjen her for alltid. Siden sletter turen selv når den er sendt. Kjøres når appen starter og hver gang den åpnes.
+    func rydd() {
+        for t in alle() where t.id != aktiv?.id && verden.naa() - max(t.sist, t.slutt ?? 0) > Turer.BEHOLD { slett(t.id) }
     }
 
     /// Svaret på et kall. null er også et svar.
@@ -225,7 +233,10 @@ final class Turer {
 
     private func lagre(_ t: Tur) throws {
         do {
-            try FileManager.default.createDirectory(at: mappe, withIntermediateDirectories: true)
+            if !FileManager.default.fileExists(atPath: mappe.path) {
+                try FileManager.default.createDirectory(at: mappe, withIntermediateDirectories: true)
+                nyMappe(mappe)
+            }
             let ny = fil(t.id, "ny")
             guard FileManager.default.createFile(atPath: ny.path, contents: nil) else { throw FulltLager() }
             let h = try FileHandle(forWritingTo: ny)

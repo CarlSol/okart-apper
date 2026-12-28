@@ -150,7 +150,27 @@ final class TurerTests: XCTestCase {
         gaa(t, 5)
         t.stopp()
         verden.klokke += Turer.BEHOLD + 1000
+        XCTAssertEqual(t.alle().count, 1)
+        t.rydd() // appen har ligget i minnet hele tiden, og åpnes igjen
+        XCTAssertEqual(t.alle().count, 0)
+        _ = try t.kall("logg.start", data())
+        gaa(t, 5)
+        t.stopp()
+        verden.klokke += Turer.BEHOLD + 1000
         XCTAssertEqual(turer().alle().count, 0)
+    }
+
+    /// Mappen skal være unntatt fra sikkerhetskopien før det første stedet skrives, også når en eldre utgave laget den.
+    func testMappenBlirIkkeMedISikkerhetskopien() throws {
+        var sagt: [(sted: URL, tom: Bool)] = []
+        let mappe = self.mappe, si = { (m: URL) in sagt.append((m, ((try? FileManager.default.contentsOfDirectory(atPath: m.path)) ?? ["?"]).isEmpty)) }
+        let t = Turer(mappe, verden, nyMappe: si)
+        XCTAssertEqual(sagt.count, 0)
+        _ = try t.kall("logg.start", data())
+        XCTAssertEqual(sagt.map { $0.sted }, [mappe])
+        XCTAssertEqual(sagt.first?.tom, true)
+        _ = Turer(mappe, verden, nyMappe: si)
+        XCTAssertEqual(sagt.count, 2)
     }
 
     /// Svarene skal ha de samme feltene som eksemplene nettsiden prøves mot.

@@ -138,9 +138,9 @@ async function kjor() {
   const turId = crypto.randomUUID(), min = tur => (tur?.id === turId ? [] : ['Dette er ikke turen siden startet']), tur = fasit.kall.find(kall => kall.hva === 'logg.start').send.data;
   await provNei('En tur med en side utenfor O-kart', 'logg.start', { ...tur, id: turId, sti: '//eksempel.no/' }, 'ugyldig');
   if (!await prov('logg.start', { ...tur, id: turId, hvem }, svar => [...min(svar), ...(svar.gaar ? [] : ['Turen går ikke'])])) return;
-  await vent(5000);
+  for (let i = 0; i < 40 && !((await spor('logg.punkter', { id: turId, fra: 0 })).data?.length > 2); i++) await vent(500); // GPS-en kan bruke noen sekunder på å våkne
   await prov('logg.tilstand', { id: turId }, svar => [...min(svar), ...ord('gps', svar.gps.slag)]);
-  await prov('logg.punkter', { id: turId, fra: 0 }, svar => (svar.length > 1 && svar[0].length === 4 ? [] : [`${svar.length} steder på fem sekunder`]));
+  await prov('logg.punkter', { id: turId, fra: 0 }, svar => (svar.length > 1 && svar[0].length === 4 ? [] : [`${svar.length} steder på tjue sekunder`]));
   await prov('logg.merk', { id: turId, side: { lest: 3 } });
   await prov('logg.tilstand', {}, svar => [...min(svar), ...(svar.side.lest === 3 ? [] : ['side er ikke lik den siden sendte'])]);
   hendt.length = 0;

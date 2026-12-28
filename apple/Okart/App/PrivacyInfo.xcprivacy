@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Det nettsiden lagrer om den som logger inn, slik det står på omap.stromberg.no/personvern. Posisjonen, sporet og tidene i et løp blir på telefonen.
-     Bare Trygg trening sender posisjonen. De samme svarene må stå i App Store Connect og på personvernsiden før appen slippes -->
+<!-- Det nettsiden lagrer om den som logger inn, slik det står på omap.stromberg.no/personvern. Sporet og tidene i et løp blir på telefonen og er ikke med.
+     De samme svarene må stå i App Store Connect -->
 <plist version="1.0">
 <dict>
 	<key>NSPrivacyTracking</key>
@@ -10,7 +10,7 @@
 	<array/>
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array>
-		<!-- Trygg trening: hvor telefonen til et barn er, til treneren og foresatte -->
+		<!-- «Her er jeg» i «Noe er feil her», når løperen sender meldingen. Det samme gjelder funnene, stiene og rutene fra «Samle inn». Og Trygg trening: hvor telefonen til et barn er, til treneren og foresatte -->
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypePreciseLocation</string>

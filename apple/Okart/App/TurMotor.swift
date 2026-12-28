@@ -24,7 +24,7 @@ final class TurMotor: Turverden {
         lov = steder.lov
         ko.async { [self] in
             forskjell = vegg() - sidenPaa()
-            turer = Turer(URL.applicationSupportDirectory.appendingPathComponent("tur", isDirectory: true), self)
+            turer = Turer(egenMappe("tur"), self, nyMappe: utenKopi)
         }
     }
 
@@ -56,6 +56,7 @@ final class TurMotor: Turverden {
         if ja { varsler.ryddTur() }
         ko.async { [self] in
             synes = ja
+            if ja { turer.rydd() }
             guard turer.aktiv != nil, !ja else { return }
             vis()
             siStoppet()

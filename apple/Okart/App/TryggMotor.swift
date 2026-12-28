@@ -33,12 +33,8 @@ final class TryggMotor: TryggVerden {
         (self.steder, self.varsler, self.ord) = (steder, varsler, ord)
         lov = steder.lov
         ko.async { [self] in
-            let lager = Trygglager(URL.applicationSupportDirectory.appendingPathComponent("trygg", isDirectory: true))
-            lager.nyMappe = { // skal bli på telefonen, og ikke til iCloud
-                var m = $0, ikkeKopi = URLResourceValues()
-                ikkeKopi.isExcludedFromBackup = true
-                try? m.setResourceValues(ikkeKopi)
-            }
+            let lager = Trygglager(egenMappe("trygg"))
+            lager.nyMappe = utenKopi
             trygg = Trygg(lager, klokke, self)
             trygg.tikk() // rydder bort det som er for gammelt
             guard trygg.gaar else { return }
