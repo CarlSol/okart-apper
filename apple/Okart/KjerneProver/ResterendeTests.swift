@@ -87,6 +87,13 @@ final class FileneTests: XCTestCase {
         XCTAssertTrue(try lesTekst("apple/Okart/App/Signal.swift").contains("\"\(rolig["Key"] as? String ?? "?")\""))
     }
 
+    /// Butikkutgaven er uten Trygg trening og «Samle inn». pakke.sh ser etter det samme i den ferdige pakken.
+    func testButikkutgavenHarBareDetSkjemaeneSier() throws {
+        XCTAssertEqual(Bro.KAN, ["lop", "regler", "posisjon", "varsler", "lyd", "innstillinger", "fil", "lenke"])
+        for fil in ["felles/tekster/nb.json", "apple/Okart/Info.plist"] { XCTAssertNil(try lesTekst(fil).range(of: "trygg", options: .caseInsensitive), fil) }
+        for s in ["/trygg/barn", "/trygg"] { XCTAssertEqual(vei(VAAR + s), .ut, s) }
+    }
+
     func testRettigheteneErBareDisseTo() throws {
         let r = try plist("Okart.entitlements")
         XCTAssertEqual(r["com.apple.developer.associated-domains"] as? [String], ["applinks:omap.stromberg.no"])

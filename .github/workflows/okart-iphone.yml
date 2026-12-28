@@ -2,7 +2,7 @@
 name: okart-iphone
 on:
   push:
-    branches: [main, iphone-app]
+    branches: [main, iphone-app, butikk-iphone]
     paths: ['apple/Okart/**', 'apple/Klokke/**', 'apple/Regler/**', 'felles/**', '.github/workflows/okart-iphone.yml']
   workflow_dispatch:
 permissions:
@@ -27,6 +27,7 @@ jobs:
   simulator:
     name: ${{ matrix.modell }}, ${{ matrix.ios }}
     needs: kjerne
+    if: github.ref_name != 'butikk-iphone' || github.event_name == 'workflow_dispatch' # den grenen får en Mac bare når noen ber om det
     runs-on: ${{ matrix.maskin }}
     timeout-minutes: 90
     strategy:

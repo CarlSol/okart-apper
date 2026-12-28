@@ -34,6 +34,8 @@ if [ "$SLAG" = Release ]; then
   { [ "$(les CFBundleShortVersionString)" = 1.0 ] && [ "$(les CFBundleDisplayName)" = "O-kart" ]; } || feil "Galt navn eller gal utgave"
   [ ! -e "$APP/bro" ] || feil "Prøvesidene skal ikke være i den ekte appen"
   ! grep -E 'prove=1|bro/prove' "$PAKKE.txt" || feil "Prøvekoden skal ikke være i den ekte appen"
+  # Den første utgaven i App Store er uten Trygg trening og uten «Samle inn». Svarene i App Store Connect gjelder for den
+  ! grep -i -E 'trygg|logg\.(start|punkter)' "$PAKKE.txt" "$APP/nb.json" "$APP/Info.plist" || feil "Trygg trening eller «Samle inn» er med i butikkutgaven"
 else
   { [ "$(les CFBundleShortVersionString)" = 0.9 ] && [ "$(les CFBundleDisplayName)" = "O-kart prøve" ]; } || feil "Galt navn eller gal utgave"
   [ -f "$APP/bro/prove/lop.js" ] || feil "Prøvesidene mangler"
