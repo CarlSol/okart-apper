@@ -38,7 +38,8 @@ jobs:
           for _ in $(seq 30); do sleep 6; ID=$(kjoringer "[.workflow_runs[].id | select(. > $FOER)] | max // empty"); [ -n "$ID" ] && break; done
           if [ -z "$ID" ]; then si "Prøvene startet ikke."; exit 1; fi
           si "Prøver ${NAA:0:7}: https://github.com/$GH_REPO/actions/runs/$ID"
-          gh run watch "$ID" --interval 60 > /dev/null || true
+          # Følgingen kan falle ut før kjøringen er ferdig. Da følger vi den igjen, så det ikke ser ut som rødt
+          for _ in $(seq 60); do gh run watch "$ID" --interval 60 > /dev/null || true; [ "$(gh run view "$ID" --json status -q .status || true)" = completed ] && break; sleep 30; done
           SVAR=$(gh run view "$ID" --json status,conclusion -q '"\(.status) \(.conclusion)"')
           gh run view "$ID" --json jobs -q '.jobs[] | select(.conclusion != "success") | "- \(.name): \(.conclusion)"' | tee -a "$GITHUB_STEP_SUMMARY"
           case "$SVAR" in
