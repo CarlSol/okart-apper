@@ -966,7 +966,7 @@ class Klokke {
         } else if (hva == :spor_finn) {
             finnVei(n);
         } else if (hva == :spor_sti) {
-            sporOm("Følge stien?", (_fritt ? "Veien er etter kartet, og kartet kan ta feil. Se opp for stup, vann og private tomter." : "Det kan være gjerde, vei eller vann imellom deg og stien, eller helt til slutt. Velg vei selv der.") + (iGang() ? " Resultatet viser at du fikk hjelp." : ""), :finn_sti, n, 0);
+            sporOm("Følge stien?", (_fritt ? "Veien er etter kartet, og kartet kan ta feil. Se opp for stup, vann og private tomter." : "Det kan være gjerde, vei eller vann imellom. Velg vei selv.") + (iGang() ? " Resultatet viser at du fikk hjelp." : ""), :finn_sti, n, 0);
         } else if (hva == :finn_sti) {
             if (fot != null) {
                 (fot as Fotspor).finn(n);
