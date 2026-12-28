@@ -34,9 +34,9 @@ http.createServer(async (q, s) => {
     s.writeHead(302, { Location: tjener.sist });
     s.end();
   } else if (u.pathname === '/inn/app' && q.method === 'POST') {
-    const d = JSON.parse(tekst), a = tjener.koder.get(d.kode);
-    tjener.koder.delete(d.kode); // brukt fra første forsøk
-    tjener.bytt.push({ riktig: !!a && createHash('sha256').update(d.hemmelighet).digest('base64url') === a.app && d.id === ID, origin: q.headers.origin, type: q.headers['content-type'], hemmelighet: d.hemmelighet, kode: d.kode });
+    const { id, kode, hemmelighet } = JSON.parse(tekst), a = tjener.koder.get(kode);
+    tjener.koder.delete(kode); // brukt fra første forsøk
+    tjener.bytt.push({ riktig: !!a && createHash('sha256').update(hemmelighet).digest('base64url') === a.app && id === ID, origin: q.headers.origin, type: q.headers['content-type'], hemmelighet, kode });
     if (tjener.nekt || !tjener.bytt.at(-1).riktig) { s.writeHead(401, { 'Content-Type': 'application/json' }); s.end('{"feil":"Nei"}'); return; }
     tjener.okt = `prove${b64(randomBytes(12))}`;
     s.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': `okart=${tjener.okt}; Path=/; Max-Age=3600; HttpOnly; Secure; SameSite=Lax` });
