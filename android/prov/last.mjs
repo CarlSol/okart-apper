@@ -24,9 +24,14 @@ let nr = 0, staar = true;
 setInterval(() => { const p = LOP[0].punkter, [, lon, lat] = p[Math.min(nr, p.length - 1)]; if (!staar) nr++; execFile('adb', ['-s', 'emulator-5554', 'emu', 'geo', 'fix', String(lon), String(lat), '10', '12'], { timeout: 5000 }, () => {}); }, 1000).unref();
 
 const VALG = ['lock_screen_show_notifications', 'lock_screen_show_silent_notifications', 'lock_screen_notification_minimalism', 'lock_screen_show_only_unseen_notifications', 'lock_screen_allow_private_notifications'], maalt = [];
-const las = async () => { prov('input keyevent 223'); await vent(4000); prov('input keyevent 224'); await vent(3000); };
-async function se(hva, tittel, hvilket) { await las(); const alt = skjerm().map(q => q.tekst).filter(Boolean), last = /mShowingLockscreen=true|isKeyguardShowing=true|showing=true/i.test(prov('dumpsys window policy; dumpsys window | grep -i keyguard')), synes = alt.some(t => t.includes(tittel)); maalt.push([`${navn}, ${hvilket}`, hva, last, synes]); si(`${navn} ${hvilket}: ${hva}: låst ${last}, varselet synes ${synes}`); bilde(`${hvilket === 'løp' ? 'lop' : 'tur'}-${maalt.length}`); return synes; }
-const kanaler = () => [...new Set([...prov(`dumpsys notification | grep -A40 "AppSettings: ${ID}"`).matchAll(/mId='([^']+)', mName=[^\n]*?mImportance=(\d)/g)].map(m => `${m[1]} ${m[2]}`))];
+const las = async () => { prov('settings put global stay_on_while_plugged_in 0; input keyevent 223'); await vent(4000); prov('settings put global stay_on_while_plugged_in 7; input keyevent 224'); await vent(3000); }; // tent til neste gang, ellers slukker den mens vi leser
+async function se(hva, tittel, hvilket) {
+  await las(); bilde(`${hvilket === 'løp' ? 'lop' : 'tur'}-${maalt.length + 1}`); let alt = [];
+  for (let i = 0; i < 5 && !alt.some(t => t.includes(tittel)); i++) { if (i) await vent(1000); const n = skjerm().map(q => q.tekst).filter(Boolean); if (n.length) alt = n; } // tiden i varselet endres hvert sekund, og da må det av og til leses på nytt
+  const last = /mShowingLockscreen=true|isKeyguardShowing=true|showing=true/i.test(prov('dumpsys window policy; dumpsys window | grep -i keyguard')), synes = alt.some(t => t.includes(tittel)); maalt.push([`${navn}, ${hvilket}`, hva, last, synes, alt.length]); si(`${navn} ${hvilket}: ${hva}: låst ${last}, varselet synes ${synes}, ${alt.length} tekster lest`); return synes;
+}
+/** Kanalene brukeren ser. Android lar en slettet kanal stå i sin egen liste, merket som slettet. */
+const kanaler = () => [...new Set(prov(`dumpsys notification | grep -A12 "AppSettings: ${ID} "`).split('\n').filter(l => /mId='(lop|tur|post)/.test(l) && !/mDeleted=true/.test(l)).map(l => `${/mId='([^']+)'/.exec(l)[1]} ${/mImportance=(\d)/.exec(l)[1]}`))];
 /** Telefonens egne innstillinger to ganger på rad, for varsler som er sett, kan også skjules. For den nye også hver innstilling som skjuler. */
 async function alle(tittel, hvilket) {
   await se('standard', tittel, hvilket); await se('standard, andre gang', tittel, hvilket);
@@ -51,9 +56,10 @@ for (let i = 0; i < 60 && !/1 received/.test(prov('ping -c 1 -W 2 omap.stromberg
 si(`fra før: ${VALG.map(v => `${v}=${prov(`settings get secure ${v}`)}`).join(', ')}`);
 try {
   const før = await begge(); skal('den gamle appen har de stille kanalene', før.includes('lop 2') && før.includes('tur 2'), før.join(', '));
+  const skjult = maalt.filter(m => m[0].startsWith('gammel')); skal('det gamle varselet synes ikke, og låseskjermen ble lest', skjult.length === 4 && skjult.every(m => m[2] && !m[3] && m[4] > 0), skjult.map(m => m[4]).join(', '));
   navn = 'ny'; adb('install', '-r', ny); const etter = await begge();
   skal('etter oppdateringen er de gamle kanalene borte, og de nye synlige', etter.includes('lop_synlig 3') && etter.includes('tur_synlig 3') && !etter.some(k => /^(lop|tur) /.test(k)), etter.join(', '));
-  const synlig = maalt.filter(m => m[0].startsWith('ny') && m[1].startsWith('standard')); skal('varselet synes på låst skjerm med telefonens egne innstillinger', synlig.length === 4 && synlig.every(m => m[2] && m[3]), `${synlig.filter(m => m[3]).length} av ${synlig.length}`);
+  const synlig = maalt.filter(m => m[0].startsWith('ny')); skal('det nye varselet synes på låst skjerm, også med innstillingene som skjuler', synlig.length === 12 && synlig.every(m => m[2] && m[3]), `${synlig.filter(m => m[3]).length} av ${synlig.length}`);
   const lyd = prov(`dumpsys notification | grep -A40 "AppSettings: ${ID}" | grep "_synlig"`).split('\n').filter(Boolean); skal('de nye kanalene har hverken lyd eller risting', lyd.length >= 2 && lyd.every(l => /mSound=null/.test(l) && /mVibrationEnabled=false/.test(l)), lyd.length);
   if (NIVAA >= 33) { // løperen har sagt nei til varsler
     prov(`pm revoke ${ID} android.permission.POST_NOTIFICATIONS`); prov('input keyevent 224; wm dismiss-keyguard'); prov(`am start -W -n ${ID}/${KODE}.Proveloype`); await til('prøveløypa er åpen', () => jsEller('document.documentElement.dataset.klar'), 60);
@@ -61,6 +67,6 @@ try {
     skal('siden får vite at varsler er av', ['nei', 'aldri', 'ikke-spurt'].includes(svar), svar);
   }
 } catch (e) { skal('alt gikk', false, e.message); try { bilde('feil'); } catch { /* emulatoren svarer ikke */ } }
-const tekst = [`## ${versjon}`, '', '| Hva | Innstilling | Låst | Varselet synes |', '|---|---|---|---|', ...maalt.map(m => `| ${m[0]} | ${m[1]} | ${m[2] ? 'ja' : 'nei'} | ${m[3] ? 'ja' : '**nei**'} |`), '', ...krav.map(k => `- ${k[1] ? 'ja' : '**NEI**'} ${k[0]}${k[2] === '' ? '' : `: ${k[2]}`}`), ''].join('\n');
+const tekst = [`## ${versjon}`, '', '| Hva | Innstilling | Låst | Varselet synes | Tekster lest |', '|---|---|---|---|---|', ...maalt.map(m => `| ${m[0]} | ${m[1]} | ${m[2] ? 'ja' : 'nei'} | ${m[3] ? 'ja' : '**nei**'} | ${m[4]} |`), '', ...krav.map(k => `- ${k[1] ? 'ja' : '**NEI**'} ${k[0]}${k[2] === '' ? '' : `: ${k[2]}`}`), ''].join('\n');
 fs.writeFileSync(`${ut}/resultat.md`, `${tekst}\n`); if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${tekst}\n`);
 process.exit(krav.every(k => k[1]) ? 0 : 1);
