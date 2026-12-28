@@ -54,7 +54,7 @@ public struct Tider: Equatable, Sendable {
     }
 
     /// lengder er meter på de strekkene som ikke er luftlinja.
-    init(_ steder: [Sted], _ rekke: Bool, _ lengder: [Int: Double] = [:], _ tilstand: Tilstand, _ lengde: Lengde, _ rader: [Rad], _ naa: Int64) {
+    init(_ steder: [Sted], _ rekke: Bool, _ lengder: [Int: Double], _ tilstand: Tilstand, _ lengde: Lengde, _ rader: [Rad], _ naa: Int64) {
         let start = tilstand.start ?? naa, slutt = steder.count - 1
         var tatt: [(i: Int, tid: Int64)] = [] // i den rekkefølgen løperen tok dem, og fra start
         for (i, t) in tilstand.tatt where t.hvordan != .hoppet { tatt.append((i, t.tid - start)) }
