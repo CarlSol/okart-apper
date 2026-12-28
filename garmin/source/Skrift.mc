@@ -38,7 +38,7 @@ module Skrift {
         }
         var tegn = t.toCharArray();
         for (var i = 0; i < tegn.size(); i++) {
-            if ("0123456789:,-".find(tegn[i].toString()) == null) {
+            if ("0123456789:".find(tegn[i].toString()) == null) {
                 return null;
             }
         }

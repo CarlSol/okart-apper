@@ -536,16 +536,18 @@ class Skjerm extends WatchUi.View {
         if (a.rull == 0) {
             var maal = r.size() > 0 && p.slag[r[r.size() - 1][0]] == SLAG_MAAL;
             ett(maal ? "I mål!" : "Avsluttet", b * 0.19, b * 0.11, GRONN, true);
-            ett(Regning.klokke(l.slutt as Number), b * 0.42, b * 0.26, HVIT, true);
-            ett(a.tatte() + " av " + Skrift.rent(Klokke.poster(a.antallPoster())), b * 0.62, b * 0.1, HVIT, true);
             var knapp = 0;
             for (var i = 0; i < l.maate.size(); i++) {
                 knapp += l.maate[i] == TATT_KNAPP ? 1 : 0;
             }
+            var merknad = a.hjelpen();
             if (knapp > 0) {
-                ett(knapp + " med knappen", b * 0.71, b * 0.055, SVAK, false);
+                merknad = knapp + " med knappen" + (merknad.length() > 0 ? ". " + merknad : "");
             }
-            avsnitt(a.hjelpen(), b * (knapp > 0 ? 0.785 : 0.735), b * 0.052, SVAK);
+            var opp = merknad.length() > 0 ? b * 0.04 : 0.0; // den kan ta tre linjer, og skal ikke nå ned i knappen
+            ett(Regning.klokke(l.slutt as Number), b * 0.42 - opp * 0.5, b * 0.26, HVIT, true);
+            ett(a.tatte() + " av " + Skrift.rent(Klokke.poster(a.antallPoster())), b * 0.62 - opp, b * 0.1, HVIT, true);
+            avsnitt(merknad, b * 0.725, b * 0.052, SVAK);
         } else {
             ett("Tid per strekk", b * 0.11, b * 0.065, SVAK, false);
             for (var i = 0; i < side && (a.rull - 1) * side + i < r.size(); i++) {
