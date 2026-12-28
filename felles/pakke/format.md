@@ -64,6 +64,9 @@ En app skal overse felter den ikke kjenner.
 
 Lengden på strekk som ikke er luftlinja, i hele meter: `[nummeret i p, meter]`. Det er de som går gjennom et passeringssted. En knekk som bare går utenom noe, endrer ikke lengden, og er ikke med her. Meter igjen og antatt tid bruker disse tallene, og luftlinja for alle andre strekk, så klokka og siden svarer likt.
 
+- Nummeret følger de samme reglene som i `k`: fra 1 til det siste i `p`, stigende, og hvert strekk høyst én gang. Meter er et helt tall over 0. Bare når `rekke` er 1.
+- Et strekk kan stå i `kl` uten å stå i `k`, for et passeringssted kan ligge på den rette streken. Appen skal godta det.
+
 ### `po`
 `"po": [0, 20, 1, 30, 0]`
 
@@ -71,6 +74,9 @@ Ett helt tall for hvert sted i `p`, i samme rekkefølge. En post har 1 til 999, 
 
 ### Er noe galt
 Henger feltene ikke sammen, sier appen `ugyldig`. En rett strek der arket har en knekk, kan gå gjennom noe farlig, så appen gjetter ikke.
+
+### «Se deg for»
+Tjeneren tar bort setningen om knekk fra `pass`. Appen skriver selv hvilke strekk som knekker, så løperen får vite det før start.
 
 ### Utsnittet
 Tjeneren og nettsiden velger kartrutene etter det samme utsnittet som klokka viser, så alle må regne likt:
@@ -80,6 +86,8 @@ Tjeneren og nettsiden velger kartrutene etter det samme utsnittet som klokka vis
 3. Skalaen på en skjerm med b x h punkter er det minste av h · 0,74 / (H + 60), b · 0,88 / (B + 60) og taket: 1,6 på en rund skjerm og 2,2 på Apple Watch. På en rund skjerm også b · 0,88 / (2D + 60), ellers kan en knekk havne utenfor sirkelen.
 
 Uten knekk er svaret som før. I utsnittet av hele løypa er punktene i `k` med på samme måte som postene. Kartet er med 150 meter ut fra den knekte streken.
+
+Utsnittet av posten har posten i midten, med samme vinkel og skala som strekket, og aldri mer enn 150 meter ut fra posten. Trekanten ved start peker fortsatt mot den første posten, ikke mot den første knekken.
 
 ## Stier og farlige steder: «Finn start eller mål»
 **Garmin-appen kan dette. Nettsiden lager det ikke ennå.** Har løypa stier, og kan klokka bruke dem, er `veier` 2 i pakken. Da henter klokka to svar til, etter kartet:
