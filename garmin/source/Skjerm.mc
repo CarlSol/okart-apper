@@ -647,7 +647,8 @@ class Skjerm extends WatchUi.View {
             ett(f.gjetter ? "Se deg for. Ukjent vei" : (Skrift._faste ? "Rett: " : "Luftlinje ") + Klokke.langt(f.luftlinje()), b - felt * 0.56, b * 0.08, f.gjetter ? GUL : HVIT, true);
         } else {
             ett(a.gpsBorte ? "Dårlig GPS" : Regning.klokke(a.naa()), felt * 0.56, b * 0.088, a.gpsBorte ? SVART : HVIT, true);
-            ett(a.skjerm == S_SE ? (a.seKant ? "Ikke mer kart" : (["Zoom", "Opp og ned", "Sidelengs"] as Array<String>)[a.seMaate]) : (a.skjerm == S_HER ? (a.herUte ? "Utenfor kartet" : "Her er du") : (a.knekker() ? naa + " · Streken knekker" : neste())), b - felt * 0.56, b * 0.085, a.seKant && a.skjerm == S_SE ? GUL : HVIT, true);
+            var knekt = a.skjerm != S_SE && a.skjerm != S_HER && a.knekker();
+            ett(a.skjerm == S_SE ? (a.seKant ? "Ikke mer kart" : (["Zoom", "Opp og ned", "Sidelengs"] as Array<String>)[a.seMaate]) : (a.skjerm == S_HER ? (a.herUte ? "Utenfor kartet" : "Her er du") : (knekt ? "Streken knekker" : neste())), knekt ? b * 0.91 : b - felt * 0.56, knekt ? b * 0.07 : b * 0.085, a.seKant && a.skjerm == S_SE ? GUL : HVIT, true);
         }
         if (a.skjerm == S_VEI) {
             bue();
@@ -655,7 +656,7 @@ class Skjerm extends WatchUi.View {
             vedKnappene(a.skjerm == S_SE ? a.seMaate : 0, a.skjerm == S_SE);
         }
         if (v.vinkel != 0.0) {
-            nord(v, r, felt);
+            nord(v, r, felt, naa > 0 ? q[naa] : null, naa > 0 ? q[naa - 1] : null);
         }
     }
 
@@ -898,7 +899,7 @@ class Skjerm extends WatchUi.View {
     }
 
     //! En N i kanten, i den retningen nord er
-    private function nord(v as Utsnitt, r as Float, felt as Float) as Void {
+    private function nord(v as Utsnitt, r as Float, felt as Float, oppe as Array<Float>?, nede as Array<Float>?) as Void {
         var b = _b;
         var m = b / 2.0;
         var a = -v.vinkel - Math.PI / 2;
@@ -907,8 +908,10 @@ class Skjerm extends WatchUi.View {
         var kant = felt + b * 0.035;
         if (y <= kant || y >= b - kant) {
             y = y < m ? kant : b - kant;
-            if ((x - m).abs() < r + b * 0.05) { // aldri oppå ringen
-                x = m + (x < m ? -1 : 1) * (r + b * 0.05);
+            var c = y < m ? oppe : nede; // posten er ikke midt på når streken knekker
+            var cx = c == null ? m : c[0];
+            if ((x - cx).abs() < r + b * 0.05) { // aldri oppå ringen
+                x = cx + (x < cx ? -1 : 1) * (r + b * 0.05);
             }
         }
         dc().setColor(BLAA, Graphics.COLOR_TRANSPARENT);

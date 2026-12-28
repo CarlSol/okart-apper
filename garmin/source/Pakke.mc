@@ -26,6 +26,7 @@ class Pakke {
     var id as String;
     var rekke as Boolean;
     var knekk as Array<Array<Float>?>; // punktene streken til hvert sted går gjennom, [x, y, …] i meter, eller null når den er rett. Bare til tegning: aldri i reglene for når en post er tatt
+    var knekker as Boolean; // har løypa noen knekk?
     var poeng as Array<Number>?; // i postplukk, når postene har ulike poeng
     private var _lengde as Array<Float>; // meter på strekket til hvert sted, slik nettsiden regner. 0 når det er luftlinja
     var slag as Array<Number>;
@@ -111,10 +112,17 @@ class Pakke {
         knekk = new [n] as Array<Array<Float>?>;
         _lengde = new [n] as Array<Float>;
         for (var i = 0; i < n; i++) {
-            var k = Knekk.punkter(d, i);
-            knekk[i] = k == null ? null : Knekk.meter(k);
-            _lengde[i] = Knekk.lengde(d, i);
+            _lengde[i] = 0.0;
         }
+        var k = d["k"] as Array<Array<Number>>?; // én gang gjennom hver liste: klokka stopper en app som bruker for lang tid
+        for (var i = 0; k != null && i < k.size(); i++) {
+            knekk[k[i][0]] = Knekk.meter(k[i]);
+        }
+        k = d["kl"] as Array<Array<Number>>?;
+        for (var i = 0; k != null && i < k.size(); i++) {
+            _lengde[k[i][0]] = k[i][1].toFloat();
+        }
+        knekker = d["k"] != null;
         poeng = d["po"] as Array<Number>?;
     }
 
@@ -209,16 +217,6 @@ module Knekk {
             ut[j - 1] = k[j] / 10.0;
         }
         return ut;
-    }
-
-    function lengde(d as Dictionary, i as Number) as Float {
-        var k = d["kl"] as Array<Array<Number>>?;
-        for (var j = 0; k != null && j < k.size(); j++) {
-            if (k[j][0] == i) {
-                return k[j][1].toFloat();
-            }
-        }
-        return 0.0;
     }
 
     //! «1 og 3», «1, 3 og 5» eller «6 av strekkene». Tom tekst når ingen strek knekker

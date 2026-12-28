@@ -175,7 +175,8 @@ class Kart {
             }
             WatchUi.requestUpdate();
         } else if (_nr < tall.size()) {
-            for (var n = 0; n < 3 && _nr < tall.size(); _nr++) {
+            var mange = (_app.pakke as Pakke).knekker ? 1 : 3; // med knekte streker er det mer å se etter for hvert nummer
+            for (var n = 0; n < mange && _nr < tall.size(); _nr++) {
                 if (_app.visesNummer(_nr, v)) {
                     tall[_nr] = plasser(v, _nr);
                     n++;
@@ -270,6 +271,17 @@ class Kart {
         for (var k = 0; k < n; k++) {
             punkter.add(v.punkt(p.x[k] * 10.0, p.y[k] * 10.0));
         }
+        var knekk = new [n] as Array<Array<Array<Float>>?>;
+        for (var k = 1; k < n && p.knekker; k++) {
+            var kn = p.knekk[k];
+            if (kn != null && (hele || k == i || k == i + 1)) {
+                var til = [] as Array<Array<Float>>;
+                for (var m = 0; m < kn.size(); m += 2) {
+                    til.add(v.punkt(kn[m] * 10.0, kn[m + 1] * 10.0));
+                }
+                knekk[k] = til;
+            }
+        }
         var best = 1000000.0;
         var svar = [0, 0] as Array<Number>;
         var steg = n > 20 ? 2 : 1;
@@ -297,12 +309,11 @@ class Kart {
                     pris += 10.0;
                 }
                 if (p.rekke && j > 0 && (hele || j == i || j == i + 1)) { // streken: ligger den nærmere midten enn hjørnet av nummeret?
-                    var kn = p.knekk[j];
+                    var kn = knekk[j];
                     var fra = punkter[j - 1];
-                    for (var m = 0; kn != null && m < kn.size(); m += 2) {
-                        var til = v.punkt(kn[m] * 10.0, kn[m + 1] * 10.0);
-                        pris += dekker(x, y, w, h, fra, til) ? 4.0 : 0.0;
-                        fra = til;
+                    for (var m = 0; kn != null && m < kn.size() && pris < best; m++) {
+                        pris += dekker(x, y, w, h, fra, kn[m]) ? 4.0 : 0.0;
+                        fra = kn[m];
                     }
                     pris += dekker(x, y, w, h, fra, punkter[j]) ? 4.0 : 0.0;
                 }
