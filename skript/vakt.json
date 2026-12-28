@@ -29,6 +29,10 @@
     {"fil": "android/prov/inn.mjs", "sha256": "56fb9e0e6088ad48cbba62af0d4393665ea903a3c4cb223a3bb819c04c437daa", "slipp": ["nokkel"], "hva": "Prøven av innloggingen. Alle koder er tilfeldige og lages når prøven går"},
     {"fil": "android/prov/inn.mjs", "sha256": "5d5308ee74e2487fc15a3c34443a13ef842aa5d0333d4afad2792d6baa03b26b", "slipp": ["nokkel"], "hva": "Prøven av innloggingen. Alle koder er tilfeldige og lages når prøven går"},
     {"fil": "android/prov/inn.mjs", "sha256": "300effecd1054dc51e3ade55207ecfa5150823bd67614fbadf5f300ed70c05f9", "slipp": ["nokkel"], "hva": "Prøven av innloggingen. Alle koder er tilfeldige og lages når prøven går"},
-    {"fil": "android/prov/inn.mjs", "sha256": "ce37b5bc72e4a99e7d6374ea20430506ea5d0d26536bf1e1019af84ef53978ac", "slipp": ["nokkel"], "hva": "Prøven av innloggingen. Alle koder er tilfeldige og lages når prøven går"}
+    {"fil": "android/prov/inn.mjs", "sha256": "ce37b5bc72e4a99e7d6374ea20430506ea5d0d26536bf1e1019af84ef53978ac", "slipp": ["nokkel"], "hva": "Prøven av innloggingen. Alle koder er tilfeldige og lages når prøven går"},
+    {"fil": "felles/pakke/eksempler/knekk-kart.okk", "sha256": "b1f9be01cc5d4ac84778de746ae355506f4a62a2a304addd746496af81469f43", "hva": "Oppdiktet løype med knekte streker, til Garmin. Kart og sted er oppdiktet. Teksten og bildene er sett på"},
+    {"fil": "felles/pakke/eksempler/knekk-apple.okk", "sha256": "6bb82a5bbaa1e06c80f91e1f75e4189740a25ff98895be9772376cf201827e60", "hva": "Den samme løypa til Apple Watch. Kart og sted er oppdiktet. Teksten og bildene er sett på"},
+    {"fil": "felles/pakke/eksempler/poeng-kart.okk", "sha256": "b96fae6de3d0a0389824b9ef8a92a24ff2e19017cbc6ca8c44ad435fdb009b66", "hva": "Oppdiktet postplukk med poeng, til Garmin. Kart og sted er oppdiktet. Teksten og bildene er sett på"},
+    {"fil": "felles/pakke/eksempler/poeng-apple.okk", "sha256": "1231d0c0e316882583c3449fdf445a4a2442e9c4e44838b6f4c437fab5d6adef", "hva": "Det samme postplukket til Apple Watch. Kart og sted er oppdiktet. Teksten og bildene er sett på"}
   ]
 }
