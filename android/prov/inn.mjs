@@ -177,7 +177,7 @@ await del('Appen drept mens nettleseren er åpen', async () => {
 });
 
 // ---------- til slutt ----------
-const alt = adb('logcat', '-d', '-v', 'time').toString().split('\n'), hemmelig = [...tjener.bytt.flatMap(b => [b.hemmelighet, b.kode]), tjener.okt].filter(Boolean), funnet = alt.filter(l => hemmelig.some(h => l.includes(h)));
+const alt = adb('logcat', '-d', '-v', 'time').toString().split('\n'), hemmelig = [...tjener.bytt.flatMap(b => [b.hemmelighet, b.kode]), tjener.okt].filter(Boolean), funnet = alt.filter(l => !/ [A-Z]\/adbd /.test(l) && hemmelig.some(h => l.includes(h))); // adbd skriver ned kommandoene prøven selv sender, og de gjør ingen på en ekte telefon
 skal('koden, hemmeligheten og økten står aldri i loggen', hemmelig.length > 4 && !funnet.length, funnet.map(l => l.slice(19, 60)).join(' | '));
 skal('tjeneren fikk aldri en adresse den ikke kunne lese', !tjener.feil.length, tjener.feil.join('. '));
 skal('appen krasjet aldri', !alt.some(l => /AndroidRuntime.*Process: no\.stromberg|ANR in no\.stromberg/.test(l)));
