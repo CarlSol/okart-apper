@@ -64,10 +64,15 @@ while read -r A; do
   for _ in $(seq 40); do [ "$(sed -n '/js videre/,$p' "$(krok)" 2> /dev/null | grep -c -E 'side /|uten nett| ut$')" -ge 1 ] && break; sleep 1; done
   BLE=$(sed -n '/js videre/,$p' "$(krok)" | grep -o -E 'side /[^ ]*|uten nett.*| ut$' | head -1); echo "$A ga $BLE"
   S=${A%%[?#]*}
+  case "$A" in / | /inn | /konto | /endringer | /manual | /personvern | /vilkar) sleep 2; N=${A#/}; bilde "40-ekte-${N:-kartlisten}" ;; esac
   case "$BLE" in "side $S" | "side /inn") ;; *) IKKE="$IKKE $A" ;; esac
 done <<< "$ADRESSER"
 echo "Ikke i appen:$IKKE"
 skal "Alle sidene våre åpnes i appen, og ingen i Safari" "[ -z '$IKKE' ]"
+# «Skriv ut» på den ekte siden, med knappen løperen trykker på
+starte -nullstill -utskrift -side /manual -js "const k = document.getElementById('skriv'); for (let i = 0; i < 100 && (!k || k.hidden); i++) await new Promise(ok => setTimeout(ok, 200)); if (!k || k.hidden) return 'ingen knapp'; let n = 0; addEventListener('afterprint', () => n++); k.click(); for (let i = 0; i < 300 && !n; i++) await new Promise(ok => setTimeout(ok, 200)); await new Promise(ok => setTimeout(ok, 3000)); return 'manualen ' + n"
+til 'js ' 90 || true; grep -E 'utskrift|js ' "$(krok)" || true
+skal "Manualen på den ekte siden kan skrives ut fra appen" "grep -q 'js manualen 1' \"\$(krok)\" && grep -q -E 'utskrift papir=210[.]0x297[.]0 .* sider=[0-9]{2}' \"\$(krok)\""
 echo "::endgroup::"
 
 echo "::group::Utskrift og nedlasting"

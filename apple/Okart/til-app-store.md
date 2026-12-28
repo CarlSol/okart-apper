@@ -76,7 +76,7 @@ For hver av dem: brukes til «App Functionality», er knyttet til personen («li
 
 **Location: kryss av for Precise Location**, med de samme svarene som de andre. Trykker noen «Her er jeg» i «Noe er feil her» og så «Send», følger stedet med meldingen. Sporet og tidene i et løp blir på telefonen, og det som bare er på telefonen, regnes [ikke som samlet inn](https://developer.apple.com/app-store/app-privacy-details/).
 
-**«Samle inn»** sender funnene, stiene og rutene når den som går, har valgt det. Det er det samme krysset. Selve sporet blir på telefonen.
+**«Samle inn»** sender funnene, stiene og rutene når den som går, trykker «Send». Det er det samme krysset. Selve sporet blir på telefonen.
 
 Usikkert: tjeneren husker IP-adressen i ett døgn når noen ber om en kode på e-post. Apple sier at det skal oppgis etter hva adressen brukes til. Vi bruker den bare mot misbruk, og finner ikke noe slag som passer.
 
