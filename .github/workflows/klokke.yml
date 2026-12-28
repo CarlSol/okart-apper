@@ -21,7 +21,9 @@ jobs:
       - name: Reglene svarer likt med fasiten
         run: swift test --package-path apple/Regler
 
+  # [bare kjernen] i meldingen sparer Mac-ene når Linux-prøvene er nok
   simulator:
+    if: ${{ !contains(github.event.head_commit.message, '[bare kjernen]') }}
     name: ${{ matrix.modell }}
     runs-on: ${{ matrix.maskin }}
     timeout-minutes: 110
@@ -78,6 +80,7 @@ jobs:
 
   # Den samme klokkeappen som går til App Store, men uten signatur og i et tomt skall
   pakke:
+    if: ${{ !contains(github.event.head_commit.message, '[bare kjernen]') }}
     runs-on: macos-26
     timeout-minutes: 30
     env:
