@@ -299,7 +299,7 @@ class Motor private constructor(private val ctx: Context) : Verden {
     }
 
     companion object {
-        private const val UNDERVEIS = "lop_synlig"
+        private const val UNDERVEIS = LOPSKANAL
         private const val POST = "post"
         private const val LOPET = 1
         const val BESKJED = 2

@@ -39,8 +39,9 @@ class Telefon(private val ctx: Context) {
         else -> nei(skjerm, Manifest.permission.ACCESS_FINE_LOCATION)
     }
 
+    /** Vises tiden og neste post på låst skjerm? Løperen kan også ha slått av bare den kanalen. */
     fun varsler(skjerm: Activity): String = when {
-        ctx.getSystemService(NotificationManager::class.java).areNotificationsEnabled() -> "ja"
+        ctx.getSystemService(NotificationManager::class.java).let { it.areNotificationsEnabled() && it.getNotificationChannel(LOPSKANAL)?.importance != NotificationManager.IMPORTANCE_NONE } -> "ja"
         Build.VERSION.SDK_INT < 33 || har(Manifest.permission.POST_NOTIFICATIONS) -> "aldri" // slått av i innstillingene
         else -> nei(skjerm, Manifest.permission.POST_NOTIFICATIONS)
     }
