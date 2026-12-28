@@ -13,7 +13,7 @@ const FAST = /^okart\.id=(.+)$/m.exec(fs.readFileSync(new URL('../gradle.propert
 fs.mkdirSync(ut, { recursive: true });
 
 // ---------- liksom-tjeneren ----------
-const tjener = { spurt: [], bytt: [], koder: new Map(), nekt: false, sist: null, feil: [], okt: null };
+const tjener = { spurt: [], bytt: [], koder: new Map(), nekt: false, sist: null, valgt: 0, feil: [], okt: null };
 const b64 = b => Buffer.from(b).toString('base64url');
 http.createServer(async (q, s) => {
   const u = new URL(q.url, 'http://x');
@@ -26,6 +26,7 @@ http.createServer(async (q, s) => {
     s.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     s.end('<!doctype html><html lang="nb"><meta name="viewport" content="width=device-width"><title>Liksom-Google</title><style>a{display:block;font:bold 28px sans-serif;padding:40px 20px;margin:20px;background:#eee}</style><a href="/valgt">Fortsett som Prøve</a><a href="/avbrutt">Avbryt innloggingen</a>');
   } else if (u.pathname === '/valgt' || u.pathname === '/avbrutt') {
+    tjener.valgt++;
     const a = tjener.spurt.at(-1), kode = b64(randomBytes(32));
     if (u.pathname === '/valgt') tjener.koder.set(kode, a);
     tjener.sist = `${ID}:/inn?${u.pathname === '/valgt' ? `kode=${kode}` : 'feil=avbrutt'}`;
@@ -48,10 +49,21 @@ const si = t => console.log(`${new Date().toISOString().slice(11, 19)} ${t}`), b
 const pid = () => prov(`pidof ${ID}`).split(' ')[0], oppe = () => prov('dumpsys activity activities').match(/(?:topResumedActivity|mResumedActivity)[^\n]*/)?.[0] ?? '', fremst = () => /\.app\.Skall|\.Proveloype/.test(oppe());
 const skjerm = () => { prov('rm -f /sdcard/skjerm.xml; uiautomator dump /sdcard/skjerm.xml'); return [...prov('cat /sdcard/skjerm.xml').matchAll(/<node [^>]*?text="([^"]*)"[^>]*?content-desc="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)].map(([, t, d, a, b, c, e]) => ({ tekst: t || d, x: (+a + +c) >> 1, y: (+b + +e) >> 1 })); };
 async function til(hva, f, sekunder = 30) { for (let i = 0; i < sekunder * 2; i++) { const s = await f(); if (s) return s; await vent(500); } throw new Error(`Ventet ${sekunder} s på: ${hva}`); }
-async function trykk(ord) { const q = await til(`«${ord}» står på skjermen`, () => skjerm().find(v => v.tekst === ord), 60); sh(`input tap ${q.x} ${q.y}`); }
+/** Trykker på en lenke i nettleseren, til tjeneren har fått den. I en ny emulator tar ikke nettleseren alltid imot det første trykket. */
+async function trykk(ord) {
+  const foer = tjener.valgt;
+  for (let i = 0; i < 6 && tjener.valgt === foer; i++) {
+    const q = await til(`«${ord}» står på skjermen`, () => skjerm().find(v => v.tekst === ord), 60);
+    if (tjener.valgt !== foer) break;
+    sh(`input tap ${q.x} ${q.y}`);
+    si(`trykket «${ord}»`);
+    for (let k = 0; k < 10 && tjener.valgt === foer; k++) await vent(500);
+  }
+  if (tjener.valgt === foer) throw new Error(`Nettleseren tok ikke imot trykket på «${ord}»`);
+}
 async function cdp(method, params = {}) {
   adb('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${pid()}`);
-  const side = (await (await fetch('http://127.0.0.1:9333/json')).json()).find(s => s.type === 'page'), ws = new WebSocket(side.webSocketDebuggerUrl);
+  const side = (await (await fetch('http://127.0.0.1:9333/json', { signal: AbortSignal.timeout(10_000) })).json()).find(s => s.type === 'page'), ws = new WebSocket(side.webSocketDebuggerUrl);
   await new Promise((ja, nei) => { ws.onopen = ja; ws.onerror = () => nei(new Error('Får ikke kontakt med siden')); });
   try { return await new Promise((ja, nei) => { ws.onmessage = ({ data }) => { const m = JSON.parse(data); if (m.id === 1) m.error ? nei(new Error(m.error.message)) : ja(m.result); }; ws.send(JSON.stringify({ id: 1, method, params })); setTimeout(() => nei(new Error('Siden svarte ikke')), 20_000); }); } finally { ws.close(); }
 }
@@ -59,7 +71,7 @@ const js = async k => { const r = await cdp('Runtime.evaluate', { expression: k,
 const sted = () => jsEller('location.pathname + location.search', ''), kapsel = async () => (await cdp('Network.getCookies', { urls: [VAAR] })).cookies.find(c => c.name === 'okart'), venter = () => /\binn\b/.test(prov(`ls /data/data/${ID}/no_backup`));
 const PROVE = `${VAAR}/bro/prove/`;
 /** Android stopper av og til skjermen i en ny emulator, når Google Play-tjenester oppdaterer seg selv. Derfor åpnes siden så mange ganger som må til. */
-async function siden() { await til('prøvesiden er åpen', async () => { if (await jsEller(`location.href === ${JSON.stringify(PROVE)} && document.readyState === 'complete'`)) return true; sh(`am start -W -a android.intent.action.VIEW -d '${PROVE}' -n ${ID}/${KLASSE}`); await vent(3000); return false; }, 60); }
+async function siden() { if (!fremst()) { sh(`am start -W -n ${ID}/${KLASSE}`); await vent(1500); } /* en nettleser som ble stående, legges bort */ await til('prøvesiden er åpen', async () => { if (await jsEller(`location.href === ${JSON.stringify(PROVE)} && document.readyState === 'complete'`)) return true; sh(`am start -W -a android.intent.action.VIEW -d '${PROVE}' -n ${ID}/${KLASSE}`); await vent(3000); return false; }, 60); }
 const be = (hva, data) => js(`new Promise(ok => { const id = ${Date.now() % 1e9}; okartApp.onmessage = h => { const m = JSON.parse(h.data); if (m.id === id) ok(m); }; okartApp.postMessage(JSON.stringify({ v: 1, id, hva: ${JSON.stringify(hva)}, data: ${JSON.stringify(data)} })); })`);
 /** Begynner innloggingen, som et trykk på knappen på /inn gjør. */
 async function begynn(sti) {
