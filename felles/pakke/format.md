@@ -23,6 +23,8 @@ Alt er i et utsnitt der magnetisk nord er rett opp. x går mot høyre og y nedov
 | `s` | Bredden og høyden på utsnittet |
 | `g` | Tolv tall som gjør GPS om til plass, se `felles/plass/les-meg.md` |
 | `p` | Én linje per sted: `[slag, kode, x, y, tekst, symboler]`. Slag er 0 for start, 1 for post og 2 for mål |
+| `k`, `kl` | Knekkene i strekene, når løypa har noen. Se «Knekte streker og poeng» |
+| `po` | Poengene i postplukk, når postene har ulike poeng. Se «Knekte streker og poeng» |
 | `se`, `her` | Hjelp løypeleggeren har slått av. `se: 0` tar bort «Se på kartet» (zoome og flytte), og `her: 0` tar bort «Her er jeg». Bare tallet 0 slår av: mangler feltet, er hjelpen lov. **«Vis veien tilbake» er nødhjelp og kan ikke slås av** |
 | `r` | Tallene i reglene, se `felles/fasit/les-meg.md`. Appen har ingen egne |
 | `synfart` | 1 når noen har gått over kartet ute, ellers 0 |
@@ -38,6 +40,46 @@ Bare i filen til klokker:
 | `f`, `fe` | De 14 fargene, for skjermer med få farger og for resten |
 
 En app skal overse felter den ikke kjenner.
+
+## Knekte streker og poeng
+**Avtalt 28.12.2026. Ikke bygget i appene ennå.** `v` er fortsatt 1. Uten knekk og poeng er pakken som før.
+
+**Bare apper som sier fra, får feltene:** `POST /k/ny` med `"knekk": 1`, ved siden av `slag` og `sti`. Det betyr at appen forstår `k`, `kl` og `po`. Da tar tjeneren bort «Streken knekker. Følg arket.» og «20 poeng.» fra tekstene, og setningen om knekk fra `pass`, for appen viser det selv. Andre apper får den samme pakken som før, med tekstene.
+
+### `k`
+`"k": [[3, 1200, 850, 1340, 900], [7, 2010, 400]]`
+
+- Hver linje har et odde antall tall, minst tre. Det første er nummeret i `p` på stedet strekket går **til**, fra 1 til det siste i `p`. Så kommer x og y for hvert punkt, i den rekkefølgen løperen kommer til dem. Alt er hele desimeter fra det samme hjørnet som i `p`.
+- Postene i endene er ikke med. Et punkt kan ligge litt bak en av dem.
+- Linjene står i stigende rekkefølge, og hvert strekk er med høyst én gang.
+- Alle knekker er med, også de som bare er til pynt. Bare når `rekke` er 1.
+- Høyst 8 punkter på et strekk og 200 til sammen. Alle ligger innenfor `s`.
+- **Knekken er aldri med i reglene for når en post er tatt.** Fasiten er den samme.
+- **Ingenting på skjermen, i lyd eller i risting endrer seg når løperen passerer knekken.** Ellers røper klokka hvor hun er. «Streken knekker» står på samme side som kartet hele strekket.
+
+**En knekk skal aldri tas bort eller forenkles i stillhet.** Er løypa over 12 000 byte, kortes tekstene først. Får den fortsatt ikke plass, er svaret 413.
+
+### `kl`
+`"kl": [[3, 245]]`
+
+Lengden på strekk som ikke er luftlinja, i hele meter: `[nummeret i p, meter]`. Det er de som går gjennom et passeringssted. En knekk som bare går utenom noe, endrer ikke lengden, og er ikke med her. Meter igjen og antatt tid bruker disse tallene, og luftlinja for alle andre strekk, så klokka og siden svarer likt.
+
+### `po`
+`"po": [0, 20, 1, 30, 0]`
+
+Ett helt tall for hvert sted i `p`, i samme rekkefølge. En post har 1 til 999, og 1 når den ikke har fått egne poeng. Start og mål er 0. Bare når `rekke` er 0.
+
+### Er noe galt
+Henger feltene ikke sammen, sier appen `ugyldig`. En rett strek der arket har en knekk, kan gå gjennom noe farlig, så appen gjetter ikke.
+
+### Utsnittet
+Tjeneren og nettsiden velger kartrutene etter det samme utsnittet som klokka viser, så alle må regne likt:
+
+1. Vinkelen er som før: fra forrige post til neste, rett opp på skjermen.
+2. Drei posten før, posten selv og punktene i `k` med den vinkelen, og finn rammen rundt dem. B er bredden og H høyden, i meter. Midten av rammen er midten av skjermen. D er avstanden fra midten til det punktet som er lengst unna.
+3. Skalaen på en skjerm med b x h punkter er det minste av h · 0,74 / (H + 60), b · 0,88 / (B + 60) og taket: 1,6 på en rund skjerm og 2,2 på Apple Watch. På en rund skjerm også b · 0,88 / (2D + 60), ellers kan en knekk havne utenfor sirkelen.
+
+Uten knekk er svaret som før. I utsnittet av hele løypa er punktene i `k` med på samme måte som postene. Kartet er med 150 meter ut fra den knekte streken.
 
 ## Stier og farlige steder: «Finn start eller mål»
 **Garmin-appen kan dette. Nettsiden lager det ikke ennå.** Har løypa stier, og kan klokka bruke dem, er `veier` 2 i pakken. Da henter klokka to svar til, etter kartet:
