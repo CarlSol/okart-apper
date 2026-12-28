@@ -73,7 +73,7 @@ Reglene for når en post er tatt, er de samme som på telefonen (`../Regler`). K
 swift test --package-path apple/Klokke/Kjerne
 ```
 
-går på Linux på noen sekunder. `.github/workflows/klokke.yml` gjør det ved hver endring, og prøver appen på en liten og en stor klokke. Bildene ligger ved kjøringen på GitHub.
+går på Linux på noen sekunder. `.github/workflows/klokke.yml` gjør det ved hver endring, og prøver appen på en liten og en stor klokke. Bildene ligger ved kjøringen på GitHub. Står det `[bare kjernen]` i meldingen, går bare prøvene på Linux. `[ti ganger]` lagrer turer ti ganger på rad på hver klokke.
 
 ## Hvilke klokker
 watchOS 10 og nyere: Series 4 og nyere, SE og Ultra. Series 3 og eldre får den ikke. Bare watchOS 26 er prøvd, i simulator.
