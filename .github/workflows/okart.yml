@@ -16,6 +16,10 @@ on:
         description: Åpne de ekte sidene på nettet i stedet for de etterlignede. Alltid før en utgave legges ut
         type: boolean
         default: false
+      trygg:
+        description: Ta med «Trygg trening». Natten tar den ikke med så lenge den er på pause
+        type: boolean
+        default: true
 permissions:
   contents: read
   actions: read
@@ -39,12 +43,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ALLE: ${{ inputs.alle }}
+          TRYGG: ${{ inputs.trygg }}
         run: |
           node --test android/prov/velg.test.mjs
           # Siden forrige grønne kjøring på grenen, ikke siden forrige push: en rød kjøring skal ikke gjøre at noe aldri blir prøvd
           SIST=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/okart.yml/runs?branch=$GITHUB_REF_NAME&status=success&per_page=1" -q '.workflow_runs[0].head_sha // ""' || true)
           if [ "$ALLE" = true ] || [ -z "$SIST" ] || ! git diff --name-only "$SIST" HEAD > "$RUNNER_TEMP/filer"; then echo ALT > "$RUNNER_TEMP/filer"; fi
-          node android/prov/velg.mjs < "$RUNNER_TEMP/filer" | tee -a "$GITHUB_OUTPUT"
+          if [ "$TRYGG" = false ]; then echo "trygg=false" | tee -a "$GITHUB_OUTPUT"; else node android/prov/velg.mjs < "$RUNNER_TEMP/filer" | tee -a "$GITHUB_OUTPUT"; fi
           if grep -qE "^(ALT|android/prov/oppdatering.mjs)$" "$RUNNER_TEMP/filer"; then echo "oppdatering=true" | tee -a "$GITHUB_OUTPUT"; fi
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
