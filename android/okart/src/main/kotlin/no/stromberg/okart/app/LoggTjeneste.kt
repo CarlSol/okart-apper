@@ -47,7 +47,7 @@ class LoggMotor private constructor(private val ctx: Context) : Turverden {
     var skjerm: Messenger? = null
 
     init {
-        varsler.createNotificationChannel(NotificationChannel(UNDERVEIS, ord.gi("tur_kanal"), NotificationManager.IMPORTANCE_LOW).apply { description = ord.gi("tur_kanal_om") })
+        varsler.underveiskanal(UNDERVEIS, "tur", ord.gi("tur_kanal"), ord.gi("tur_kanal_om"))
         varsler.createNotificationChannel(NotificationChannel(STOPPET, ord.gi("tur_stoppet_kanal"), NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null); enableVibration(false) })
     }
 
@@ -200,7 +200,7 @@ class LoggMotor private constructor(private val ctx: Context) : Turverden {
     }
 
     companion object {
-        private const val UNDERVEIS = "tur"
+        private const val UNDERVEIS = "tur_synlig"
         private const val STOPPET = "tur_stoppet"
         private const val TUREN = 5
         const val BESKJED = 6

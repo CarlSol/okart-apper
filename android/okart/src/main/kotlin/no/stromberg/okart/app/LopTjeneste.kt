@@ -53,7 +53,7 @@ class Motor private constructor(private val ctx: Context) : Verden {
 
     init {
         lyd.post { signal.senk() } // ble appen stoppet midt i et varsel, står volumet fortsatt høyt
-        varsler.createNotificationChannel(NotificationChannel(UNDERVEIS, ord.gi("varsel_kanal"), NotificationManager.IMPORTANCE_LOW).apply { description = ord.gi("varsel_kanal_om") })
+        varsler.underveiskanal(UNDERVEIS, "lop", ord.gi("varsel_kanal"), ord.gi("varsel_kanal_om"))
         varsler.createNotificationChannel(
             NotificationChannel(POST, ord.gi("post_kanal"), NotificationManager.IMPORTANCE_HIGH).apply {
                 description = ord.gi("post_kanal_om")
@@ -299,7 +299,7 @@ class Motor private constructor(private val ctx: Context) : Verden {
     }
 
     companion object {
-        private const val UNDERVEIS = "lop"
+        private const val UNDERVEIS = "lop_synlig"
         private const val POST = "post"
         private const val LOPET = 1
         const val BESKJED = 2
