@@ -255,7 +255,7 @@ class Klokke {
     // ---------- hente løypa ----------
     function hentTall() as Void {
         gaa(S_VENTER);
-        Communications.makeWebRequest(TJENER + "/k/ny", {"slag" => "kart", "sti" => STIUTGAVE}, {
+        Communications.makeWebRequest(TJENER + "/k/ny", {"slag" => "kart", "sti" => STIUTGAVE, "knekk" => 1}, {
             :method => Communications.HTTP_REQUEST_METHOD_POST,
             :headers => {"Content-Type" => Communications.REQUEST_CONTENT_TYPE_JSON},
             :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
@@ -1884,12 +1884,7 @@ class Klokke {
             var n = (lop as Postlop).neste();
             var bort = 1000000.0;
             for (var i = 1; i < p.x.size() && p.rekke; i++) {
-                var dx = p.x[i] - p.x[i - 1];
-                var dy = p.y[i] - p.y[i - 1];
-                var lengde = dx * dx + dy * dy;
-                var t = lengde > 0.0 ? ((s[0] - p.x[i - 1]) * dx + (s[1] - p.y[i - 1]) * dy) / lengde : 0.0;
-                t = t < 0.0 ? 0.0 : (t > 1.0 ? 1.0 : t);
-                bort = Visning.minst(bort, Regning.avstand(s[0], s[1], p.x[i - 1] + t * dx, p.y[i - 1] + t * dy));
+                bort = Visning.minst(bort, Strek.fraStreken(p, i, s[0], s[1]));
             }
             herUte = false;
             herErHele = bort > 75.0;
@@ -1979,7 +1974,22 @@ class Klokke {
     }
 
     function beskrivelse(i as Number) as String {
-        return ((d as Dictionary)["p"] as Array<Array>)[i][4] as String;
+        var p = pakke as Pakke;
+        var po = p.poeng;
+        return (p.knekk[i] != null ? "Streken knekker. Følg streken på kartet. " : (po != null && po[i] > 0 ? po[i].toString() + " poeng. " : "")) + (((d as Dictionary)["p"] as Array<Array>)[i][4] as String);
+    }
+
+    //! Det som står ved posten på kartet: nummeret, eller koden og poengene i postplukk
+    function merket(i as Number) as String {
+        var p = pakke as Pakke;
+        var po = p.poeng;
+        return p.rekke ? i.toString() : (po != null && po[i] > 0 ? p.kode[i] + " · " + po[i] + " p" : p.kode[i].toString());
+    }
+
+    //! Knekker streken til neste post? Svaret er det samme hele strekket. Skiftet det underveis, ville klokka røpet hvor løperen er
+    function knekker() as Boolean {
+        var n = lop == null ? INGEN_POST : (lop as Postlop).neste();
+        return n != INGEN_POST && n > 0 && (pakke as Pakke).knekk[n] != null;
     }
 
     function antallPoster() as Number {

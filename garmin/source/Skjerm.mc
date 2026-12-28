@@ -281,6 +281,10 @@ class Skjerm extends WatchUi.View {
         var f = Skrift.font(b * 0.066, false);
         var alle = [] as Array<String>;
         var a = [d["pass"]];
+        var knekk = Knekk.hvilke(d);
+        if (knekk.length() > 0) {
+            a.add(knekk);
+        }
         if (_app.sperret().length() > 0) {
             a.add(_app.sperret());
         }
@@ -591,7 +595,7 @@ class Skjerm extends WatchUi.View {
         }
         for (var i = 1; i < n && !fri; i++) {
             if (hele || i == naa) {
-                linje(q[i - 1], q[i], r, hele && i == naa ? strek * 1.9 : strek, strek, lilla);
+                streken(v, p.knekk[i], q[i - 1], q[i], r, hele && i == naa ? strek * 1.9 : strek, strek, lilla);
             }
         }
         if (veien) {
@@ -610,7 +614,7 @@ class Skjerm extends WatchUi.View {
         for (var i = 0; i < tall.size(); i++) {
             var t = tall[i];
             if (t != null) {
-                var ord = (p.rekke ? i : p.kode[i]).toString();
+                var ord = a.merket(i);
                 var kant = b > 300 ? 2 : 1;
                 for (var x = -kant; x <= kant; x += kant) {
                     for (var y = -kant; y <= kant; y += kant) {
@@ -643,7 +647,7 @@ class Skjerm extends WatchUi.View {
             ett(f.gjetter ? "Se deg for. Ukjent vei" : (Skrift._faste ? "Rett: " : "Luftlinje ") + Klokke.langt(f.luftlinje()), b - felt * 0.56, b * 0.08, f.gjetter ? GUL : HVIT, true);
         } else {
             ett(a.gpsBorte ? "Dårlig GPS" : Regning.klokke(a.naa()), felt * 0.56, b * 0.088, a.gpsBorte ? SVART : HVIT, true);
-            ett(a.skjerm == S_SE ? (a.seKant ? "Ikke mer kart" : (["Zoom", "Opp og ned", "Sidelengs"] as Array<String>)[a.seMaate]) : (a.skjerm == S_HER ? (a.herUte ? "Utenfor kartet" : "Her er du") : neste()), b - felt * 0.56, b * 0.085, a.seKant && a.skjerm == S_SE ? GUL : HVIT, true);
+            ett(a.skjerm == S_SE ? (a.seKant ? "Ikke mer kart" : (["Zoom", "Opp og ned", "Sidelengs"] as Array<String>)[a.seMaate]) : (a.skjerm == S_HER ? (a.herUte ? "Utenfor kartet" : "Her er du") : (a.knekker() ? naa + " · Streken knekker" : neste())), b - felt * 0.56, b * 0.085, a.seKant && a.skjerm == S_SE ? GUL : HVIT, true);
         }
         if (a.skjerm == S_VEI) {
             bue();
@@ -804,18 +808,37 @@ class Skjerm extends WatchUi.View {
     }
 
     private function linje(fra as Array<Float>, til as Array<Float>, r as Float, w as Float, strek as Float, farge as Number) as Void {
+        bit(fra, til, r, r, w, strek, farge);
+    }
+
+    //! Streken fram til en post, gjennom punktene der den knekker. Den ser lik ut hele tiden, også når løperen er forbi knekken
+    private function streken(v as Utsnitt, k as Array<Float>?, fra as Array<Float>, til as Array<Float>, r as Float, w as Float, strek as Float, farge as Number) as Void {
+        if (k == null) {
+            linje(fra, til, r, w, strek, farge);
+            return;
+        }
+        var a = fra;
+        for (var j = 0; j <= k.size(); j += 2) {
+            var b = j < k.size() ? v.punkt(k[j] * 10.0, k[j + 1] * 10.0) : til;
+            bit(a, b, j == 0 ? r : 0.0, j < k.size() ? 0.0 : r, w, strek, farge);
+            a = b;
+        }
+    }
+
+    //! En rett bit som slutter r0 fra det første stedet og r1 fra det andre
+    private function bit(fra as Array<Float>, til as Array<Float>, r0 as Float, r1 as Float, w as Float, strek as Float, farge as Number) as Void {
         var dx = til[0] - fra[0];
         var dy = til[1] - fra[1];
         var langt = Math.sqrt(dx * dx + dy * dy).toFloat();
-        if (langt <= 2 * r) {
+        if (langt <= r0 + r1) {
             return;
         }
-        dx = dx / langt * r;
-        dy = dy / langt * r;
+        dx = dx / langt;
+        dy = dy / langt;
         for (var i = 0; i < 2; i++) {
             dc().setColor(i == 0 ? HVIT : farge, Graphics.COLOR_TRANSPARENT);
             dc().setPenWidth((i == 0 ? w + strek * 0.9 : w) + 0.5);
-            dc().drawLine(fra[0] + dx, fra[1] + dy, til[0] - dx, til[1] - dy);
+            dc().drawLine(fra[0] + dx * r0, fra[1] + dy * r0, til[0] - dx * r1, til[1] - dy * r1);
         }
     }
 

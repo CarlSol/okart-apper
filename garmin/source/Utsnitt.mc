@@ -69,8 +69,59 @@ module Visning {
         var dy = (c[3] - a[3]).toFloat();
         var langt = Math.sqrt(dx * dx + dy * dy).toFloat() / 10.0;
         var vinkel = langt < 1.0 ? 0.0 : Math.atan2(dx, -dy).toFloat();
+        var k = Knekk.punkter(d, i);
+        if (k != null) {
+            return knekt(d, a, c, k, vinkel, skjerm);
+        }
         var skala = minst(skjerm * FYLL / (langt + LUFT), NAERMEST);
         return new Utsnitt((a[2] + c[2]) / 2.0, (a[3] + c[3]) / 2.0, vinkel, skala, bilde(d, skala, 0.3), skjerm);
+    }
+
+    //! Når streken knekker, skal alle punktene synes. Tjeneren velger kartrutene etter det samme, se «Utsnittet» i felles/pakke/format.md
+    function knekt(d as Dictionary, a as Array, c as Array, k as Array<Number>, vinkel as Float, skjerm as Number) as Utsnitt {
+        var co = Math.cos(vinkel).toFloat();
+        var si = Math.sin(vinkel).toFloat();
+        var n = k.size() / 2 + 2;
+        var u0 = 1000000.0;
+        var v0 = 1000000.0;
+        var u1 = -1000000.0;
+        var v1 = -1000000.0;
+        var px = new [n] as Array<Float>;
+        var py = new [n] as Array<Float>;
+        for (var j = 0; j < n; j++) { // dreid, så strekket peker rett opp
+            var x = (j == 0 ? a[2] : (j == n - 1 ? c[2] : k[2 * j - 1])).toFloat();
+            var y = (j == 0 ? a[3] : (j == n - 1 ? c[3] : k[2 * j])).toFloat();
+            px[j] = x * co + y * si;
+            py[j] = y * co - x * si;
+            u0 = minst(u0, px[j]);
+            v0 = minst(v0, py[j]);
+            u1 = -minst(-u1, -px[j]);
+            v1 = -minst(-v1, -py[j]);
+        }
+        var u = (u0 + u1) / 2.0;
+        var v = (v0 + v1) / 2.0;
+        var bort = 0.0;
+        for (var j = 0; j < n; j++) {
+            bort = -minst(-bort, -Regning.avstand(u, v, px[j], py[j]));
+        }
+        var skala = minst(minst(skjerm * FYLL / ((v1 - v0) / 10.0 + LUFT), skjerm * 0.88 / ((u1 - u0) / 10.0 + LUFT)), minst(skjerm * 0.88 / (2.0 * bort / 10.0 + LUFT), NAERMEST)).toFloat(); // det siste: skjermen er rund
+        return new Utsnitt(u * co - v * si, u * si + v * co, vinkel, skala, bilde(d, skala, 0.3), skjerm);
+    }
+
+    //! Alle postene, og punktene der streken knekker: [[-, -, x, y], …]
+    function steder(d as Dictionary) as Array<Array<Numeric>> {
+        var ut = [] as Array<Array<Numeric>>;
+        var p = d["p"] as Array<Array>;
+        for (var i = 0; i < p.size(); i++) {
+            ut.add([0, 0, p[i][2], p[i][3]] as Array<Numeric>);
+        }
+        var k = d["k"] as Array<Array<Number>>?;
+        for (var i = 0; k != null && i < k.size(); i++) {
+            for (var j = 1; j < k[i].size(); j += 2) {
+                ut.add([0, 0, k[i][j], k[i][j + 1]] as Array<Numeric>);
+            }
+        }
+        return ut;
     }
 
     //! Post i med det som er rundt den. Strekket peker fortsatt rett opp
@@ -106,7 +157,7 @@ module Visning {
 
     //! Hele løypa med nord opp
     function hele(d as Dictionary, skjerm as Number) as Utsnitt {
-        var p = d["p"] as Array<Array<Numeric>>;
+        var p = steder(d);
         var q = boks(p);
         var mx = (q[0] + q[2]) / 2.0;
         var my = (q[1] + q[3]) / 2.0;
@@ -135,7 +186,7 @@ module Visning {
 
     //! Kartet flyttet, så det som var (sx, sy) punkter fra midten, kommer midt på. Midten holder seg ved løypa
     function flytt(d as Dictionary, v as Utsnitt, sx as Number, sy as Number) as Utsnitt {
-        var q = boks(d["p"] as Array<Array<Numeric>>);
+        var q = boks(steder(d));
         var c = v.sted(sx, sy);
         return new Utsnitt(mellom(c[0], minst(v.x, q[0] - UTENFOR), -minst(-v.x, -q[2] - UTENFOR)), mellom(c[1], minst(v.y, q[1] - UTENFOR), -minst(-v.y, -q[3] - UTENFOR)), v.vinkel, v.skala, v.bilde, v.skjerm);
     }

@@ -245,6 +245,15 @@ class Kart {
         return v;
     }
 
+    //! Går streken fra a til c gjennom et nummer med midten i (x, y)?
+    private function dekker(x as Float, y as Float, w as Float, h as Float, a as Array<Float>, c as Array<Float>) as Boolean {
+        var ex = c[0] - a[0];
+        var ey = c[1] - a[1];
+        var l2 = ex * ex + ey * ey;
+        var f = l2 > 0.0 ? ((x - a[0]) * ex + (y - a[1]) * ey) / l2 : 0.0;
+        return f > 0.0 && f < 1.0 && (a[0] + f * ex - x).abs() < w && (a[1] + f * ey - y).abs() < h;
+    }
+
     //! Nummeret der det dekker minst: ikke oppå en annen ring, streken eller et annet nummer
     private function plasser(v as Utsnitt, i as Number) as Array<Number> {
         var p = _app.pakke as Pakke;
@@ -252,7 +261,7 @@ class Kart {
         var hele = _app.alt();
         var s = Skrift.nummer(b, _app.smaatt(v));
         var dc = (_lerret as Graphics.BufferedBitmap).getDc();
-        var w = dc.getTextWidthInPixels(p.rekke ? i.toString() : p.kode[i].toString(), Skrift.font(s, true)) / 2.0;
+        var w = dc.getTextWidthInPixels(_app.merket(i), Skrift.font(s, true)) / 2.0;
         var h = s * 0.4;
         var ring = Skrift.ring(b, v.skala);
         var c = v.punkt(p.x[i] * 10.0, p.y[i] * 10.0);
@@ -288,17 +297,14 @@ class Kart {
                     pris += 10.0;
                 }
                 if (p.rekke && j > 0 && (hele || j == i || j == i + 1)) { // streken: ligger den nærmere midten enn hjørnet av nummeret?
-                    var ex = punkter[j][0] - punkter[j - 1][0];
-                    var ey = punkter[j][1] - punkter[j - 1][1];
-                    var l2 = ex * ex + ey * ey;
-                    var f = l2 > 0.0 ? ((x - punkter[j - 1][0]) * ex + (y - punkter[j - 1][1]) * ey) / l2 : 0.0;
-                    if (f > 0.0 && f < 1.0) {
-                        var gx = (punkter[j - 1][0] + f * ex - x).abs();
-                        var gy = (punkter[j - 1][1] + f * ey - y).abs();
-                        if (gx < w && gy < h) {
-                            pris += 4.0;
-                        }
+                    var kn = p.knekk[j];
+                    var fra = punkter[j - 1];
+                    for (var m = 0; kn != null && m < kn.size(); m += 2) {
+                        var til = v.punkt(kn[m] * 10.0, kn[m + 1] * 10.0);
+                        pris += dekker(x, y, w, h, fra, til) ? 4.0 : 0.0;
+                        fra = til;
                     }
+                    pris += dekker(x, y, w, h, fra, punkter[j]) ? 4.0 : 0.0;
                 }
             }
             if (pris < best) {

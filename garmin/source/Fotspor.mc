@@ -52,12 +52,30 @@ module Strek {
         return Regning.avstand(x, y, ax + t * (bx - ax), ay + t * (by - ay));
     }
 
+    //! Meter fra (px, py) til streken fram til sted i
+    function fraStreken(p as Pakke, i as Number, px as Float, py as Float) as Float {
+        var ax = p.x[i - 1];
+        var ay = p.y[i - 1];
+        var k = p.knekk[i];
+        var n = k == null ? 0 : k.size();
+        var best = 1000000.0;
+        for (var j = 0; j <= n; j += 2) {
+            var bx = j < n ? (k as Array<Float>)[j] : p.x[i];
+            var by = j < n ? (k as Array<Float>)[j + 1] : p.y[i];
+            var m = langt(px, py, ax, ay, bx, by);
+            best = m < best ? m : best;
+            ax = bx;
+            ay = by;
+        }
+        return best;
+    }
+
     //! Det strekket løperen er nærmest, og hvor langt unna det er: [nummeret på posten det går til, meter]. I postplukk den nærmeste posten
     function naermest(p as Pakke, x as Float, y as Float) as Array<Numeric> {
         var hvilken = 0;
         var bort = Regning.avstand(x, y, p.x[0], p.y[0]);
         for (var i = 1; i < p.x.size(); i++) {
-            var d = p.rekke ? langt(x, y, p.x[i - 1], p.y[i - 1], p.x[i], p.y[i]) : Regning.avstand(x, y, p.x[i], p.y[i]);
+            var d = p.rekke ? fraStreken(p, i, x, y) : Regning.avstand(x, y, p.x[i], p.y[i]);
             if (d < bort || i == 1 && p.rekke) {
                 bort = d;
                 hvilken = i;

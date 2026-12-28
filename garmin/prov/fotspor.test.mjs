@@ -101,9 +101,9 @@ test('på veien tilbake står løperen litt under midten, med veien videre rett 
 function V(v) { return { skala: M.hent(v, 'skala') }; }
 
 // ---------- tidene under løpet ----------
-const TIDER = JSON.parse(fs.readFileSync(sti('../../felles/tider/tider.json'), 'utf8'));
+const TIDER = ['tider', 'tider-knekk'].flatMap(f => JSON.parse(fs.readFileSync(sti(`../../felles/tider/${f}.json`), 'utf8')));
 for (const e of TIDER) test(`tidene: ${e.navn}`, () => {
-  const p = M.ny('Pakke', pakke({}, e)), L = M.ny('Postlop', p), t = (n, ...v) => M.kall('Tider', n, ...v), { svar } = e; M.kall(L, 'begynn', 0);
+  const p = M.ny('Pakke', pakke({ ...(e.k && { k: e.k }), ...(e.kl && { kl: e.kl }) }, e)), L = M.ny('Postlop', p), t = (n, ...v) => M.kall('Tider', n, ...v), { svar } = e; M.kall(L, 'begynn', 0);
   for (const [i, ms, hopp] of [...e.tatt, ...(e.hoppet || []).map(q => [...q, true])].sort((a, b) => a[1] - b[1])) if (hopp) M.kall(L, 'hoppOver', i, ms); else M.kall(L, 'knapp', i, ms, null);
   assert.equal(t('strekktid', L, e.naa), svar.strekktid); assert.equal(t('perPost', p, L), svar.perPost); assert.equal(t('igjen', p, L), svar.igjen); const omtrent = (a, b, m) => assert.ok(Math.abs(a - b) <= m, `${a} skulle vært ${b}`);
   omtrent(t('luftIgjen', p, L), svar.luftIgjen, .1); omtrent(t('antatt', p, L, e.naa), svar.antatt, 200); const s = M.kall('Tider', 'strekk', p, L); M.steg(); omtrent(t('forsinket', M.liste('Array', s.map(q => M.liste('Numeric', [q[0], q[1], M.F(q[2])])))), svar.forsinket, 200);

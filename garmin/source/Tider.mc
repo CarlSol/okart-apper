@@ -40,11 +40,11 @@ module Tider {
         return n;
     }
 
-    //! Luftlinje langs strekkene fra sted a til sted b
+    //! Luftlinje langs strekkene fra sted a til sted b, og gjennom passeringsstedet der streken går dit
     function luft(p as Pakke, a as Number, b as Number) as Float {
         var m = 0.0;
         for (var i = a + 1; i <= b; i++) {
-            m += Regning.avstand(p.x[i - 1], p.y[i - 1], p.x[i], p.y[i]);
+            m += p.langt(i);
         }
         return m;
     }

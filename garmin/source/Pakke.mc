@@ -25,6 +25,9 @@ enum {
 class Pakke {
     var id as String;
     var rekke as Boolean;
+    var knekk as Array<Array<Float>?>; // punktene streken til hvert sted går gjennom, [x, y, …] i meter, eller null når den er rett. Bare til tegning: aldri i reglene for når en post er tatt
+    var poeng as Array<Number>?; // i postplukk, når postene har ulike poeng
+    private var _lengde as Array<Float>; // meter på strekket til hvert sted, slik nettsiden regner. 0 når det er luftlinja
     var slag as Array<Number>;
     var kode as Array<Number>;
     var x as Array<Float>; // meter
@@ -59,7 +62,7 @@ class Pakke {
                 return PAKKE_FEIL;
             }
         }
-        return PAKKE_OK;
+        return Knekk.sjekk(d) ? PAKKE_OK : PAKKE_FEIL;
     }
 
     //! Er dette en liste som begynner med så mange tall?
@@ -105,5 +108,131 @@ class Pakke {
             x[i] = (q[2] as Numeric).toFloat() / 10.0;
             y[i] = (q[3] as Numeric).toFloat() / 10.0;
         }
+        knekk = new [n] as Array<Array<Float>?>;
+        _lengde = new [n] as Array<Float>;
+        for (var i = 0; i < n; i++) {
+            var k = Knekk.punkter(d, i);
+            knekk[i] = k == null ? null : Knekk.meter(k);
+            _lengde[i] = Knekk.lengde(d, i);
+        }
+        poeng = d["po"] as Array<Number>?;
+    }
+
+    //! Hvor langt strekket fram til sted i er: luftlinja, men gjennom passeringsstedet når streken knekker dit
+    function langt(i as Number) as Float {
+        return _lengde[i] > 0.0 ? _lengde[i] : Regning.avstand(x[i - 1], y[i - 1], x[i], y[i]);
+    }
+}
+
+const KNEKK_STREKK = 8; // punkter på et strekk
+const KNEKK_ALLE = 200; // og i hele løypa
+const POENG_MEST = 999;
+
+//! Feltene k, kl og po: knekte streker, lengden på dem, og poeng i postplukk. Se «Knekte streker og poeng» i felles/pakke/format.md
+module Knekk {
+    //! Henger feltene sammen? Ellers skal klokka si nei: en rett strek der arket har en knekk, kan gå gjennom noe farlig
+    function sjekk(d as Dictionary) as Boolean {
+        var n = (d["p"] as Array).size();
+        var rekke = d["rekke"] == 1;
+        return (d["k"] == null || rekke && knekkene(d["k"], n, d["s"])) && (d["kl"] == null || rekke && lengdene(d["kl"], n)) && (d["po"] == null || !rekke && poengene(d["po"], d["p"] as Array));
+    }
+
+    function knekkene(v as Object?, n as Number, s as Object?) as Boolean {
+        if (!(v instanceof Array) || !(s instanceof Array) || s.size() != 2 || !helt(s[0], 0, 10000000) || !helt(s[1], 0, 10000000)) {
+            return false;
+        }
+        var forrige = 0;
+        var alle = 0;
+        for (var i = 0; i < v.size(); i++) {
+            var q = v[i];
+            if (!(q instanceof Array) || q.size() < 3 || q.size() % 2 == 0 || q.size() > 1 + 2 * KNEKK_STREKK || !helt(q[0], forrige + 1, n - 1)) {
+                return false;
+            }
+            for (var j = 1; j < q.size(); j++) {
+                if (!helt(q[j], 0, s[(j - 1) % 2] as Number)) {
+                    return false;
+                }
+            }
+            forrige = q[0] as Number;
+            alle += q.size() / 2;
+        }
+        return alle <= KNEKK_ALLE;
+    }
+
+    function lengdene(v as Object?, n as Number) as Boolean {
+        if (!(v instanceof Array)) {
+            return false;
+        }
+        var forrige = 0;
+        for (var i = 0; i < v.size(); i++) {
+            var q = v[i];
+            if (!(q instanceof Array) || q.size() != 2 || !helt(q[0], forrige + 1, n - 1) || !helt(q[1], 1, 1000000)) {
+                return false;
+            }
+            forrige = q[0] as Number;
+        }
+        return true;
+    }
+
+    function poengene(v as Object?, p as Array) as Boolean {
+        if (!(v instanceof Array) || v.size() != p.size()) {
+            return false;
+        }
+        for (var i = 0; i < v.size(); i++) {
+            var post = (p[i] as Array)[0] == SLAG_POST;
+            if (!helt(v[i], post ? 1 : 0, post ? POENG_MEST : 0)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    function helt(v as Object?, fra as Number, til as Number) as Boolean {
+        return v instanceof Number && v >= fra && v <= til;
+    }
+
+    //! Linjen i k for strekket fram til sted i: [i, x, y, …] i desimeter, eller null
+    function punkter(d as Dictionary, i as Number) as Array<Number>? {
+        var k = d["k"] as Array<Array<Number>>?;
+        for (var j = 0; k != null && j < k.size(); j++) {
+            if (k[j][0] == i) {
+                return k[j];
+            }
+        }
+        return null;
+    }
+
+    //! De samme punktene i meter, uten nummeret
+    function meter(k as Array<Number>) as Array<Float> {
+        var ut = new [k.size() - 1] as Array<Float>;
+        for (var j = 1; j < k.size(); j++) {
+            ut[j - 1] = k[j] / 10.0;
+        }
+        return ut;
+    }
+
+    function lengde(d as Dictionary, i as Number) as Float {
+        var k = d["kl"] as Array<Array<Number>>?;
+        for (var j = 0; k != null && j < k.size(); j++) {
+            if (k[j][0] == i) {
+                return k[j][1].toFloat();
+            }
+        }
+        return 0.0;
+    }
+
+    //! «1 og 3», «1, 3 og 5» eller «6 av strekkene». Tom tekst når ingen strek knekker
+    function hvilke(d as Dictionary) as String {
+        var k = d["k"] as Array<Array<Number>>?;
+        var n = k == null ? 0 : k.size();
+        if (k == null || n == 0) {
+            return "";
+        }
+        var p = d["p"] as Array<Array>;
+        var ut = "";
+        for (var j = 0; j < n && n <= 5; j++) {
+            ut += (j == 0 ? "" : (j == n - 1 ? " og " : ", ")) + (p[k[j][0]][0] == SLAG_MAAL ? "mål" : k[j][0].toString());
+        }
+        return "Streken " + (n <= 5 ? "til " + ut : "på " + n.toString() + " strekk") + " knekker. Følg streken på kartet.";
     }
 }
