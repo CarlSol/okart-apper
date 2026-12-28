@@ -1,3 +1,6 @@
+#if canImport(CoreGraphics)
+import CoreGraphics // CGRect. På Linux ligger den i Foundation
+#endif
 import Foundation
 import OkartRegler
 
