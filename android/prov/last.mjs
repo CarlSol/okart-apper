@@ -27,7 +27,9 @@ const VALG = ['lock_screen_show_notifications', 'lock_screen_show_silent_notific
 const las = async () => { prov('settings put global stay_on_while_plugged_in 0; input keyevent 223'); await vent(4000); prov('settings put global stay_on_while_plugged_in 7; input keyevent 224'); await vent(3000); }; // tent til neste gang, ellers slukker den mens vi leser
 async function se(hva, tittel, hvilket) {
   await las(); bilde(`${hvilket === 'løp' ? 'lop' : 'tur'}-${maalt.length + 1}`); let alt = [];
-  for (let i = 0; i < 5 && !alt.some(t => t.includes(tittel)); i++) { if (i) await vent(1000); const n = skjerm().map(q => q.tekst).filter(Boolean); if (n.length) alt = n; } // tiden i varselet endres hvert sekund, og da må det av og til leses på nytt
+  const teller = `${ID}:${hvilket === 'løp' ? 'lop' : 'logg'}`; prov(`kill -STOP $(pidof ${teller})`); await vent(700); // tiden i varselet endres hvert sekund, og verktøyet leser bare en skjerm som står stille. Varselet er Android sitt, og blir stående
+  for (let i = 0; i < 4 && !alt.some(t => t.includes(tittel)); i++) { if (i) await vent(1000); const n = skjerm().map(q => q.tekst).filter(Boolean); if (n.length) alt = n; }
+  prov(`kill -CONT $(pidof ${teller})`);
   const last = /mShowingLockscreen=true|isKeyguardShowing=true|showing=true/i.test(prov('dumpsys window policy; dumpsys window | grep -i keyguard')), synes = alt.some(t => t.includes(tittel)); maalt.push([`${navn}, ${hvilket}`, hva, last, synes, alt.length]); si(`${navn} ${hvilket}: ${hva}: låst ${last}, varselet synes ${synes}, ${alt.length} tekster lest`); return synes;
 }
 /** Kanalene brukeren ser. Android lar en slettet kanal stå i sin egen liste, merket som slettet. */
