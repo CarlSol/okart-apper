@@ -22,13 +22,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Lager en app av akkurat den filen som er lastet opp til Google Play
+      - name: Lager en app av akkurat den filen som skal til Google Play
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p ut "$RUNNER_TEMP/b"; cd "$RUNNER_TEMP/b"
-          gh run download 52269848177 -R "$GITHUB_REPOSITORY" -n okart-aab-usignert
-          echo "b76a935cd7833b0c478bd23685525d6b0e1db8acdee8f6ee60b2d5e79aa72883  okart-usignert.aab" | sha256sum -c -
+          gh run download 52374538615 -R "$GITHUB_REPOSITORY" -n okart-aab-usignert
+          echo "c6a856669a930480b32d40a0f61b9fe3a60aebc7cdbb31c78b7ed5d86842d7be  okart-usignert.aab" | sha256sum -c -
           curl -sSfL -o bundletool.jar https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
           echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  bundletool.jar" | sha256sum -c -
           keytool -genkeypair -keystore kast.p12 -storetype PKCS12 -storepass opptak -alias kast -keyalg RSA -dname CN=opptak 2> /dev/null
