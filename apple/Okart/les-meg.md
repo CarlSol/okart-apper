@@ -2,7 +2,7 @@
 
 Appen viser nettsiden `https://omap.stromberg.no`. Når et løp starter, følger appen løperen med telefonen låst: den tar imot GPS-en, avgjør når en post er tatt, piper, rister og lagrer. Avtalen med siden står i `felles/bro/bro.md`, og oppførselen er den samme som på Android (`android/okart/`).
 
-**Posisjonen, sporet og tidene blir på telefonen.** Appen har ingen kode som sender noe. Bare nettsiden bruker nettet.
+**Løpet, sporet og tidene blir på telefonen.** Appen har ingen kode som sender noe. Bare nettsiden bruker nettet, og «Her er jeg» sender stedet når løperen trykker Send.
 
 Det eieren må gjøre hos Apple, og teksten til butikken, står i `til-app-store.md`.
 
