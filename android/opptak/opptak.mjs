@@ -50,7 +50,7 @@ async function opptak(navn, f) { // høyst tre minutter i hver film
   if (kodenVises) throw new Error('Innloggingen er ikke ferdig, så ingenting tas opp');
   const p = spawn('adb', [...S, 'shell', `screenrecord --size 1080x1920 --bit-rate 8000000 --time-limit 180 /sdcard/${navn}.mp4`], { stdio: 'ignore' }), slutt = new Promise(ok => p.on('close', ok));
   await vent(1200); film = { navn, fra: Date.now() };
-  try { await f(); await vent(1500); } finally { film = null; prov('pkill -2 screenrecord'); await Promise.race([slutt, vent(8000)]); await vent(1500); adb('pull', `/sdcard/${navn}.mp4`, `${ut}/${navn}.mp4`); }
+  try { await f(); await vent(1500); } finally { film = null; prov('pkill -2 screenrecord'); await Promise.race([slutt, vent(20_000)]); for (let i = 0; i < 20 && prov('pidof screenrecord'); i++) await vent(1000); await vent(1500); adb('pull', `/sdcard/${navn}.mp4`, `${ut}/${navn}.mp4`); }
 }
 const las = async () => { prov('input keyevent 223'); await vent(2500); }, vekk = async () => { prov('input keyevent 224'); await vent(1500); }, opne = async () => { prov('input keyevent 224; wm dismiss-keyguard'); await vent(2000); };
 
@@ -69,8 +69,8 @@ async function innlogging(kode, navn) {
 try {
   for (let i = 0; ; i++) { try { adb('root'); break; } catch (e) { if (i > 8) throw new Error('adb root'); await vent(5000); } }
   await vent(3000); adb('wait-for-device');
-  for (const k of ['wm size 1080x1920', 'wm density 400', 'settings put global stay_on_while_plugged_in 0', 'settings put system screen_off_timeout 600000', 'cmd location set-location-enabled true', 'settings put global window_animation_scale 1', 'settings put system show_touches 1', 'settings put secure lock_screen_show_notifications 1', 'settings put secure lock_screen_allow_private_notifications 1', 'settings put global heads_up_notifications_enabled 1']) prov(k);
-  adb('install', '-r', app); si(prov(`dumpsys package ${ID} | grep versionName`));
+  for (const k of ['wm size 1080x1920', 'wm density 400', 'settings put global stay_on_while_plugged_in 0', 'settings put system screen_off_timeout 600000', 'cmd location set-location-enabled true', 'locksettings set-disabled false', 'settings put system show_touches 1', 'settings put secure lock_screen_show_notifications 1', 'settings put secure lock_screen_allow_private_notifications 1', 'settings put global heads_up_notifications_enabled 1']) prov(k);
+  adb('install', '-r', app); si(prov(`dumpsys package ${ID} | grep versionName`)); fs.writeFileSync(`${ut}/pekere.txt`, prov('dumpsys input | grep -E "^ +[0-9-]+: |Sources:"'));
   for (let i = 0; i < 60 && !/1 received/.test(prov('ping -c 1 -W 2 omap.stromberg.no')); i++) await vent(2000);
   await vent(60_000); // en ny emulator er opptatt med seg selv det første minuttet
 
