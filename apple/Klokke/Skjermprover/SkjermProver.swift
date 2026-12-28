@@ -84,6 +84,7 @@ final class SkjermProver: XCTestCase {
         trykk("Hent kartet")
         vent("sedeg", 30)
         bilde("04-sedeg")
+        XCTAssertEqual(app.staticTexts["om-knekk"].label, "Streken knekker på vei til post 2. Følg streken, ikke rett fram.")
         trykk("Jeg har lest det")
         if skjerm("lov").waitForExistence(timeout: 3) {
             bilde("05-lov")
@@ -142,6 +143,7 @@ final class SkjermProver: XCTestCase {
         hentLoypa()
         klarTilLop()
         bilde("08-strekket")
+        XCTAssertFalse(app.staticTexts["knekker"].exists) // det første strekket er rett
 
         // feil post først
         be("/gaa?til=1120,1620&fart=4")
@@ -153,6 +155,8 @@ final class SkjermProver: XCTestCase {
         vent("tatt", 60)
         bilde("10-post-1")
         nede("2 · kode 32", 20)
+        XCTAssertTrue(app.staticTexts["knekker"].waitForExistence(timeout: 5))
+        bilde("10-streken-knekker")
 
         // hjulet bytter side
         func side() -> String {

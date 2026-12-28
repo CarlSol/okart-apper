@@ -48,6 +48,7 @@ final class Proveverden: Verden {
     var gpsPaa = false
     var svar: [(Nettsvar?)] = [] // de neste svarene fra nettet
     var spurte: [String] = []
+    var sendte: [Data?] = []
     var maaSpoerre = false
     var hinder: Hinder?
     var okter: [String] = []
@@ -64,6 +65,7 @@ final class Proveverden: Verden {
     func svar(_ hva: String) { helse = hva; let s = svarer; svarer = []; s.forEach { $0.resume() } }
     func hent(_ sti: String, _ innhold: Data?) async -> Nettsvar? {
         spurte.append(sti)
+        sendte.append(innhold)
         await Task.yield()
         return svar.isEmpty ? nil : svar.removeFirst()
     }

@@ -56,12 +56,21 @@ public enum Visning {
     static let grovtHele = 0.375
     static let tettest = 4.0 // så nært kan løperen zoome
 
-    /// Strekket fram til sted i, med det øverst.
+    /// Strekket fram til sted i, med det øverst. Hele streken synes, også når den er knekt. Regelen står i felles/pakke/format.md, og nettsiden regner likt.
     public static func strekk(_ p: Pakke, _ i: Int, _ b: Double, _ h: Double) -> Utsnitt {
         let a = p.steder[i - 1], c = p.steder[i]
-        let dx = c.x - a.x, dy = c.y - a.y, langt = (dx * dx + dy * dy).squareRoot()
-        let skala = min(h * fyll / (langt + luft), naermest)
-        return Utsnitt(x: (a.x + c.x) / 2, y: (a.y + c.y) / 2, vinkel: langt < 1 ? 0 : atan2(dx, -dy), skala: skala, bilde: bilde(p, skala, grovtStrekk), b: b, h: h)
+        let vinkel: Double = meter(a, c) < 1 ? 0 : atan2(c.x - a.x, -(c.y - a.y)), co = cos(vinkel), si = sin(vinkel)
+        let dreid = p.streken(i).map { Knekkpunkt($0.x * co + $0.y * si, $0.y * co - $0.x * si) }
+        let r = ramme(dreid)
+        let hoyt: Double = h * fyll / (r.hoyde + luft), bredt: Double = b * 0.88 / (r.bredde + luft), skala: Double = min(hoyt, bredt, naermest)
+        return Utsnitt(x: r.x * co - r.y * si, y: r.x * si + r.y * co, vinkel: vinkel, skala: skala, bilde: bilde(p, skala, grovtStrekk), b: b, h: h)
+    }
+
+    /// Midten og størrelsen på rammen rundt alle punktene.
+    private static func ramme(_ alle: [Knekkpunkt]) -> (x: Double, y: Double, bredde: Double, hoyde: Double) {
+        let xs = alle.map { $0.x }, ys = alle.map { $0.y }
+        let x0 = xs.min() ?? 0, x1 = xs.max() ?? 0, y0 = ys.min() ?? 0, y1 = ys.max() ?? 0
+        return ((x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0)
     }
 
     /// Sted i med det som er rundt. Strekket peker fortsatt rett opp.
@@ -81,12 +90,10 @@ public enum Visning {
 
     /// Hele løypa med nord opp.
     public static func hele(_ p: Pakke, _ b: Double, _ h: Double) -> Utsnitt {
-        let xs = p.steder.map { $0.x }, ys = p.steder.map { $0.y }
-        let x0 = xs.min() ?? 0, x1 = xs.max() ?? 0, y0 = ys.min() ?? 0, y1 = ys.max() ?? 0
-        let x = (x0 + x1) / 2, y = (y0 + y1) / 2
-        let midt = Sted(slag: .post, kode: 0, x: x, y: y)
-        let r: Double = p.steder.map { meter($0, midt) }.max() ?? 0
-        let bredt: Double = b / 2 * 0.88 / (r + luft / 2), hoyt: Double = h * fyll / (y1 - y0 + luft)
+        let alle = p.steder.map { Knekkpunkt($0) } + p.knekk.values.joined()
+        let q = ramme(alle), x = q.x, y = q.y
+        let r: Double = alle.map { meter($0, Knekkpunkt(x, y)) }.max() ?? 0
+        let bredt: Double = b / 2 * 0.88 / (r + luft / 2), hoyt: Double = h * fyll / (q.hoyde + luft)
         let skala: Double = min(bredt, hoyt, naermestHele)
         return Utsnitt(x: x, y: y, vinkel: 0, skala: skala, bilde: bilde(p, skala, grovtHele), b: b, h: h)
     }
@@ -156,4 +163,19 @@ func fraStreken(_ q: some Punkt, _ a: some Punkt, _ c: some Punkt) -> Double {
 func meter(_ a: some Punkt, _ b: some Punkt) -> Double {
     let dx = b.x - a.x, dy = b.y - a.y
     return (dx * dx + dy * dy).squareRoot()
+}
+
+/// Streken på skjermen fra ring til ring, gjennom alle knekkene. Tom når ringene dekker den. r er hvor stor ringen er.
+public func fraRingTilRing(_ alle: [Skjermpunkt], _ r: Double) -> [Skjermpunkt] {
+    /// Tar bort det som er inni ringen rundt det første punktet.
+    func ut(_ s: [Skjermpunkt]) -> [Skjermpunkt] {
+        guard let m = s.first, let n = s.firstIndex(where: { hypot($0.x - m.x, $0.y - m.y) > r }) else { return [] }
+        let a = s[n - 1], b = s[n], dx = b.x - a.x, dy = b.y - a.y, fx = a.x - m.x, fy = a.y - m.y
+        let l: Double = dx * dx + dy * dy, q: Double = fx * dx + fy * dy, c: Double = fx * fx + fy * fy - r * r
+        let t: Double = (-q + max(0, q * q - l * c).squareRoot()) / l
+        return [Skjermpunkt(x: a.x + t * dx, y: a.y + t * dy)] + s[n...]
+    }
+    // Er bare én strek igjen mellom to ringer som går over i hverandre, er det ingenting å tegne
+    if alle.count == 2, hypot(alle[1].x - alle[0].x, alle[1].y - alle[0].y) <= 2 * r { return [] }
+    return ut(ut(alle).reversed()).reversed()
 }

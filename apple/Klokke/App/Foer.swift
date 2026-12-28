@@ -157,6 +157,7 @@ struct SeDegFor: View {
                 .padding(.vertical, 8)
                 .padding(.horizontal, 4)
                 .background(Color.gul, in: RoundedRectangle(cornerRadius: 14))
+                if let t = p.omKnekk { Text(t).bold().foregroundStyle(Color.lys).accessibilityIdentifier("om-knekk") }
                 Text(p.pass)
                 Knapp(tekst: "Jeg har lest det", farge: .groenn, svart: true) { k.lest() }
                 ForEach(p.om, id: \.self) { Text($0).font(.system(.footnote, design: .rounded)).foregroundStyle(.secondary) }

@@ -15,6 +15,19 @@ public struct Bilde: Decodable, Equatable, Sendable {
     public let l: [Int]
 }
 
+/// Et punkt der streken knekker, i meter i utsnittet.
+public struct Knekkpunkt: Punkt, Equatable, Sendable {
+    public let x: Double
+    public let y: Double
+
+    init(_ x: Double, _ y: Double) {
+        self.x = x
+        self.y = y
+    }
+
+    init(_ p: some Punkt) { self.init(p.x, p.y) }
+}
+
 /// Løypa slik telefonen sender den. Feltene er forklart i felles/pakke/format.md.
 public struct Pakke: Sendable {
     public let id: String
@@ -35,6 +48,10 @@ public struct Pakke: Sendable {
     public let om: [String]
     public let kanSeKart: Bool // «Se på kartet» er lov. Den som lager løypa, kan slå det av. «Vis veien tilbake» kan ingen slå av
     public let kanSeSeg: Bool // og «Her er jeg»
+    /// Punktene mellom postene på strekket fram til sted i, når streken er knekt. Bare til å tegne og å måle med, aldri til å avgjøre om en post er tatt.
+    public let knekk: [Int: [Knekkpunkt]]
+    let lengder: [Int: Double] // meter på strekk som går gjennom et passeringssted. Ellers gjelder luftlinja
+    public let poeng: [Int] // ett tall per sted i postplukk, eller ingen
 
     public var steder: [Sted] { return loype.steder }
     public var rekke: Bool { return loype.rekke }
@@ -42,6 +59,23 @@ public struct Pakke: Sendable {
     public var kreditering: String {
         let t = om.first ?? ""
         return t.hasSuffix(".") ? String(t.dropLast()) : t
+    }
+
+    /// Streken fram til sted i, fra stedet før.
+    func streken(_ i: Int) -> [Knekkpunkt] {
+        return [Knekkpunkt(steder[i - 1])] + (knekk[i] ?? []) + [Knekkpunkt(steder[i])]
+    }
+
+    /// Meter fra q til den nærmeste streken i løypa.
+    func bort(_ q: some Punkt) -> Double {
+        return steder.indices.dropFirst().flatMap { i in let s = streken(i); return zip(s, s.dropFirst()).map { fraStreken(q, $0, $1) } }.min() ?? 0
+    }
+
+    /// Sier før start hvilke strekk som knekker. nil når ingen gjør det.
+    public var omKnekk: String? {
+        let til = knekk.keys.sorted().map { steder[$0].slag == .maal ? "mål" : "post \($0)" }
+        guard let siste = til.last else { return nil }
+        return "Streken knekker på vei til \(til.count == 1 ? siste : til.dropLast().joined(separator: ", ") + " og " + siste). Følg streken, ikke rett fram."
     }
 
     public init(json: Data) throws {
@@ -52,8 +86,12 @@ public struct Pakke: Sendable {
               let plass = Plass(r.g),
               r.s.count == 2, r.rute > 0,
               r.b.allSatisfy({ $0.p > 0 && $0.kol > 0 && $0.rad > 0 && $0.l.count == $0.kol * $0.rad && $0.l.allSatisfy { $0 >= 0 } }),
-              r.b.isEmpty || r.fe.count == 14
+              r.b.isEmpty || r.fe.count == 14,
+              let knekk = Pakke.knekk(r), let lengder = Pakke.lengder(r), let poeng = Pakke.poeng(r)
         else { throw PakkeFeil.ikkeHel }
+        self.knekk = knekk
+        self.lengder = lengder
+        self.poeng = poeng
         id = r.id
         navn = r.navn
         kart = r.kart
@@ -72,6 +110,37 @@ public struct Pakke: Sendable {
         om = r.om
         kanSeKart = r.se != 0 // bare tallet 0 slår av. Mangler feltet, er pakken laget før det fantes
         kanSeSeg = r.her != 0
+    }
+
+    // Henger feltene ikke sammen, brukes ikke løypa. En rett strek der arket har en knekk, kan gå gjennom noe farlig.
+
+    /// Hvert strekk står i linjer som begynner med nummeret på stedet det går til, i stigende rekkefølge. Bare når postene tas i rekkefølge.
+    private static func iRekke(_ r: Raa, _ linjer: [[Int]]) -> Bool {
+        return linjer.isEmpty || r.rekke == 1 && linjer.allSatisfy { ($0.first ?? 0) >= 1 && $0[0] < r.p.count } && zip(linjer, linjer.dropFirst()).allSatisfy { $0[0] < $1[0] }
+    }
+
+    private static func knekk(_ r: Raa) -> [Int: [Knekkpunkt]]? {
+        let k = r.k ?? []
+        guard iRekke(r, k), k.allSatisfy({ $0.count >= 3 && $0.count % 2 == 1 && $0.count <= 17 }), k.reduce(0, { $0 + $1.count / 2 }) <= 200 else { return nil }
+        var ut: [Int: [Knekkpunkt]] = [:]
+        for l in k {
+            let p = stride(from: 1, to: l.count, by: 2).map { (Double(l[$0]), Double(l[$0 + 1])) }
+            guard p.allSatisfy({ $0.0 >= 0 && $0.1 >= 0 && $0.0 <= r.s[0] && $0.1 <= r.s[1] }) else { return nil }
+            ut[l[0]] = p.map { Knekkpunkt($0.0 / 10, $0.1 / 10) }
+        }
+        return ut
+    }
+
+    private static func lengder(_ r: Raa) -> [Int: Double]? {
+        let kl = r.kl ?? []
+        guard iRekke(r, kl), kl.allSatisfy({ $0.count == 2 && $0[1] > 0 }) else { return nil }
+        return Dictionary(uniqueKeysWithValues: kl.map { ($0[0], Double($0[1])) })
+    }
+
+    private static func poeng(_ r: Raa) -> [Int]? {
+        guard let po = r.po else { return [] }
+        guard r.rekke != 1, po.count == r.p.count, zip(po, r.p).allSatisfy({ $1.sted.slag == .post ? (1...999).contains($0) : $0 == 0 }) else { return nil }
+        return po
     }
 
     private struct Utgave: Decodable {
@@ -108,6 +177,9 @@ public struct Pakke: Sendable {
         let om: [String]
         let se: Int?
         let her: Int?
+        let k: [[Int]]?
+        let kl: [[Int]]?
+        let po: [Int]?
     }
 }
 

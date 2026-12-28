@@ -83,7 +83,7 @@ final class Prove {
         func til(_ i: Int) { gaa(p.steder[i].x, p.steder[i].y); staa(5) }
         func valgt(_ v: Valg) { k.aapneValg(); k.velg(v) }
         func ja() { framover += 1000; k.ja() }
-        if navn == "sedeg" { return true }
+        if navn.hasSuffix("sedeg") { return true }
         k.lest()
         if navn == "klar-uten" { return true }
         staa(3)
@@ -92,6 +92,13 @@ final class Prove {
         if navn == "sider" { k.sider(); return true }
         k.begynn()
         switch navn {
+        case "knekk-1", "poeng-hele": staa(4) // eksemplene i felles/pakke/eksempler
+        case "knekk-3": til(1); til(2); staa(4)
+        case "knekk-3-kart": til(1); til(2); staa(4); valgt(.seKart); k.zoom(til: 0.8)
+        case "knekk-3-posten": til(1); til(2); staa(4); k.bla(til: .posten)
+        case "knekk-hele": staa(4); k.bla(til: .hele)
+        case "knekk-tall": staa(4); k.bla(til: .tall)
+        case "poeng-hvilken": staa(4); gaa(x + 60, y); valgt(.ved)
         case "strekket": til(1); til(2); til(3); staa(4)
         case "posten": til(1); staa(4); k.bla(til: .posten)
         case "hele", "plukk-hele": til(1); til(2); staa(4); k.bla(til: .hele)

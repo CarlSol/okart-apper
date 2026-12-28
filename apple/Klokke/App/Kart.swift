@@ -89,16 +89,13 @@ struct Kart: View, Equatable {
         func med(_ i: Int) -> Bool { return q.hele || abs(i - q.naa) <= 1 }
         if q.streker && !q.plukk {
             for i in 1..<steder.count where q.hele || i == q.naa {
-                let a = steder[i - 1], z = steder[i]
-                let langt: Double = hypot(z.x - a.x, z.y - a.y)
-                if langt <= 2 * r { continue }
-                let dx: Double = (z.x - a.x) / langt * r, dy: Double = (z.y - a.y) / langt * r
+                let linje = fraRingTilRing(streken(i, steder), r)
+                if linje.count < 2 { continue }
                 var s = Path()
-                s.move(to: CGPoint(x: a.x + dx, y: a.y + dy))
-                s.addLine(to: CGPoint(x: z.x - dx, y: z.y - dy))
+                s.addLines(linje.map { $0.cg })
                 let w = q.hele && i == q.naa ? strek * 1.9 : strek
-                c.stroke(s, with: .color(.white), lineWidth: w + strek * 0.9)
-                c.stroke(s, with: .color(lilla), lineWidth: w)
+                c.stroke(s, with: .color(.white), style: StrokeStyle(lineWidth: w + strek * 0.9, lineJoin: .round))
+                c.stroke(s, with: .color(lilla), style: StrokeStyle(lineWidth: w, lineJoin: .round))
             }
         }
         for i in steder.indices where med(i) {
@@ -116,6 +113,11 @@ struct Kart: View, Equatable {
             c.fill(Path(ellipseIn: CGRect(x: m.x - n, y: m.y - n, width: 2 * n, height: 2 * n)), with: .color(.blaa))
             c.draw(Text("N").font(.system(size: n * 1.4, weight: .bold)).foregroundColor(.white), at: m.cg)
         }
+    }
+
+    /// Hele streken fram til sted i på skjermen, med knekkene.
+    private func streken(_ i: Int, _ steder: [Skjermpunkt]) -> [Skjermpunkt] {
+        return [steder[i - 1]] + (p.knekk[i] ?? []).map { q.u.punkt($0) } + [steder[i]]
     }
 
     /// Trekant for start, ring for post og to ringer for mål.
@@ -140,10 +142,13 @@ struct Kart: View, Equatable {
     private func numre(_ c: inout GraphicsContext, _ steder: [Skjermpunkt], _ r: Double, _ farge: (Int) -> Color, _ med: (Int) -> Bool, _ opptatt: [CGRect]) {
         let u = q.u, b = u.b, h = u.h, s = b * (q.hele && u.skala < 0.8 ? 0.075 : 0.1), felt = h * 0.125
         var brukt = opptatt
+        var strekene: [(Skjermpunkt, Skjermpunkt)] = []
+        if !q.plukk { for j in 1..<steder.count where q.hele || j == q.naa { let l = streken(j, steder); strekene += zip(l, l.dropFirst()) } }
         for i in steder.indices where med(i) && p.steder[i].slag == .post {
             let t = steder[i]
             guard t.x > -r, t.y > -r, t.x < b + r, t.y < h + r else { continue }
-            let ord = Text(q.plukk ? "\(p.steder[i].kode)" : "\(i)").font(.system(size: s, weight: .heavy))
+            var ord = Text(q.plukk ? "\(p.steder[i].kode)" : "\(i)").font(.system(size: s, weight: .heavy))
+            if p.poeng.indices.contains(i) { ord = ord + Text(" \(p.poeng[i])p").font(.system(size: s * 0.72, weight: .bold)) }
             let w = Double(c.resolve(ord).measure(in: CGSize(width: b, height: h)).width) / 2, hh: Double = s * 0.38
             var best = Double.infinity, sted = Skjermpunkt(x: 0, y: 0)
             for k in 0..<16 {
@@ -161,8 +166,8 @@ struct Kart: View, Equatable {
                 }
                 for o in brukt where o.intersects(boks) { pris += 10 }
                 if q.streker && !q.plukk {
-                    for j in 1..<steder.count where q.hele || j == q.naa {
-                        let f = nermest(m, steder[j - 1], steder[j])
+                    for (a, z) in strekene {
+                        let f = nermest(m, a, z)
                         if abs(f.x - m.x) < w && abs(f.y - m.y) < hh { pris += 4 }
                     }
                 }

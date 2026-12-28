@@ -251,7 +251,7 @@ public final class Klokke {
         gaa(.venter)
         let nr = runde
         Task {
-            let svar = await verden.hent("/k/ny", Data(#"{"slag":"apple"}"#.utf8))
+            let svar = await verden.hent("/k/ny", Data(#"{"slag":"apple","knekk":1}"#.utf8))
             guard nr == runde, skjerm == .venter else { return }
             struct Ny: Decodable { let kode: String; let lapp: String; let sek: Int64? }
             guard let s = svar, s.status == 200, let ny = try? JSONDecoder().decode(Ny.self, from: s.data) else {
@@ -728,7 +728,7 @@ public final class Klokke {
     private func visMeg() {
         gaa(.her, 15_000)
         guard let p = pakke, let s = fersk else { return }
-        let bort = zip(p.steder, p.steder.dropFirst()).map { fraStreken(s, $0, $1) }.min() ?? 0
+        let bort = p.bort(s)
         herErHele = plukk || bort > 75
         let v = herErHele ? Visning.hele(p, bredde, hoyde) : Visning.rundt(p, Visning.strekk(p, nesteEllerSist, bredde, hoyde), s.x, s.y)
         let q = v.punkt(s)
@@ -751,7 +751,7 @@ public final class Klokke {
         let tatt = l.tilstand.tatt.filter { $0.value.hvordan != .hoppet && p.steder[$0.key].slag == .post }.max { $0.value.tid < $1.value.tid }
         if let t = tatt, let i = punkter.lastIndex(where: { $0.tid <= t.value.tid }), t.value.tid - punkter[i].tid <= 15_000 { legg(.post(t.key), i) }
         if p.rekke, iGang { // der løperen sist var i nærheten av strekene på kartet
-            func bort(_ q: Sporpunkt) -> Double { return zip(p.steder, p.steder.dropFirst()).map { fraStreken(q, $0, $1) }.min() ?? 0 }
+            func bort(_ q: Sporpunkt) -> Double { return p.bort(q) }
             if bort(punkter[punkter.count - 1]) > 60, let i = punkter.lastIndex(where: { bort($0) <= 40 }) { legg(.loypa, i) }
         }
         legg(.start, 0)
@@ -854,6 +854,16 @@ public final class Klokke {
         guard let p = pakke else { return "" }
         guard let n = lop?.neste else { return "\(tatte) av \(p.antallPoster)" }
         return p.steder[n].slag == .maal ? "Til mål" : (p.rekke ? "\(n) · kode \(p.steder[n].kode)" : "\(p.steder[n].kode)")
+    }
+
+    /// Er streken til neste post knekt? Det er det samme hele strekket. Ble det borte ved knekken, ville klokka røpe hvor løperen er.
+    public var knekker: Bool { return pakke.map { p in lop?.neste.map { p.knekk[$0] != nil } ?? false } ?? false }
+
+    /// Beskrivelsen av et sted, med poengene først i postplukk.
+    public func beskrivelse(_ i: Int) -> String {
+        guard let p = pakke, p.tekst.indices.contains(i) else { return "" }
+        guard p.poeng.indices.contains(i), p.poeng[i] > 0 else { return p.tekst[i] }
+        return "\(p.poeng[i]) poeng" + (p.tekst[i].isEmpty ? "" : ". \(p.tekst[i])")
     }
 
     public var veinavn: String {

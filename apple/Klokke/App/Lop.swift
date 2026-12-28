@@ -29,7 +29,7 @@ struct Lop: View {
             Color.black.ignoresSafeArea()
             if let q = k.kartinnhold, let p = k.pakke, !dempet {
                 Kart(p: p, k: k.kartfil, q: q).equatable()
-                Felt(k: k, nede: k.nesteTekst)
+                Felt(k: k, nede: k.nesteTekst, knekk: k.knekker)
             } else if k.visning.rawValue >= Bildevalg.tider.rawValue && !dempet {
                 Tidside(k: k, side: k.visning)
             } else {
@@ -68,6 +68,7 @@ struct Felt: View {
     var oppe: String?
     var kryss: (() -> Void)?
     var tykt = false
+    var knekk = false // «Streken knekker» over feltet nederst
 
     var body: some View {
         GeometryReader { g in
@@ -89,6 +90,17 @@ struct Felt: View {
                 .frame(height: felt)
                 .background(.black)
                 Spacer(minLength: 0)
+                if knekk {
+                    Text("Streken knekker")
+                        .font(.system(size: felt * 0.62, weight: .bold, design: .rounded))
+                        .foregroundStyle(Color.lys)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .padding(.horizontal, 10)
+                        .frame(height: felt * 0.8)
+                        .background(.black, in: UnevenRoundedRectangle(topLeadingRadius: 8, topTrailingRadius: 8))
+                        .accessibilityIdentifier("knekker")
+                }
                 Text(nede)
                     .font(.system(size: felt * (tykt ? 0.85 : 0.78), weight: .bold, design: .rounded).monospacedDigit())
                     .foregroundStyle(.white)
@@ -132,8 +144,9 @@ struct Tallene: View {
                     .accessibilityIdentifier("nede")
                     .accessibilityValue(k.visning.navn)
                 if !dempet {
-                    if let n, let p = k.pakke, !p.tekst[n].isEmpty {
-                        Text(p.tekst[n]).font(.system(size: b * 0.085, design: .rounded)).lineLimit(2).multilineTextAlignment(.center)
+                    if k.knekker { Text("Streken knekker").font(.system(size: b * 0.09, weight: .bold, design: .rounded)).foregroundStyle(Color.lys).accessibilityIdentifier("knekker") }
+                    if let n, !k.beskrivelse(n).isEmpty {
+                        Text(k.beskrivelse(n)).font(.system(size: b * 0.085, design: .rounded)).lineLimit(2).multilineTextAlignment(.center)
                     }
                     Text(k.gpsBorte ? "Dårlig GPS" : "\(k.plukk ? "Siden sist" : "Strekket"): \(Klokke.klokke(k.sidenSist))")
                         .font(.system(size: b * 0.09, weight: k.gpsBorte ? .bold : .regular, design: .rounded).monospacedDigit())
@@ -254,7 +267,7 @@ struct Hvilken: View {
                 Button { k.vedPost(i) } label: {
                     VStack(alignment: .leading) {
                         Text(k.postnavn(i)).font(.system(.title2, design: .rounded, weight: .bold))
-                        Text(k.pakke?.tekst[i] ?? "").font(.system(.footnote, design: .rounded)).foregroundStyle(.secondary)
+                        Text(k.beskrivelse(i)).font(.system(.footnote, design: .rounded)).foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
                 }

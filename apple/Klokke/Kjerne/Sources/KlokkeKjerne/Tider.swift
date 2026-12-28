@@ -40,7 +40,7 @@ public struct Tider: Equatable, Sendable {
     public let perPost: Int64?
     public let maal: Int64? // antatt tid på hele løypa
     public let posterIgjen: Int
-    public let meterIgjen: Double? // luftlinje fra forrige post. Står stille på strekket, for ellers røper den hvor løperen er
+    public let meterIgjen: Double? // langs strekkene fra forrige post, slik nettsiden måler dem. Står stille på strekket, for ellers røper den hvor løperen er
     public let forsinket: Int64 // så mye mer enn vanlig tok det siste strekket. 0 når det var omtrent som vanlig
     public let siste: [Rad] // de siste strekkene, det nyeste først
     public let lengde: Double
@@ -50,10 +50,11 @@ public struct Tider: Equatable, Sendable {
     }
 
     init(_ p: Pakke, _ l: Postlop, _ lengde: Lengde, _ rader: [Rad], _ naa: Int64) {
-        self.init(p.steder, p.rekke, l.tilstand, lengde, rader, naa)
+        self.init(p.steder, p.rekke, p.lengder, l.tilstand, lengde, rader, naa)
     }
 
-    init(_ steder: [Sted], _ rekke: Bool, _ tilstand: Tilstand, _ lengde: Lengde, _ rader: [Rad], _ naa: Int64) {
+    /// lengder er meter på de strekkene som ikke er luftlinja.
+    init(_ steder: [Sted], _ rekke: Bool, _ lengder: [Int: Double] = [:], _ tilstand: Tilstand, _ lengde: Lengde, _ rader: [Rad], _ naa: Int64) {
         let start = tilstand.start ?? naa, slutt = steder.count - 1
         var tatt: [(i: Int, tid: Int64)] = [] // i den rekkefølgen løperen tok dem, og fra start
         for (i, t) in tilstand.tatt where t.hvordan != .hoppet { tatt.append((i, t.tid - start)) }
@@ -62,7 +63,7 @@ public struct Tider: Equatable, Sendable {
         let igjen = steder.indices.filter { steder[$0].slag == .post && tilstand.tatt[$0] == nil }
         func luft(_ a: Int, _ z: Int) -> Double {
             var m = 0.0
-            for i in stride(from: a + 1, through: z, by: 1) { m += meter(steder[i - 1], steder[i]) }
+            for i in stride(from: a + 1, through: z, by: 1) { m += lengder[i] ?? meter(steder[i - 1], steder[i]) }
             return m
         }
         let sist = tatt.last?.i ?? 0, sistTid = tatt.last?.tid ?? 0
