@@ -39,11 +39,13 @@ class Prover: XCTestCase {
         }
     }
 
-    /// Står på det samme stedet til noe er sant.
-    func ventStille(_ l: CLLocation, _ sekunder: Double, _ til: () -> Bool) -> Bool {
+    /// Står på det samme stedet til noe er sant. Simulatoren gir ikke nye steder når telefonen er helt i ro. En ekte GPS vandrer litt, og det gjør vi når vandrer er sann.
+    func ventStille(_ l: CLLocation, _ sekunder: Double, vandrer: Bool = false, _ til: () -> Bool) -> Bool {
         let frist = Date().addingTimeInterval(sekunder)
+        var nr = 0.0
         while Date() < frist {
-            staa(l)
+            nr = 1 - nr
+            staa(vandrer ? CLLocation(latitude: l.coordinate.latitude + nr * 5e-6, longitude: l.coordinate.longitude) : l)
             if til() { return true }
             Thread.sleep(forTimeInterval: 1)
         }

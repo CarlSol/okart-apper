@@ -59,10 +59,12 @@ final class Tillegg: NSObject, WKScriptMessageHandlerWithReply, WKDownloadDelega
             override var printableRect: CGRect { flate }
         }
         let r = Ark(), ut = NSMutableData()
-        r.papir = CGRect(origin: .zero, size: papir)
-        r.flate = r.papir.insetBy(dx: marg, dy: marg)
+        let side = CGRect(origin: .zero, size: papir)
+        // Høyden på en side rundes ned til hele punkter. Et ark som fyller hele siden, ville da fått en blank side etter seg
+        r.papir = CGRect(x: 0, y: 0, width: papir.width, height: papir.height.rounded(.up) + 1)
+        r.flate = marg == 0 ? r.papir : side.insetBy(dx: marg, dy: marg)
         r.addPrintFormatter(v.viewPrintFormatter(), startingAtPageAt: 0)
-        UIGraphicsBeginPDFContextToData(ut, r.papir, nil)
+        UIGraphicsBeginPDFContextToData(ut, side, nil)
         r.prepare(forDrawingPages: NSRange(location: 0, length: max(1, r.numberOfPages)))
         for nr in 0..<r.numberOfPages {
             UIGraphicsBeginPDFPage()

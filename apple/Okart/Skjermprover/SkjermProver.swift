@@ -28,7 +28,7 @@ final class SkjermProver: Prover {
     func test2Broen() throws {
         let her = try spor(0)[0]
         start(["-nullstill", "-side", "/bro/prove/?auto=1"])
-        let ferdig = ventStille(her, 120) { tekst("Alt er riktig").exists || tekst("er feil").exists }
+        let ferdig = ventStille(her, 120, vandrer: true) { tekst("Alt er riktig").exists || tekst("er feil").exists }
         bilde("05-broen")
         for t in app.webViews.staticTexts.allElementsBoundByIndex.map(\.label) { print("BROEN \(t)") }
         XCTAssertTrue(ferdig, "Prøven ble ikke ferdig")
@@ -218,7 +218,7 @@ final class SkjermProver: Prover {
     func test12Faner() throws {
         let kode = """
         const a = document.createElement('a'), b = document.createElement('a');
-        a.textContent = 'Ny fane'; a.href = '/ruter?prove=1'; a.target = '_blank'; b.textContent = 'Gå herfra'; b.href = '/ruter?prove=1';
+        a.textContent = 'Ny fane'; a.href = '/ruter?prove=1'; a.target = '_blank'; b.textContent = 'Gå herfra'; b.href = '/vilkar';
         const u = document.createElement('a'); u.textContent = 'Fremmed fane'; u.href = 'https://example.com/'; u.target = '_blank';
         document.querySelector('h1').after(a, ' ', b, ' ', u); addEventListener('beforeunload', h => h.preventDefault()); return 1
         """

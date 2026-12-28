@@ -113,6 +113,7 @@ final class TurMotor: Turverden {
         DispatchQueue.main.async { [self] in
             varsler.ryddTur()
             steder.turen = true
+            if let l = steder.siste, -l.timestamp.timeIntervalSinceNow < 10 { sted(l) } // så turen vet hvor løperen er med en gang, også når hen står stille
         }
         siStoppet()
         return true
