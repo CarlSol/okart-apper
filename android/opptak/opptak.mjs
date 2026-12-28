@@ -26,6 +26,11 @@ const skriv = navn => kodenVises || fs.writeFileSync(`${ut}/${navn}.txt`, skjerm
 const finn = ord => { const alt = skjerm(), k = [ord].flat(); for (const o of k) { const q = alt.filter(v => v.tekst === o); if (q.length) return q.at(-1); } for (const o of k) { const q = alt.filter(v => v.tekst.startsWith(o) && v.tekst.length < o.length + 60); if (q.length) return q.at(-1); } return null; };
 async function til(ord, sekunder = 30) { for (const slutt = Date.now() + sekunder * 1000; Date.now() < slutt;) { const q = finn(ord); if (q) return q; await vent(400); } skriv('fant-ikke'); throw new Error(`Fant ikke «${[ord].flat().join('» eller «')}»`); }
 async function trykk(ord, sekunder = 30, etter = 1500) { const q = await til(ord, sekunder); prov(`input tap ${q.x} ${q.y}`); si(`trykket «${[ord].flat()[0]}»`); await vent(etter); return q; }
+/** Ruller nedover til det synes, og trykker. */
+async function rullTil(ord, etter = 1500) { for (let i = 0; i < 14; i++) { const q = finn(ord); if (q && q.y < 1780) { prov(`input tap ${q.x} ${q.y}`); si(`rullet til og trykket «${[ord].flat()[0]}»`); await vent(etter); return true; } prov('input swipe 540 1400 540 600 300'); await vent(900); } return false; }
+/** Én del av opptaket. Går den galt, tar vi bilde av det, og de andre delene går videre. */
+let galt = 0;
+async function del(navn, f) { si(`---------- ${navn}`); try { await f(); } catch (e) { galt++; si(`FEIL i ${navn}: ${e.message.split('\n')[0]}`); try { bilde(`feil-${navn}`); skriv(`feil-${navn}`); } catch { /* telefonen svarer ikke */ } } }
 const kanskje = async (ord, sekunder = 4) => { try { await trykk(ord, sekunder); return true; } catch { return false; } };
 /** Skriver koden rett inn i skallet på telefonen, så den aldri står i en kommando, en feil eller loggen. */
 const hemmelig = kode => new Promise((ja, nei) => { const p = spawn('adb', [...S, 'shell'], { stdio: ['pipe', 'ignore', 'ignore'] }); p.on('close', k => (k ? nei(new Error('Koden ble ikke skrevet')) : ja())); p.stdin.end(`input text '${kode.trim()}'\nexit 0\n`); });
@@ -70,43 +75,44 @@ try {
   await vent(60_000); // en ny emulator er opptatt med seg selv det første minuttet
 
   if (!await innlogging(LOPER, 'loper')) { si('Ingen kode. Stoppet ved innloggingen.'); process.exit(0); }
-  await kanskje('Jeg har lest det', 5); await til('Prøveløypa', 40); // vilkårene kommer bare første gang await kanskje('Lukk'); skriv('start-loper');
+  if (finn('Før du begynner')) await rullTil('Jeg har lest det'); await til('Prøveløypa', 40); // vilkårene kommer bare første gang await kanskje('Lukk'); skriv('start-loper');
   gps.m = 0; gps.fart = 0;
-  await opptak('1-lop-start', async () => {
+  await del('1-lop-start', () => opptak('1-lop-start', async () => {
     merk('startsiden'); await trykk('Prøveløypa'); await til('Løp'); await vent(2500); await kanskje('Lukk', 2); bilde('loypa'); skriv('loypa');
     merk('løypa'); await trykk('Løp'); await trykk('Uten postskjermer', 20, 2500); skriv('for-start'); merk('teksten om posisjon'); bilde('tekst-om-posisjon'); await vent(5000);
     await kanskje('Tillat posisjon', 6); await vent(1500); merk('spørsmålet fra Android'); bilde('spor-om-posisjon'); await vent(2000); await trykk(['While using the app'], 15, 2000);
     bilde('spor-om-varsler'); await kanskje(['Allow'], 5); skriv('etter-lov'); await vent(3000); prov('input swipe 540 600 540 1500 300'); await vent(1000); bilde('klar-til-start');
     merk('start'); await trykk('Start', 60, 3000); bilde('lopet-gaar'); skriv('lopet-gaar'); gps.fart = 4.5; await vent(5000);
     merk('låser'); await las(); await vent(1500); await vekk(); merk('låst skjerm'); bilde('last-skjerm-lop'); await vent(4000);
-  });
-  await opptak('2-lop-last', async () => {
+  }));
+  await del('2-lop-last', () => opptak('2-lop-last', async () => {
     merk('låst skjerm'); let forrige = '';
     for (let i = 0; i < 80; i++) { const t = skjerm().map(q => q.tekst).filter(Boolean).join(' | '); if (t !== forrige) { fs.appendFileSync(`${ut}/last-skjerm.txt`, `${film && ((Date.now() - film.fra) / 1000).toFixed(1)} ${t}\n`); forrige = t; } if (i % 12 === 6) { prov('input keyevent 224'); bilde('last-underveis'); } await vent(700); if (gps.m > 760) break; }
-  });
+  }));
   gps.fart = 0; await vent(3000);
-  await opptak('3-resultatet', async () => { await opne(); merk('låst opp'); await vent(4000); bilde('resultatet'); skriv('resultatet'); prov('input swipe 540 1500 540 900 500'); await vent(3000); bilde('resultatet-2'); });
+  await del('3-resultatet', () => opptak('3-resultatet', async () => { await opne(); merk('låst opp'); await vent(4000); bilde('resultatet'); skriv('resultatet'); prov('input swipe 540 1500 540 900 500'); await vent(3000); bilde('resultatet-2'); }));
   prov(`am force-stop ${ID}`); prov(`am start -a android.intent.action.VIEW -d https://omap.stromberg.no/`);
 
   if (!KART) process.exit(0);
   gps.vei = [LOYPE[2], LOYPE[3]]; gps.m = 0; await innlogging(KART, 'kart');
   if (finn('Før du begynner')) {
-  for (let i = 0; i < 12 && !finn('Fortsett'); i++) { prov('input swipe 540 1500 540 500 250'); await vent(700); }
+  for (let i = 0; i < 25 && !finn('Fortsett'); i++) { prov('input swipe 540 1500 540 500 250'); await vent(700); }
+  prov('input swipe 540 1500 540 500 250'); await vent(1500);
   for (const q of skjerm().filter(v => v.slag === 'CheckBox')) { prov(`input tap ${q.x} ${q.y}`); await vent(500); }
   skriv('vilkar-kart'); await trykk('Fortsett');
   }
   await til(NAVN, 40); await kanskje('Lukk', 3);
-  await opptak('4-samle-start', async () => {
+  await del('4-samle-start', () => opptak('4-samle-start', async () => {
     merk('startsiden'); await trykk(NAVN, 20, 4000); await kanskje('Lukk', 3); skriv('kartet'); merk('kartet'); await trykk('Samle inn', 20, 2500); merk('teksten om posisjon'); bilde('samle-tekst'); skriv('samle-tekst'); await vent(6000);
     await trykk('Start', 10, 2500); merk('spørsmålet fra Android'); await vent(1500); await kanskje(['While using the app'], 10); await kanskje(['Allow'], 5); await vent(4000); skriv('samle-i-gang'); bilde('samle-i-gang');
     merk('logg sti'); await trykk('Logg sti'); skriv('velg-sti'); bilde('velg-sti'); await vent(1000); await trykk(['Tydelig sti', 'Sti', 'Liten sti']); await vent(1500); skriv('sti-gaar'); gps.fart = 1.8; await vent(6000);
     merk('låser'); await las(); await vent(1500); await vekk(); merk('låst skjerm'); bilde('last-skjerm-samle'); await vent(4000);
-  });
+  }));
   await las(); await vent(75_000);
-  await opptak('5-samle-slutt', async () => {
+  await del('5-samle-slutt', () => opptak('5-samle-slutt', async () => {
     await vekk(); merk('låst skjerm'); await vent(2500); await opne(); merk('låst opp'); await vent(4000); bilde('stien-er-husket'); skriv('stien-er-husket'); gps.fart = 0;
     await trykk(['Stien er slutt', 'Ferdig']); await vent(2500); skriv('sti-ferdig'); bilde('sti-ferdig'); merk('send'); await trykk('Send'); await vent(2000); skriv('send'); await kanskje('Send nå', 5); await vent(3500); bilde('sendt'); skriv('sendt');
-  });
-  si('Ferdig');
+  }));
+  si(galt ? `${galt} deler gikk galt` : 'Ferdig'); if (galt) process.exitCode = 1;
 } catch (e) { si(`FEIL ${e.message.split('\n')[0]}`); try { bilde('feil'); skriv('feil'); } catch { /* telefonen svarer ikke */ } process.exitCode = 1; }
 process.exit();
