@@ -201,15 +201,28 @@ final class SkjermProver: Prover {
         app.terminate()
         print("STOPPET etter 45 målinger")
         gaa(punkter[45..<55])
-        start([])
-        XCTAssertTrue(ventStille(punkter[55], 40) { tekst("1 merker").exists && !app.alerts.firstMatch.exists }, "Turen åpnet seg ikke igjen: \(alleTekster)")
-        bilde("31-sporet-igjen")
+        // Nettsiden ber om den samme turen igjen når telefonen har stoppet appen. Prøvesiden gjør ikke det selv
+        let kode = """
+        const vent = ms => new Promise(ok => setTimeout(ok, ms)), svar = {};
+        while (!window.okartHendelse) await vent(100);
+        const f = window.okartHendelse; window.okartHendelse = t => { const m = JSON.parse(t); if (m.id > 900000000000) svar[m.id] = m; else f(t); };
+        let nr = 900000000000; const be = async (hva, data = {}) => { const id = ++nr; webkit.messageHandlers.okartApp.postMessage(JSON.stringify({ v: 1, id, hva, data })); while (!svar[id]) await vent(50); return svar[id].data; };
+        const t = await be('logg.tilstand'); if (t.gaar || t.slutt !== null) return 'gal tilstand';
+        const n = await be('logg.start', { id: t.id, hvem: t.hvem, sti: '/vis?prove=samle', side: t.side }); return n.gaar && n.antall === t.antall ? 'samme tur' : 'ny tur';
+        """
+        start(["-js64", b64(kode)])
         let slutt = side.buttons["Avslutt"]
-        if slutt.exists { slutt.tap() }
+        XCTAssertTrue(ventStille(punkter[55], 40, vandrer: true) { tekst("1 merker").exists && slutt.exists }, "Turen gikk ikke videre: \(alleTekster)")
+        bilde("31-sporet-igjen")
+        laas()
+        gaa(punkter[55..<85])
+        app.activate()
+        XCTAssertTrue(slutt.waitForExistence(timeout: 20))
+        slutt.tap()
         XCTAssertTrue(tekst("Turen er slutt").waitForExistence(timeout: 20), alleTekster)
         let antall = Int(tekst(" steder").label.prefix { $0.isNumber }) ?? 0
         print("SPORET \(antall) steder")
-        XCTAssertGreaterThan(antall, 40, "Appen mistet steder med skjermen av")
+        XCTAssertGreaterThan(antall, 65, "Appen mistet steder med skjermen av")
         side.buttons["Slett sporet"].tap()
         XCTAssertTrue(knapp.waitForExistence(timeout: 20), alleTekster)
     }

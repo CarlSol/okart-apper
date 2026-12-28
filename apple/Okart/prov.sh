@@ -40,7 +40,7 @@ skal "Alle postene ble tatt, og hullet står i resultatet" "[ \$(grep -o '\"hvor
 prove test7DenEkteSiden "Innloggingen og forsiden åpner seg i appen"
 
 prove test11Samle "Sporet i «Samle inn» går videre med telefonen låst, og etter at appen er stoppet"
-skal "Sporet begynte igjen etter stoppen" "[ \$(grep -c ' tur 1' '$UT/logg/test11Samle-appen.txt') -ge 2 ]"
+skal "Sporet begynte igjen etter stoppen" "[ \$(grep -c -E '^[0-9]+ tur 1\$' '$UT/logg/test11Samle-appen.txt') = 2 ] && grep -q 'js samme tur' '$UT/logg/test11Samle-appen.txt'"
 skal "Løpene og sporet blir ikke med i sikkerhetskopien" "grep -q 'uten kopi lop 1' '$UT/logg/test11Samle-appen.txt' && grep -q 'uten kopi tur 1' '$UT/logg/test11Samle-appen.txt' && ! grep -r 'uten kopi [a-z]* 0' '$UT/logg'"
 prove test12Faner "En ny fane legges oppå, og appen spør før løperen går fra noe som ikke er lagret"
 
