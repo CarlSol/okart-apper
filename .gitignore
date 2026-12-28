@@ -12,6 +12,9 @@ DerivedData/
 *.jks
 *.keystore
 *.p12
+*.pfx
+*.key
+*.pem
 *.p8
 *.der
 .env*
