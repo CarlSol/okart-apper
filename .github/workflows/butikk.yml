@@ -3,7 +3,7 @@
 name: butikk
 on:
   push:
-    branches: [butikk]
+    branches: [butikk, butikk-alt]
     paths: ['android/okart/**', 'android/regler/**', 'android/*.kts', 'android/gradle.properties', 'felles/**', '.github/workflows/butikk.yml']
   workflow_dispatch:
 permissions:
@@ -36,7 +36,12 @@ jobs:
           if find pakket/META-INF -name '*.RSA' 2>/dev/null | grep .; then echo "Filen skulle vært uten signatur"; exit 1; fi
           if find pakket -name '*.so' | grep .; then echo "Ny kode for prosessoren: se etter 16 KB minnesider"; exit 1; fi
           if find pakket -path '*bro*' | grep .; then echo "Prøvesidene er med"; exit 1; fi
-          if grep -r -a -l -E "TryggTjeneste|TryggOppstart|BOOT_COMPLETED|ACCESS_BACKGROUND_LOCATION|trygg_hjelp" pakket; then echo "Trygg trening er med"; exit 1; fi
+          if grep -r -a -l -E "ACCESS_BACKGROUND_LOCATION|BOOT_COMPLETED" pakket; then echo "En tillatelse som ikke skal være med"; exit 1; fi
+          if grep -r -a -i -l "trygg" pakket --include='*.json' --include='*.js' --include='*.xml' --include='*.pb' --include='*.html'; then echo "Tekster eller tjenester for Trygg trening er med"; exit 1; fi
+          if ls pakket/base/assets/lyd | grep hjelp; then echo "Lydene til hjelpeknappen er med"; exit 1; fi
+          # Skall og Bro er de samme i begge utgavene, så tomme utgaver av TryggLager, TryggDor, TryggMotor og Tryggskjerm finnes. Ingenting av det som virker, skal være der
+          if grep -a -o -h -E "Lno/stromberg/okart/app/(TryggTjeneste|TryggOppstart|Trygg|Nett|Hjelpelyd|Hold|Klokke|Leting)[;$]" pakket/base/dex/*.dex | sort -u | grep .; then echo "Koden til Trygg trening er med"; exit 1; fi
+          grep -a -q "Lno/stromberg/okart/app/LoggTjeneste;" pakket/base/dex/*.dex || { echo "Synfaringen mangler"; exit 1; }
           grep -a -q "no.stromberg.okart" pakket/base/manifest/AndroidManifest.xml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

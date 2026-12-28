@@ -43,6 +43,8 @@ Med Android SDK på maskinen kan `gradle -p android :okart:bundleEkteRelease` gj
 | `TryggTjeneste.kt`, `TryggDor.kt`, `Nett.kt` | Tjenesten, varslene og GPS-en til Trygg trening, veien dit fra skjermen, og det eneste stedet i appen som sender noe |
 | `Tryggskjerm.kt` | Hjelpeknappen når nettsiden ikke kan hentes |
 | `Signal.kt`, `Varsling.kt`, `Videre.kt`, `Varselvalg.kt` | Pip og rist, og innstillingene for dem |
+| `Turer.kt`, `LoggTjeneste.kt`, `LoggDor.kt`, `LoggRydd.kt` | Sporet mens noen synfarer, i en egen prosess. `Turer.kt` er ren Kotlin |
+| `Tillegg.kt`, `felles/bro/android.js` | Det nettvisningen mangler: nedlasting, utskrift, deling, kopiering og tent skjerm |
 | `Ord.kt`, `Telefon.kt` | Ordene fra `felles/tekster/`, og det appen må vite om telefonen |
 
 **Hvem får bruke broen:** bare `https://omap.stromberg.no`, og bare siden selv, ikke en ramme i den. Det er låst tre steder: Android legger broen bare inn på den adressen, `Skall` ser etter en gang til for hver melding, og andre adresser åpnes i nettleseren.

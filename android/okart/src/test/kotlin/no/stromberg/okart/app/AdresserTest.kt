@@ -34,10 +34,20 @@ class AdresserTest {
     }
 
     @Test
-    fun `sidene for større skjermer og for innlogging hos andre`() {
-        for (sti in listOf("/rediger?k=1", "/loyper?k=1&skriv=1", "/skriv-ut", "/nytt", "/styring", "/api/kart", "/bro/prove/", "/visning", "/ruterne", "/ruter/ruter.js", "/meldinger", "/slette", "/slett/alt", "/trygg/trener", "/trygg/", "/ja")) assertEquals(sti, Vei.UT, vei(VAAR + sti))
+    fun `alle sidene våre vises i appen, og innloggingen hos andre gjør det ikke`() {
+        for (sti in listOf("/rediger?k=1#meldt", "/loyper?k=1&skriv=1", "/skriv-ut?k=1", "/nytt", "/styring", "/klubbkart?k=1", "/resultater", "/noe-nytt")) assertEquals(sti, Vei.HER, vei(VAAR + sti))
+        for (sti in listOf("/trygg/trener", "/trygg/")) assertEquals(sti, if (BuildConfig.TRYGG) Vei.HER else Vei.UT, vei(VAAR + sti))
+        for (sti in listOf("/api/kart", "/bro/prove/")) assertEquals("$sti er ikke en side", Vei.STOPP, vei(VAAR + sti))
         for (sti in listOf("/inn/google?til=%2F", "/inn/microsoft", "/inn/google/svar?code=x", "/logginn?til=%2F")) assertEquals(sti, Vei.INNLOGGING, vei(VAAR + sti))
         assertEquals(Vei.HER, vei("$VAAR/bro/prove/", prove = true))
+    }
+
+    @Test
+    fun `navnet på en nedlasting kan alltid lagres`() {
+        assertEquals("Løype 2 1-10000.pdf", lagbartNavn("Løype 2 1:10000.pdf"))
+        assertEquals("-..-x", lagbartNavn("/../x"))
+        assertEquals("O-kart", lagbartNavn(" ... "))
+        assertTrue(lagbartNavn("x".repeat(300) + ".omap").let { it.length == 120 && it.endsWith(".omap") })
     }
 
     @Test

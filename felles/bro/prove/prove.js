@@ -133,6 +133,22 @@ async function kjor() {
   await prov('lop.alle', { hvem }, svar => (svar.length === 1 ? mitt(svar[0]) : [`${svar.length} løp. Slett dataene til appen, og prøv igjen`]));
   await prov('lop.slett', { id });
   await provNei('Løpet er slettet', 'lop.spor', { id, fra: 0 }, 'finnes-ikke');
+
+  // Sporet når noen synfarer
+  const turId = crypto.randomUUID(), min = tur => (tur?.id === turId ? [] : ['Dette er ikke turen siden startet']), tur = fasit.kall.find(kall => kall.hva === 'logg.start').send.data;
+  await provNei('En tur med en side utenfor O-kart', 'logg.start', { ...tur, id: turId, sti: '//eksempel.no/' }, 'ugyldig');
+  if (!await prov('logg.start', { ...tur, id: turId, hvem }, svar => [...min(svar), ...(svar.gaar ? [] : ['Turen går ikke'])])) return;
+  for (let i = 0; i < 40 && !((await spor('logg.punkter', { id: turId, fra: 0 })).data?.length > 2); i++) await vent(500); // GPS-en kan bruke noen sekunder på å våkne
+  await prov('logg.tilstand', { id: turId }, svar => [...min(svar), ...ord('gps', svar.gps.slag)]);
+  await prov('logg.punkter', { id: turId, fra: 0 }, svar => (svar.length > 1 && svar[0].length === 4 ? [] : [`${svar.length} steder på tjue sekunder`]));
+  await prov('logg.merk', { id: turId, side: { lest: 3 } });
+  await prov('logg.tilstand', {}, svar => [...min(svar), ...(svar.side.lest === 3 ? [] : ['side er ikke lik den siden sendte'])]);
+  hendt.length = 0;
+  await prov('logg.stopp', { id: turId }, svar => (svar.slutt && !svar.gaar ? [] : ['Turen er ikke slutt']));
+  await vent(300);
+  skriv('logg.endret', hendt.some(melding => melding.hva === 'logg.endret' && melding.data.id === turId && !melding.data.gaar) ? [] : ['Kom ikke']);
+  await prov('logg.slett', { id: turId });
+  await provNei('Turen er slettet', 'logg.punkter', { id: turId, fra: 0 }, 'finnes-ikke');
   await prov('fil.lagre', { navn: 'Prøve.gpx', type: 'application/gpx+xml', data: 'Prøve' });
 }
 

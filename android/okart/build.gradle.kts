@@ -37,6 +37,7 @@ abstract class Felles : DefaultTask() {
         val ord = felles.resolve("tekster/nb.json")
         val tilOrd = ut.resolve("tekster/nb.json").apply { parentFile.mkdirs() }
         if (erProve.get()) ord.copyTo(tilOrd) else tilOrd.writeText(JsonOutput.toJson((JsonSlurper().parse(ord) as Map<*, *>).filterKeys { !it.toString().startsWith("trygg_") }))
+        felles.resolve("bro/android.js").copyTo(ut.resolve("telefon/android.js"))
         if (erProve.get()) {
             felles.resolve("bro/bro.json").copyTo(ut.resolve("bro/bro.json"))
             felles.resolve("bro/prove").copyRecursively(ut.resolve("bro/prove"))
