@@ -24,7 +24,8 @@ http.createServer(async (q, s) => {
     if (a.id !== ID || !/^[\w-]{43}$/.test(a.app ?? '')) tjener.feil.push(`adressen er feil: ${[...u.searchParams.keys()]}`);
     tjener.spurt.push(a);
     s.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    s.end('<!doctype html><html lang="nb"><meta name="viewport" content="width=device-width"><title>Liksom-Google</title><style>a{display:block;font:bold 28px sans-serif;padding:40px 20px;margin:20px;background:#eee}</style><a href="/valgt">Fortsett som Prøve</a><a href="/avbrutt">Avbryt innloggingen</a>');
+    // Chrome med engelsk språk spør om siden skal oversettes, og legger spørsmålet øverst på siden. Derfor står lenkene lenger ned
+    s.end('<!doctype html><html lang="nb" translate="no"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width"><title>Liksom-Google</title><style>body{padding-top:220px}a{display:block;font:bold 28px sans-serif;padding:40px 20px;margin:20px;background:#eee}</style><a href="/valgt">Fortsett som Prøve</a><a href="/avbrutt">Avbryt innloggingen</a>');
   } else if (u.pathname === '/valgt' || u.pathname === '/avbrutt') {
     tjener.valgt++;
     const a = tjener.spurt.at(-1), kode = b64(randomBytes(32));
@@ -93,7 +94,7 @@ adb('wait-for-device');
 const versjon = `Android ${sh('getprop ro.build.version.release')}, nivå ${sh('getprop ro.build.version.sdk')}`;
 si(versjon);
 prov('settings put system screen_off_timeout 600000');
-prov(`echo 'chrome --disable-fre --no-first-run --no-default-browser-check' > /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome`); // Chrome skal ikke spørre om vilkårene sine i prøven
+prov(`echo 'chrome --disable-fre --no-first-run --no-default-browser-check --disable-features=Translate' > /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome`); // Chrome skal ikke spørre om vilkårene sine i prøven
 adb('install', '-r', '-g', prove);
 for (let i = 0; i < 60 && !/1 received|1 packets received/.test(prov('ping -c 1 -W 2 omap.stromberg.no')) && !/Active default network: \d/.test(prov('dumpsys connectivity')); i++) await vent(2000);
 sh(`am start -W -n ${ID}/${KLASSE}`);
@@ -123,14 +124,16 @@ await del('Vanlig vei', async () => {
 });
 
 await del('Et svar ingen har bedt om', async () => {
-  const foer = tjener.bytt.length, okt = (await kapsel())?.value;
+  const foer = tjener.bytt.length, okt = (await kapsel())?.value, nr = pid();
   utenfra(tjener.sist); // det samme svaret en gang til
   await vent(4000);
   utenfra(`${ID}:/inn?kode=${b64(randomBytes(32))}`);
   await vent(4000);
   utenfra(`${ID}:/inn?feil=stengt`);
   await vent(4000);
-  skal('et gammelt svar, og et svar utenfra, gjør ingenting', tjener.bytt.length === foer && await sted() === '/vis?prove=1' && (await kapsel())?.value === okt, `${tjener.bytt.length - foer} nye forsøk, ${await sted()}`);
+  const hel = pid() === nr; // tar Google Play-tjenester med seg appen midt i, starter den på forsiden
+  await til('siden er åpen', sted);
+  skal('et gammelt svar, og et svar utenfra, gjør ingenting', tjener.bytt.length === foer && await sted() === (hel ? '/vis?prove=1' : '/') && (await kapsel())?.value === okt, `${tjener.bytt.length - foer} nye forsøk, ${await sted()}${hel ? '' : ', appen startet på nytt imens'}`);
 });
 
 await del('Avbrutt', async () => {
