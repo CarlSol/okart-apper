@@ -195,4 +195,37 @@ final class KnekkTests: XCTestCase {
             }
         }
     }
+
+    /// Rett etter en post dekket «Trykk for stille» halve «Streken knekker».
+    func testTrykkForStilleDekkerIkkeStrekenKnekker() throws {
+        let p = try Pakke(json: eksempel("knekk").json)
+        var nederst = 0
+        for (b, h) in [(324.0, 394.0), (416, 496), (422, 514)] {
+            let midt = Visning.stilleplass(b, h, nil)
+            XCTAssertEqual(midt.midX, b / 2, accuracy: 0.01)
+            for i in [1, 3] {
+                for (u, hele) in [(Visning.strekk(p, i, b, h), false), (Visning.posten(p, i, b, h), false), (Visning.hele(p, b, h), true)] {
+                    let k = Visning.knekkplass(p, i, u, hele: hele), s = Visning.stilleplass(b, h, k)
+                    XCTAssertFalse(s.intersects(k), "\(i) \(b)")
+                    XCTAssertTrue(s.minX >= 0 && s.maxX <= b && s.maxY <= h * 0.875, "\(i) \(b)")
+                    if midt.intersects(k) { nederst += 1 }
+                }
+            }
+            for k in [CGRect(x: 0, y: h * 0.125, width: b * 0.38, height: b * 0.2), CGRect(x: 0, y: (h - b * 0.2) / 2, width: b * 0.38, height: b * 0.2)] { XCTAssertEqual(Visning.stilleplass(b, h, k), midt) }
+        }
+        XCTAssertGreaterThan(nederst, 0) // midt på ville den ha dekket teksten
+    }
+
+    /// På kartet løperen flytter selv, ser hun knekken. Da trengs ikke teksten.
+    func testTekstenStarIkkePaKartetLoperenFlytter() async throws {
+        let e = try eksempel("knekk"), l = try await Proveloper(e.json, e.alt), k = l.klokke
+        l.start()
+        l.staa(6)
+        XCTAssertNotNil(k.knekkplass)
+        k.aapneValg()
+        k.velg(.seKart)
+        XCTAssertEqual(k.skjerm, .kart)
+        XCTAssertNotNil(k.utsnitt)
+        XCTAssertNil(k.knekkplass)
+    }
 }

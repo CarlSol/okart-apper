@@ -94,6 +94,15 @@ final class Prove {
         switch navn {
         case "knekk-1", "poeng-hele": staa(4) // eksemplene i felles/pakke/eksempler
         case "knekk-3": til(1); til(2); staa(4)
+        case "knekk-3-stille": // varselet går til bildet er tatt
+            til(1); til(2); staa(4)
+            let klokke = k!
+            Task { @MainActor in
+                for _ in 0..<300 {
+                    if !klokke.varsler { klokke.proevVarsel() }
+                    try? await Task.sleep(for: .milliseconds(200))
+                }
+            }
         case "knekk-3-kart": til(1); til(2); staa(4); valgt(.seKart); k.zoom(til: 0.8)
         case "knekk-3-posten": til(1); til(2); staa(4); k.bla(til: .posten)
         case "knekk-hele": staa(4); k.bla(til: .hele)

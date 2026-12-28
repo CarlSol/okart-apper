@@ -30,13 +30,24 @@ struct Lop: View {
             if let q = k.kartinnhold, let p = k.pakke, !dempet {
                 Kart(p: p, k: k.kartfil, q: q).equatable()
                 Felt(k: k, nede: k.nesteTekst, knekk: q.knekk.map { ($0, q.u.b) })
+                if k.varsler {
+                    GeometryReader { g in
+                        let m = g.size.width / q.u.b, s = Visning.stilleplass(q.u.b, q.u.h, q.knekk)
+                        TrykkForStille()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                            .frame(width: s.width * m, height: s.height * m)
+                            .position(x: s.midX * m, y: s.midY * m)
+                    }
+                    .ignoresSafeArea()
+                }
             } else if k.visning.rawValue >= Bildevalg.tider.rawValue && !dempet {
                 Tidside(k: k, side: k.visning)
             } else {
                 Tallene(k: k, dempet: dempet)
             }
         }
-        .overlay(alignment: .bottom) { if k.varsler { TrykkForStille().offset(y: -14) } }
+        .overlay(alignment: .bottom) { if k.varsler && (k.utsnitt == nil || dempet) { TrykkForStille().offset(y: -14) } }
         .contentShape(Rectangle())
         .onTapGesture { k.stille() } // gjør ingenting annet
         .gesture(DragGesture(minimumDistance: 20).onEnded { d in

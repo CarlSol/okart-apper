@@ -193,6 +193,14 @@ extension Visning {
         return plasser.map { ($0, pris($0)) }.min { $0.1 < $1.1 }!.0
     }
 
+    /// Der «Trykk for stille» skal stå på kartet: nederst på midten, eller i det andre hjørnet når «Streken knekker» står nederst.
+    public static func stilleplass(_ b: Double, _ h: Double, _ knekk: CGRect?) -> CGRect {
+        let bred: Double = b * 0.56, hoy: Double = b * 0.12, luft: Double = b * 0.02
+        var ut = CGRect(x: (b - bred) / 2, y: h * 0.875 - hoy - luft, width: bred, height: hoy)
+        if let k = knekk, k.intersects(ut) { ut.origin.x = k.midX > b / 2 ? luft : b - bred - luft }
+        return ut
+    }
+
     /// Hvor mye av streken fra a til z som er inni k.
     private static func treff(_ a: Skjermpunkt, _ z: Skjermpunkt, _ k: CGRect) -> Int {
         let m = max(1, Int(hypot(z.x - a.x, z.y - a.y) / 4))
