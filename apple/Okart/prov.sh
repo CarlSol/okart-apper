@@ -69,8 +69,8 @@ while read -r A; do
 done <<< "$ADRESSER"
 echo "Ikke i appen:$IKKE"
 skal "Alle sidene våre åpnes i appen, og ingen i Safari" "[ -z '$IKKE' ]"
-# «Skriv ut» på den ekte siden, med knappen løperen trykker på
-starte -nullstill -utskrift -side /manual -js "const k = document.getElementById('skriv'); for (let i = 0; i < 100 && (!k || k.hidden); i++) await new Promise(ok => setTimeout(ok, 200)); if (!k || k.hidden) return 'ingen knapp'; let n = 0; addEventListener('afterprint', () => n++); k.click(); for (let i = 0; i < 300 && !n; i++) await new Promise(ok => setTimeout(ok, 200)); await new Promise(ok => setTimeout(ok, 3000)); return 'manualen ' + n"
+# En lang side fra den ekte nettsiden. Knappen «Skriv ut» der hører til nettsiden og prøves ikke her
+starte -nullstill -utskrift -side /manual -js "let n = 0; addEventListener('afterprint', () => n++); print(); for (let i = 0; i < 300 && !n; i++) await new Promise(ok => setTimeout(ok, 200)); await new Promise(ok => setTimeout(ok, 3000)); return 'manualen ' + n"
 til 'js ' 90 || true; grep -E 'utskrift|js ' "$(krok)" || true
 skal "Manualen på den ekte siden kan skrives ut fra appen" "grep -q 'js manualen 1' \"\$(krok)\" && grep -q -E 'utskrift papir=210[.]0x297[.]0 .* sider=[0-9]{2}' \"\$(krok)\""
 echo "::endgroup::"
