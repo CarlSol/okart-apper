@@ -1,0 +1,62 @@
+# Tar opp skjermen fra butikkappen i emulator, til videoen Google krever og bildene i butikken. Bare grenen «opptak» kan bruke dette, og aldri en pull request.
+# Kodene til demoklubben ligger som hemmeligheter i miljøet «opptak». De skrives aldri til loggen, og innloggingen er ferdig før opptaket starter.
+# Opptaket krypteres før det lagres, for prosjektet er åpent. Bare den som har nøkkelen, kan se det.
+name: opptak
+on:
+  push:
+    branches: [opptak]
+    paths: ['android/opptak/**', '.github/workflows/opptak.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: opptak
+  cancel-in-progress: true
+jobs:
+  opptak:
+    if: github.ref == 'refs/heads/opptak'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: opptak
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lager en app av akkurat den filen som er lastet opp til Google Play
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p ut "$RUNNER_TEMP/b"; cd "$RUNNER_TEMP/b"
+          gh run download 52269848177 -R "$GITHUB_REPOSITORY" -n okart-aab-usignert
+          echo "b76a935cd7833b0c478bd23685525d6b0e1db8acdee8f6ee60b2d5e79aa72883  okart-usignert.aab" | sha256sum -c -
+          curl -sSfL -o bundletool.jar https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  bundletool.jar" | sha256sum -c -
+          keytool -genkeypair -keystore kast.p12 -storetype PKCS12 -storepass opptak -alias kast -keyalg RSA -dname CN=opptak 2> /dev/null
+          java -jar bundletool.jar build-apks --mode=universal --bundle=okart-usignert.aab --output=okart.apks --ks=kast.p12 --ks-key-alias=kast --ks-pass=pass:opptak
+          unzip -q okart.apks universal.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging universal.apk | grep -E "^package"
+      - name: Starter emulatoren
+        run: bash android/prov/emulator.sh 36
+      - name: Tar opp
+        env:
+          LOPER: ${{ secrets.OPPTAK_LOPER }}
+          KART: ${{ secrets.OPPTAK_KART }}
+          VEI: ${{ secrets.OPPTAK_VEI }}
+          NAVN: ${{ secrets.OPPTAK_NAVN }}
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          node android/opptak/opptak.mjs "$RUNNER_TEMP/b/universal.apk" ut
+      - name: Krypterer opptaket
+        if: always()
+        env:
+          SERT: ${{ vars.OPPTAK_SERT }}
+        run: |
+          printf '%s\n' "$SERT" > "$RUNNER_TEMP/opptak.crt"
+          tar -czf - ut | openssl cms -encrypt -binary -stream -aes-256-cbc -outform DER -out opptak.cms "$RUNNER_TEMP/opptak.crt"
+          rm -rf ut
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: opptak-kryptert
+          path: opptak.cms
+          retention-days: 5
