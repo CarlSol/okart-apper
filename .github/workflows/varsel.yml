@@ -1,0 +1,51 @@
+# Synes varselet på låst skjerm mens løpet og «Samle inn» går? Prøver prøveappen fra før (prove-4) og den med ny kanal på fire utgaver av Android, også med innstillingene som skjuler varsler.
+name: varsel
+on:
+  push:
+    branches: [varsel-last, main-varsel]
+    paths: ['android/okart/**', 'android/prov/last.mjs', '.github/workflows/varsel.yml']
+permissions:
+  contents: read
+concurrency:
+  group: varsel
+  cancel-in-progress: true
+jobs:
+  last:
+    name: Låst skjerm på Android ${{ matrix.navn }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{ utgave: '34', navn: '14' }, { utgave: '35', navn: '15' }, { utgave: '36', navn: '16' }, { utgave: '37.2', navn: '17 QPR2' }]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: '9.6.0'
+      - name: Bygger prøveappen
+        env:
+          OKART_VERSJON: '900' # høyere enn den gamle, ellers nekter Android å legge den over
+        run: gradle -p android :okart:testProveDebugUnitTest :okart:assembleProveRelease --stacktrace
+      - name: Starter emulatoren
+        env:
+          UTGAVE: ${{ matrix.utgave }}
+        run: bash android/prov/emulator.sh "$UTGAVE"
+      - name: Prøver den gamle og den nye
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          gh release download prove-4 -R "$GITHUB_REPOSITORY" -p okart-prove.apk -O gammel.apk
+          # Samme nøkkel på begge, så den nye kan legges over den gamle. Nøkkelen lages her og kastes
+          keytool -genkeypair -keystore kast.p12 -storetype PKCS12 -storepass varsel -alias kast -keyalg RSA -dname CN=varsel 2> /dev/null
+          for a in gammel.apk android/okart/build/outputs/apk/prove/release/okart-prove-release.apk; do "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks kast.p12 --ks-pass pass:varsel "$a"; done
+          sleep 60
+          node android/prov/last.mjs gammel.apk android/okart/build/outputs/apk/prove/release/okart-prove-release.apk ut
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: varsel-android-${{ matrix.utgave }}
+          path: ut
