@@ -9,7 +9,7 @@
     "v": 1,
     "id": 4710001,
     "ok": true,
-    "data": { "app": "android", "utgave": "1.0.0", "bro": 1, "kan": { "lop": 1, "regler": 1, "posisjon": 1, "varsler": 1, "lyd": 1, "innstillinger": 1, "fil": 1, "lenke": 1, "logg": 1 } }
+    "data": { "app": "android", "utgave": "1.0.0", "bro": 1, "kan": { "lop": 1, "regler": 1, "posisjon": 1, "varsler": 1, "lyd": 1, "innstillinger": 1, "fil": 1, "lenke": 1, "logg": 1, "inn": 1 } }
    }
   },
   { "hva": "posisjon.be", "send": { "v": 1, "id": 4710002, "hva": "posisjon.be", "data": {} }, "svar": { "v": 1, "id": 4710002, "ok": true, "data": "ja" } },
@@ -302,7 +302,8 @@
   { "hva": "logg.punkter", "nei": ["finnes-ikke"], "send": { "v": 1, "id": 4710052, "hva": "logg.punkter", "data": { "id": "3f0c8a52-7d1e-4b6f-9a55-2c1d0e8b7a64", "fra": 0 } }, "svar": { "v": 1, "id": 4710052, "ok": true, "data": [[1766660401000, -27.4801258, 65.1172593, 5], [1766660402000, -27.4801301, 65.1172702, 5]] } },
   { "hva": "logg.merk", "nei": ["finnes-ikke", "fullt"], "send": { "v": 1, "id": 4710053, "hva": "logg.merk", "data": { "id": "3f0c8a52-7d1e-4b6f-9a55-2c1d0e8b7a64", "side": { "kart": 12, "logger": "sti", "lest": 60 } } }, "svar": { "v": 1, "id": 4710053, "ok": true, "data": null } },
   { "hva": "logg.stopp", "nei": ["finnes-ikke"], "send": { "v": 1, "id": 4710054, "hva": "logg.stopp", "data": { "id": "3f0c8a52-7d1e-4b6f-9a55-2c1d0e8b7a64" } }, "svar": { "v": 1, "id": 4710054, "ok": true, "data": { "id": "3f0c8a52-7d1e-4b6f-9a55-2c1d0e8b7a64", "hvem": "1-7", "start": 1766660400000, "slutt": 1766660460000, "sist": 1766660460000, "gaar": false, "antall": 60, "gps": null } } },
-  { "hva": "logg.slett", "nei": ["finnes-ikke"], "send": { "v": 1, "id": 4710055, "hva": "logg.slett", "data": { "id": "3f0c8a52-7d1e-4b6f-9a55-2c1d0e8b7a64" } }, "svar": { "v": 1, "id": 4710055, "ok": true, "data": null } }
+  { "hva": "logg.slett", "nei": ["finnes-ikke"], "send": { "v": 1, "id": 4710055, "hva": "logg.slett", "data": { "id": "3f0c8a52-7d1e-4b6f-9a55-2c1d0e8b7a64" } }, "svar": { "v": 1, "id": 4710055, "ok": true, "data": null } },
+  { "hva": "inn.start", "nei": ["ugyldig"], "send": { "v": 1, "id": 4710060, "hva": "inn.start", "data": { "hvem": "google", "til": "/vis?k=12" } }, "svar": { "v": 1, "id": 4710060, "ok": true, "data": null } }
  ],
  "fra": [
   { "v": 1, "hva": "lop.hendelse", "data": { "id": "3f0c8a52-7d1e-4b6f-9a55-2c1d0e8b7a64", "hva": "post", "i": 1, "tid": 1766660441000 } },

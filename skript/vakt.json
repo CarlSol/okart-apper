@@ -13,6 +13,8 @@
   "storst": 300000,
   "epost": ["noreply@anthropic.com", "noreply@github.com"],
   "godkjent": [
+    {"fil": "android/okart/src/main/kotlin/no/stromberg/okart/app/Innlogging.kt", "sha256": "9b12f21138ecbf2a5e2176f8bf3c4bd6be0468fd8260d57d6f4ab4b09a640856", "slipp": ["nokkel"], "hva": "Innlogging i nettleseren. Hemmeligheten lages på telefonen hver gang, og ingen verdi står i koden"},
+    {"fil": "android/prov/inn.mjs", "sha256": "ce37b5bc72e4a99e7d6374ea20430506ea5d0d26536bf1e1019af84ef53978ac", "slipp": ["nokkel"], "hva": "Prøven av innloggingen. Alle koder er tilfeldige og lages når prøven går"},
     {"fil": "felles/bro/prove/ruter.js", "sha256": "343bbb6a970b72f821ad8714f50d9f8ba6454fb75dbeb0b04676318489745c5a", "slipp": ["kart"], "hva": "Koden som lager en GPX av prøveløypa på telefonen. Det er bare malen, og ingen steder"},
     {"fil": "felles/bro/prove/ruter.js", "sha256": "12ef00f5c1ef08129f9178475491f9c339e3bcc08744b0d3fa7eb1348a3d13d2", "slipp": ["kart"], "hva": "Koden som lager en GPX av prøveløypa på telefonen. Det er bare malen, og ingen steder"},
     {"fil": "felles/lyd/start.wav", "sha256": "f4457955d65543f823c8c39489d33663574c13463491d43fff229106f3bd4378", "hva": "Ett langt pip, laget av felles/lyd/lag-lyd.mjs"},

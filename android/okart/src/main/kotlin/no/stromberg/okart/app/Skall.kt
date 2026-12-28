@@ -66,6 +66,8 @@ import androidx.webkit.WebViewFeature
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.security.SecureRandom
+import kotlin.concurrent.thread
 
 /** Den eneste skjermen: nettsiden, med en bro til telefonen. Løpet går i LopTjeneste, i en annen prosess, og merker ikke om denne lukkes. */
 class Skall : Activity(), Skjermen {
@@ -127,9 +129,11 @@ class Skall : Activity(), Skjermen {
         LoggRydd.planlegg(this)
         lagSide()
         val sist = savedInstanceState?.getString(SIDEN)?.takeIf { vei(it, BuildConfig.PROVE) == Vei.HER }
+        innlogging.rydd()
+        if (savedInstanceState == null && innsvar(intent)) return // Android stoppet appen mens nettleseren var åpen
         val skal = if (savedInstanceState == null) fraLenke(intent) else null
         // Går det en trening eller et løp, åpnes det. Ellers siden som sto her da Android tok bort skjermen, eller forsiden
-        if (skal != null) apne(skal) else if (intent.action == LOPET) bro.lopet { sti -> apne(VAAR + (sti ?: "/")) } else bro.sti { sti -> apne(sti?.let { VAAR + it } ?: sist ?: "$VAAR/") }
+        if (skal != null) apne(skal) else if (intent.action == LOPET) bro.lopet { sti -> apne(VAAR + (sti ?: "/")) } else bro.sti { sti -> if (!innNaa) apne(sti?.let { VAAR + it } ?: sist ?: "$VAAR/") }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -140,10 +144,45 @@ class Skall : Activity(), Skjermen {
     /** Adressen noen vil åpne: en lenke til en løype, eller prøveløypa. null når det ikke er noe appen skal vise. */
     private fun fraLenke(i: Intent?): String? = Proveside.start(i?.component?.className) ?: i?.dataString?.takeIf { i.action == Intent.ACTION_VIEW && vei(it, BuildConfig.PROVE) == Vei.HER }
 
+    // ---------- innlogging i nettleseren ----------
+    private var innNaa = false // et svar har kommet, og bestemmer hvilken side som åpnes
+    private val innlogging by lazy { Innlogging(File(noBackupFilesDir, "inn"), packageName, System::currentTimeMillis) { ByteArray(it).also(SecureRandom()::nextBytes) } }
+
+    /** Kalles fra tråden til broen, så feil fra siden blir et nei. Nettleseren legges oppå appen når telefonen kan det, og er borte når svaret kommer. */
+    override fun loggInn(hvem: String, til: String) {
+        val url = Proveside.tjener(this) + innlogging.start(hvem, til)
+        hoved.post { apneUt(url, iAppen = true) }
+    }
+
+    /** Er dette svaret fra nettleseren? Et svar appen ikke har bedt om, gjør ingenting. */
+    private fun innsvar(i: Intent): Boolean {
+        if ("inn" !in Bro.KAN || i.action != Intent.ACTION_VIEW || i.scheme != packageName) return false
+        val svar = innlogging.svar(i.dataString.orEmpty())
+        setIntent(Intent(this, Skall::class.java)) // adressen skal ikke bli liggende
+        innNaa = svar != null
+        when (svar) {
+            null -> return false
+            is Innlogging.Svar.Feil -> apne(VAAR + Innlogging.feilside(svar.ord, svar.til))
+            is Innlogging.Svar.Kode -> thread {
+                val ut = Innbytte.gjor(Proveside.tjener(this), VAAR, packageName, svar)
+                hoved.post {
+                    if (isDestroyed) return@post
+                    if (ut.kapsel == null) return@post apne(VAAR + ut.til)
+                    CookieManager.getInstance().setCookie(VAAR, ut.kapsel) {
+                        CookieManager.getInstance().flush()
+                        if (!isDestroyed) apne(VAAR + ut.til)
+                    }
+                }
+            }
+        }
+        return true
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         bro.stille()
+        if (innsvar(intent)) return
         val skal = fraLenke(intent)
         if (skal != null) {
             if (side?.url != skal) apne(skal)
@@ -641,9 +680,13 @@ class Skall : Activity(), Skjermen {
     }
 
     /** Åpner adressen i nettleseren, også når den er vår egen. Uten navnet på nettleseren kunne Android sendt den rett tilbake hit. */
-    override fun apneUt(url: String) {
+    override fun apneUt(url: String) = apneUt(url, iAppen = false)
+
+    /** iAppen: nettleseren viser siden i en fane oppå appen. Det er en avtale mellom nettleserne på Android, og de som ikke kjenner den, åpner siden som vanlig. */
+    private fun apneUt(url: String, iAppen: Boolean) {
         val i = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
-        if (erVaar(url)) i.setPackage(packageManager.resolveActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com/")).addCategory(Intent.CATEGORY_BROWSABLE), 0)?.activityInfo?.packageName?.takeIf { it != "android" })
+        if (iAppen) i.putExtras(Bundle().apply { putBinder("android.support.customtabs.extra.SESSION", null) })
+        if (erVaar(url) || iAppen) i.setPackage(packageManager.resolveActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com/")).addCategory(Intent.CATEGORY_BROWSABLE), 0)?.activityInfo?.packageName?.takeIf { it != "android" })
         prov(i)
     }
 

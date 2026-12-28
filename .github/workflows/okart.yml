@@ -34,6 +34,8 @@ jobs:
           unzip -l ut/okart-prove.apk | grep -q assets/bro/prove/lop.js
           if unzip -l ut/okart.apk | grep assets/bro; then echo "Prøvesidene skal ikke være i den ekte appen"; exit 1; fi
           "$AAPT" dump badging ut/okart.apk | grep -q "name='no.stromberg.okart' "
+          "$AAPT" dump xmltree --file AndroidManifest.xml ut/okart-prove.apk | grep "scheme" | grep -q "no.stromberg.okart.prove"
+          if "$AAPT" dump xmltree --file AndroidManifest.xml ut/okart.apk | grep "scheme" | grep "no.stromberg"; then echo "Svaret på innloggingen skal ikke til den ekte appen ennå"; exit 1; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: okart-prove-apk
@@ -87,6 +89,40 @@ jobs:
         with:
           name: lop-android-${{ matrix.utgave }}
           path: ut/lop
+
+  inn:
+    name: Innlogging i nettleseren på Android ${{ matrix.navn }}
+    needs: bygg
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { utgave: '34', navn: '14' }
+          - { utgave: '36', navn: '16' }
+          - { utgave: '37.2', navn: '17 QPR2 (Pixel 10 Pro)' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: okart-prove-apk
+          path: ut
+      - name: Starter emulatoren
+        env:
+          UTGAVE: ${{ matrix.utgave }}
+        run: bash android/prov/emulator.sh "$UTGAVE"
+      - name: Logger inn, mot en liksom-tjener
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          node android/prov/inn.mjs ut/okart-prove.apk ut/inn
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: inn-android-${{ matrix.utgave }}
+          path: ut/inn
 
   trygg:
     name: Trygg trening på Android ${{ matrix.navn }}

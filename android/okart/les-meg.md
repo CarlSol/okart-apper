@@ -35,6 +35,7 @@ Begge har foreløpig en ny nøkkel for hvert bygg. Den ekte nøkkelen lages før
 | `Tryggskjerm.kt` | Hjelpeknappen når nettsiden ikke kan hentes |
 | `Signal.kt`, `Varsling.kt`, `Videre.kt`, `Varselvalg.kt` | Pip og rist, og innstillingene for dem |
 | `Turer.kt`, `LoggTjeneste.kt`, `LoggDor.kt`, `LoggRydd.kt` | Sporet mens noen synfarer, i en egen prosess. `Turer.kt` er ren Kotlin |
+| `Innlogging.kt` | Google og Microsoft i telefonens nettleser, og engangskoden som byttes mot en økt. Bare i prøveutgaven |
 | `Tillegg.kt`, `felles/bro/android.js` | Det nettvisningen mangler: nedlasting, utskrift, deling, kopiering og tent skjerm |
 | `Ord.kt`, `Telefon.kt` | Ordene fra `felles/tekster/`, og det appen må vite om telefonen |
 

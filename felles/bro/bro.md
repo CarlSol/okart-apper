@@ -141,6 +141,14 @@ Gruppen `logg`. Eksemplene står i `bro.json`. Når `kan` har `logg`, skal siden
 - **Uten app, eller uten `logg` i `kan`:** alt er som i dag. Siden bruker nettleserens posisjon, holder skjermen på, og sier det til løperen. Tekster om at skjermen må være på, skal bare vises da.
 - **Svarer appen `posisjon-nei` eller `posisjon-av`**, vises den samme hjelpen som ellers når posisjonen er av. Svarer den `fullt`, må løperen få vite at telefonen er full.
 
+### Innlogging med Google og Microsoft
+Gruppen `inn`, foreløpig bare i prøveutgavene. `inn.start` med `hvem` (`google` eller `microsoft`) og `til` (stedet på siden som skal åpnes etterpå) åpner telefonens nettleser, og svarer `null`. Uten `inn` i `kan` viser siden bare koden på e-post.
+
+- **Appen begynner:** den lager en tilfeldig hemmelighet på 32 byte og sender bare avtrykket (SHA-256) til tjeneren. Hemmeligheten ligger i en av appens egne filer til svaret er kommet, for telefonen kan stoppe appen imens.
+- **Svaret** kommer på appens egen adresse, med en engangskode eller et ord om hva som gikk galt. Har ikke appen begynt på noe, eller er det gått elleve minutter, skjer ingenting. Et svar virker én gang.
+- **Appen bytter selv** koden og hemmeligheten mot en økt, og legger den i nettvisningen. Siden får aldri se hverken koden eller hemmeligheten.
+- **Hvorfor ikke i den ekte appen ennå:** en annen app på telefonen kan ta den samme adressen. Den får ikke brukt koden vår, men kan lure noen til å begynne innloggingen der. Med en https-adresse gir telefonen svaret bare til vår app.
+
 ## Når den ene er eldre enn den andre
 1. Ukjente felter overses, begge veier. Et kall fjernes aldri, og et felt skifter aldri betydning.
 2. **Gammel app, ny side:** mangler `lop` i `kan`, løper man med skjermen på, og siden ber løperen oppdatere appen.

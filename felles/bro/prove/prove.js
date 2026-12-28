@@ -3,7 +3,7 @@
 const fasit = await (await fetch('../bro.json')).json();
 const liste = document.getElementById('liste'), dom = document.getElementById('dom'), knapper = document.querySelectorAll('button');
 const VENT = 5000, SPORSMAL = 120000; // ms. Så lenge kan løperen bruke på å svare telefonen
-const UT = ['innstillinger.apne', 'lenke.ut']; // disse går ut av appen, og har sin egen knapp
+const UT = ['innstillinger.apne', 'lenke.ut', 'inn.start']; // disse går ut av appen, og har sin egen knapp
 
 // ---------- meldingene ----------
 const venter = new Map(), hendt = [];
