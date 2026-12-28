@@ -24,6 +24,11 @@
     {"fil": "garmin/resources/drawables/ikon.png", "sha256": "b969b6bc385d2444a2f55f45a08f31f68343d4df1d5c8ab61d16d243c80584fa", "hva": "Merket til klokkeappen: en oransje og hvit skjerm i en ring"},
     {"fil": "apple/Klokke/App/Assets.xcassets/AppIcon.appiconset/ikon.png", "sha256": "4cf98f00645a0ef82046eab59d3b0bec77ea4abbf488fb6dfc75a32246a260d7", "hva": "Ikonet til klokkeappen: det samme bildet som i apple/Maaling"},
     {"fil": "apple/Maaling/App/Assets.xcassets/AppIcon.appiconset/ikon.png", "sha256": "4cf98f00645a0ef82046eab59d3b0bec77ea4abbf488fb6dfc75a32246a260d7", "hva": "Ikonet: en postskjerm på grønt, laget av apple/Maaling/lag-ikon.mjs"},
-    {"fil": "apple/Okart/App/Assets.xcassets/AppIcon.appiconset/ikon.png", "sha256": "4cf98f00645a0ef82046eab59d3b0bec77ea4abbf488fb6dfc75a32246a260d7", "hva": "Det samme ikonet som i måleappen"}
+    {"fil": "apple/Okart/App/Assets.xcassets/AppIcon.appiconset/ikon.png", "sha256": "4cf98f00645a0ef82046eab59d3b0bec77ea4abbf488fb6dfc75a32246a260d7", "hva": "Det samme ikonet som i måleappen"},
+    {"fil": "android/okart/src/main/kotlin/no/stromberg/okart/app/Innlogging.kt", "sha256": "9b12f21138ecbf2a5e2176f8bf3c4bd6be0468fd8260d57d6f4ab4b09a640856", "slipp": ["nokkel"], "hva": "Innlogging i nettleseren. Hemmeligheten lages på telefonen hver gang, og ingen verdi står i koden"},
+    {"fil": "android/prov/inn.mjs", "sha256": "56fb9e0e6088ad48cbba62af0d4393665ea903a3c4cb223a3bb819c04c437daa", "slipp": ["nokkel"], "hva": "Prøven av innloggingen. Alle koder er tilfeldige og lages når prøven går"},
+    {"fil": "android/prov/inn.mjs", "sha256": "5d5308ee74e2487fc15a3c34443a13ef842aa5d0333d4afad2792d6baa03b26b", "slipp": ["nokkel"], "hva": "Prøven av innloggingen. Alle koder er tilfeldige og lages når prøven går"},
+    {"fil": "android/prov/inn.mjs", "sha256": "300effecd1054dc51e3ade55207ecfa5150823bd67614fbadf5f300ed70c05f9", "slipp": ["nokkel"], "hva": "Prøven av innloggingen. Alle koder er tilfeldige og lages når prøven går"},
+    {"fil": "android/prov/inn.mjs", "sha256": "ce37b5bc72e4a99e7d6374ea20430506ea5d0d26536bf1e1019af84ef53978ac", "slipp": ["nokkel"], "hva": "Prøven av innloggingen. Alle koder er tilfeldige og lages når prøven går"}
   ]
 }
