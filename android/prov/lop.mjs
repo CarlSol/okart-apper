@@ -187,7 +187,7 @@ if (utgave < 108) {
     await vent(6000);
     bilde('01-gammel-nettvisning');
     skal('appen sier at telefonen trenger en oppdatering', skjerm().some(q => q.tekst === 'Telefonen trenger en oppdatering'), `nettvisning ${utgave}`);
-  });
+  }, { ny: false });
   slutt();
 }
 
