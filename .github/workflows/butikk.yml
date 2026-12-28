@@ -36,7 +36,10 @@ jobs:
           if find pakket/META-INF -name '*.RSA' 2>/dev/null | grep .; then echo "Filen skulle vært uten signatur"; exit 1; fi
           if find pakket -name '*.so' | grep .; then echo "Ny kode for prosessoren: se etter 16 KB minnesider"; exit 1; fi
           if find pakket -path '*bro*' | grep .; then echo "Prøvesidene er med"; exit 1; fi
-          if grep -r -a -l -E "ACCESS_BACKGROUND_LOCATION|BOOT_COMPLETED" pakket; then echo "En tillatelse som ikke skal være med"; exit 1; fi
+          if grep -r -a -l -E "ACCESS_BACKGROUND_LOCATION|BOOT_COMPLETED|SPECIAL_USE|DATA_SYNC" pakket; then echo "En tillatelse som ikke skal være med"; exit 1; fi
+          # Vakten til en trener er bare i prøveutgaven
+          if grep -a -o -h -E "Lno/stromberg/okart/app/Vakt[A-Za-z]*[;$]" pakket/base/dex/*.dex | sort -u | grep -v "/Vakten;" | grep .; then echo "Vakten til en trener er med"; exit 1; fi
+          if grep -r -a -l "vakt_" pakket/base/assets; then echo "Tekstene til vakten er med"; exit 1; fi
           if grep -r -a -i -l "trygg" pakket --include='*.json' --include='*.js' --include='*.xml' --include='*.pb' --include='*.html'; then echo "Tekster eller tjenester for Trygg trening er med"; exit 1; fi
           if ls pakket/base/assets/lyd | grep hjelp; then echo "Lydene til hjelpeknappen er med"; exit 1; fi
           # Skall og Bro er de samme i begge utgavene, så tomme utgaver av TryggLager, TryggDor, TryggMotor og Tryggskjerm finnes. Ingenting av det som virker, skal være der
