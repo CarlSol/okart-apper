@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8">
+  <title>Avspilling</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="/bro/prove/lop.css">
+</head>
+<body>
+  <main>
+    <p><a href="/vis?prove=1">‹ Prøveløype</a></p>
+    <h1>Hvor løp du?</h1>
+    <p id="om" role="status">Henter løpet …</p>
+    <svg id="rute" role="img" aria-label="Løypa og sporet ditt. Nord er opp."></svg>
+    <p class="rad linje"><button id="spill" class="hoved" disabled>Spill av</button> <output id="tid">0:00</output></p>
+    <input type="range" id="dra" min="0" max="0" value="0" aria-label="Tid i løpet">
+    <p class="rad"><button id="lagre" disabled>Last ned sporet (GPX)</button> <button id="fil">Åpne rute fra fil</button></p>
+    <input type="file" id="velger" multiple hidden accept=".gpx,.tcx,.fit,.zip,.gz,application/gpx+xml,application/zip" aria-label="Rute fra fil">
+    <p class="svak">Laget med O-map maker av Sondre Strømberg</p>
+  </main>
+  <script type="module" src="/bro/prove/ruter.js"></script>
+</body>
+</html>

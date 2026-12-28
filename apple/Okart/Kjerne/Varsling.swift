@@ -5,7 +5,7 @@ enum Styrke { case kraftig, rolig }
 
 /// Lyden og ristingen til én hendelse: én runde, og hvor mange ganger den gjentas.
 /// De tre viktigste skal være lette å skille, også for den som bare kjenner ristingen:
-///   post   raske, lyse pip, og to og to støt
+///   post   raske, lyse pip, og tre lange støt
 ///   feil   lange, mørke toner nedover, og ett langt støt
 ///   mål    toner oppover til en lang, og tre korte støt og ett langt
 struct Varsling: Equatable {
@@ -17,6 +17,7 @@ struct Varsling: Equatable {
     let runde: Int // ms. Runden er stille til slutt når tonene er kortere
     let runder: Int
     let styrke: Double // av det høyeste filen kan gi
+    var igjen: Int? // ms fra varselet begynte til det kommer én gang til, når løperen fortsatt er der
 
     var ms: Int { runde * runder }
 
@@ -33,15 +34,16 @@ struct Varsling: Equatable {
         self.styrke = styrke
     }
 
-    private init(_ toner: [(Double, Int)], _ rist: [(Int, Int)], runde: Int, runder: Int, styrke: Double) {
+    private init(_ toner: [(Double, Int)], _ rist: [(Int, Int)], runde: Int, runder: Int, igjen: Int? = nil, styrke: Double) {
         self.init(toner: toner.map { Tone(hz: $0.0, ms: $0.1) }, rist: rist.map { Stot(fra: $0.0, ms: $0.1) }, runde: runde, runder: runder, styrke: styrke)
+        self.igjen = igjen
     }
 
     // Tonene ligger mellom 1 og 3 kilohertz. Der er høyttaleren i telefonen sterkest og øret mest følsomt, og stoff i en lomme demper mindre enn for lysere toner
     private static let KRAFTIG: [String: Varsling] = [
         "start": Varsling([(1500, 900)], [(0, 900)], runde: 1000, runder: 1, styrke: 1),
-        "post": Varsling([(2100, 110), (0, 40), (2800, 110), (0, 40), (2100, 110), (0, 40), (2800, 110), (0, 40), (2100, 110), (0, 40), (2800, 450)], [(0, 500), (700, 500)], runde: 1600, runder: 6, styrke: 1),
-        "feil": Varsling([(1200, 750), (0, 60), (900, 850)], [(0, 1660)], runde: 2000, runder: 5, styrke: 1),
+        "post": Varsling([(2100, 110), (0, 40), (2800, 110), (0, 40), (2100, 110), (0, 40), (2800, 110), (0, 40), (2100, 110), (0, 40), (2800, 450), (0, 150), (2100, 110), (0, 40), (2800, 110), (0, 40), (2100, 110), (0, 40), (2800, 110), (0, 40), (2100, 110), (0, 40), (2800, 450)], [(0, 800), (900, 800), (1800, 800)], runde: 2700, runder: 1, igjen: 4500, styrke: 1),
+        "feil": Varsling([(1200, 750), (0, 60), (900, 850)], [(0, 1660)], runde: 2000, runder: 1, igjen: 3600, styrke: 1),
         "mål": Varsling([(1500, 170), (0, 40), (1900, 170), (0, 40), (2300, 170), (0, 40), (3000, 1500)], [(0, 400), (500, 400), (1000, 400), (1500, 1300)], runde: 3200, runder: 3, styrke: 1),
         "borte": Varsling([], [(0, 900), (1200, 900), (2400, 900)], runde: 3300, runder: 1, styrke: 1),
     ]

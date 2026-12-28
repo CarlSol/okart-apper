@@ -4,9 +4,11 @@ body { margin: 0; font: 18px/1.45 system-ui, sans-serif; color: var(--blekk); ba
 main { max-width: 640px; margin: 0 auto; padding: 16px 20px 32px; }
 h1 { font-size: 28px; margin: 8px 0; }
 [hidden] { display: none !important; }
-button { font: inherit; font-weight: 600; min-height: 52px; padding: 8px 18px; border-radius: 6px; border: 1px solid var(--blekk); background: transparent; color: inherit; }
-button.hoved { background: var(--lilla); border-color: var(--lilla); color: var(--paa); }
+button, .knapp { font: inherit; font-weight: 600; min-height: 52px; padding: 8px 18px; border-radius: 6px; border: 1px solid var(--blekk); background: transparent; color: inherit; }
+.hoved { background: var(--lilla); border-color: var(--lilla); color: var(--paa); }
 button:disabled { opacity: .5; }
+a { color: var(--lilla); }
+.knapp { display: inline-flex; align-items: center; box-sizing: border-box; text-decoration: none; }
 .rad { display: flex; flex-wrap: wrap; gap: 10px; }
 .svak { color: var(--svak); font-size: 15px; }
 .fare { border-left: 4px solid var(--lilla); padding-left: 12px; }
@@ -20,3 +22,10 @@ li { margin: 6px 0; }
 #skisse .tatt { stroke-width: 4; }
 #skisse text { fill: var(--blekk); font-size: 12px; font-weight: 700; }
 #skisse .meg { fill: var(--blaa); stroke: var(--papir); stroke-width: 1; }
+#rute { width: 100%; max-height: 50vh; border: 1px solid var(--kant); border-radius: 6px; fill: none; stroke: var(--lilla); }
+#rute text { fill: var(--blekk); stroke: none; font-weight: 700; }
+#rute .spor { stroke: var(--blaa); stroke-linecap: round; stroke-linejoin: round; }
+#rute .meg { fill: var(--blaa); stroke: var(--papir); }
+.linje { align-items: center; }
+.linje output { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#dra { width: 100%; min-height: 44px; accent-color: var(--lilla); }

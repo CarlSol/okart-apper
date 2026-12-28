@@ -11,7 +11,7 @@
 			<key>Title</key>
 			<string>Ved postene</string>
 			<key>FooterText</key>
-			<string>Vanligvis piper og rister telefonen kraftig i opptil ti sekunder, eller til du har løpt videre. Med rolige varsler kommer det én gang, og lavere.</string>
+			<string>Vanligvis piper og rister telefonen kraftig i tre sekunder ved en post. Det kommer én gang til hvis du står der, og slutter når du løper videre. Med rolige varsler er det kortere og lavere.</string>
 		</dict>
 		<dict>
 			<key>Type</key>
