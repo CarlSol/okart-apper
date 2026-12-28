@@ -24,6 +24,9 @@ class Skjerm extends WatchUi.View {
     private var _app as Klokke;
     private var _b as Number; // bredden, og høyden. Alle klokkene er runde
     private var _dc as Graphics.Dc? = null;
+    private var _biter as Array<Float>? = null; // strekene i oversikten: [x0, y0, x1, y1, …]
+    private var _biterI as Utsnitt? = null; // utsnittet de gjelder
+    private var _biterUten as Number = 0; // strekket løperen er på, er ikke med
 
     function initialize(app as Klokke) {
         View.initialize();
@@ -96,6 +99,10 @@ class Skjerm extends WatchUi.View {
             tidene(a.visning);
         } else {
             kartet();
+            if (Prove.dobbelt()) { // prøven: også dobbelt så mye arbeid skal gå bra
+                _biter = null;
+                kartet();
+            }
         }
         _dc = null;
         Prove.tegnet(a);
@@ -589,9 +596,26 @@ class Skjerm extends WatchUi.View {
         for (var i = 0; i < n; i++) {
             q.add(v.punkt(p.x[i] * 10.0, p.y[i] * 10.0));
         }
-        for (var i = 1; i < n && !fri; i++) {
-            if (hele || i == naa) {
-                linje(q[i - 1], q[i], r, hele && i == naa ? strek * 1.9 : strek, strek, lilla);
+        if (!fri) {
+            var biter = _biter;
+            if (hele && (biter == null || !v.likt(_biterI) || _biterUten != naa)) { // regnes ut én gang for hvert utsnitt. Numrene er ikke plassert da, så klokka gjør aldri begge deler i det samme bildet
+                biter = [] as Array<Float>;
+                for (var i = 1; i < n; i++) {
+                    if (i != naa) {
+                        streken(q[i - 1], q[i], r, biter);
+                    }
+                }
+                _biter = biter;
+                _biterI = v;
+                _biterUten = naa;
+            }
+            if (hele && biter != null) {
+                tegnBiter(biter, strek, strek, lilla);
+            }
+            if (naa > 0) { // strekket løperen er på, er tykkere i oversikten
+                biter = [] as Array<Float>;
+                streken(q[naa - 1], q[naa], r, biter);
+                tegnBiter(biter, hele ? strek * 1.9 : strek, strek, lilla);
             }
         }
         if (veien) {
@@ -607,17 +631,27 @@ class Skjerm extends WatchUi.View {
         dc().setPenWidth(1);
         var tall = v.likt(a.utsnitt()) ? a.kart.tall : [] as Array<Array<Number>?>; // numrene hører til det nye utsnittet, og på veien tilbake kan det gamle stå litt til
         var skrift = Skrift.font(Skrift.nummer(b, a.smaatt(v)), true);
+        var d = dc();
+        var kant = b > 300 ? 2 : 1;
+        var midt = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
+        var faa = n <= 20; // med mange poster er tallene små, og fire hjørner er nok til en hvit kant
         for (var i = 0; i < tall.size(); i++) {
             var t = tall[i];
             if (t != null) {
                 var ord = (p.rekke ? i : p.kode[i]).toString();
-                var kant = b > 300 ? 2 : 1;
-                for (var x = -kant; x <= kant; x += kant) {
-                    for (var y = -kant; y <= kant; y += kant) {
-                        skriv(ord, t[0] + x, t[1] + y, skrift, HVIT, Graphics.TEXT_JUSTIFY_CENTER);
-                    }
+                d.setColor(HVIT, Graphics.COLOR_TRANSPARENT);
+                d.drawText(t[0] - kant, t[1] - kant, skrift, ord, midt);
+                d.drawText(t[0] + kant, t[1] - kant, skrift, ord, midt);
+                d.drawText(t[0] - kant, t[1] + kant, skrift, ord, midt);
+                d.drawText(t[0] + kant, t[1] + kant, skrift, ord, midt);
+                if (faa) {
+                    d.drawText(t[0] - kant, t[1], skrift, ord, midt);
+                    d.drawText(t[0] + kant, t[1], skrift, ord, midt);
+                    d.drawText(t[0], t[1] - kant, skrift, ord, midt);
+                    d.drawText(t[0], t[1] + kant, skrift, ord, midt);
                 }
-                skriv(ord, t[0], t[1], skrift, tatt(l, i) ? GRAA : lilla, Graphics.TEXT_JUSTIFY_CENTER);
+                d.setColor(tatt(l, i) ? GRAA : lilla, Graphics.COLOR_TRANSPARENT);
+                d.drawText(t[0], t[1], skrift, ord, midt);
             }
         }
         if (a.skjerm == S_VEI) { // før løperen, så de aldri dekker henne
@@ -803,7 +837,8 @@ class Skjerm extends WatchUi.View {
         bue();
     }
 
-    private function linje(fra as Array<Float>, til as Array<Float>, r as Float, w as Float, strek as Float, farge as Number) as Void {
+    //! Streken fram til en post, lagt til i ut som [x0, y0, x1, y1]. Den slutter ved ringene
+    private function streken(fra as Array<Float>, til as Array<Float>, r as Float, ut as Array<Float>) as Void {
         var dx = til[0] - fra[0];
         var dy = til[1] - fra[1];
         var langt = Math.sqrt(dx * dx + dy * dy).toFloat();
@@ -812,10 +847,21 @@ class Skjerm extends WatchUi.View {
         }
         dx = dx / langt * r;
         dy = dy / langt * r;
+        ut.add(fra[0] + dx);
+        ut.add(fra[1] + dy);
+        ut.add(til[0] - dx);
+        ut.add(til[1] - dy);
+    }
+
+    //! Først en hvit kant under alle, så fargen. Pennen stilles bare to ganger: klokka stopper en app som bruker for lang tid på et bilde
+    private function tegnBiter(q as Array<Float>, w as Float, strek as Float, farge as Number) as Void {
+        var d = dc();
         for (var i = 0; i < 2; i++) {
-            dc().setColor(i == 0 ? HVIT : farge, Graphics.COLOR_TRANSPARENT);
-            dc().setPenWidth((i == 0 ? w + strek * 0.9 : w) + 0.5);
-            dc().drawLine(fra[0] + dx, fra[1] + dy, til[0] - dx, til[1] - dy);
+            d.setColor(i == 0 ? HVIT : farge, Graphics.COLOR_TRANSPARENT);
+            d.setPenWidth((i == 0 ? w + strek * 0.9 : w) + 0.5);
+            for (var j = 0; j < q.size(); j += 4) {
+                d.drawLine(q[j], q[j + 1], q[j + 2], q[j + 3]);
+            }
         }
     }
 

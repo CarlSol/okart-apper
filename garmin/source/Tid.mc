@@ -46,6 +46,11 @@ module Prove {
         return null;
     }
 
+    //! Skal alt tungt gjøres to ganger, for å se om klokka tåler det? Bare i prøveutgaven
+    function dobbelt() as Boolean {
+        return false;
+    }
+
     //! Kommer posisjonen fra et oppdiktet spor? Bare i prøveutgaven
     function lopSelv() as Boolean {
         return false;

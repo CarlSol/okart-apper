@@ -120,6 +120,7 @@ class Klokke {
     private var _henter as Array? = null; // [k, i, da vi spurte]
     private var _forsok as Number = 0;
     private var _igjen as Number = 0; // tidspunktet for neste forsøk
+    private var _hele as Utsnitt? = null; // utsnittet av hele løypa. Det regnes ut én gang, for det spørres om tre ganger for hvert bilde
     private var _strekk as Number = 0; // strekket vi henter ruter til
     private var _oppstart as Boolean = true; // «Se deg for» kommer før start. Fra menyen er den bare til å lese
 
@@ -398,6 +399,7 @@ class Klokke {
         fot = null;
         _rute = null;
         var g = q["g"] as Array;
+        _hele = null;
         _nord = Math.atan2(g[4], -g[9]).toFloat();
         kart.tom();
     }
@@ -426,7 +428,7 @@ class Klokke {
         var b = q["b"] as Array;
         var n = (q["p"] as Array).size();
         if (!spor(0, null)) {
-            while (_strekk < 2 * n) { // først det som synes på strekket, så rundt posten
+            for (var runder = 0; _strekk < 2 * n && runder < 6; runder++) { // først det som synes på strekket, så rundt posten. Bare noen få om gangen, for klokka stopper en app som regner for lenge. Mangler ingenting på dem, henter vi en annen rute imens
                 var i = _strekk / 2 + 1;
                 if (i < n && (pakke as Pakke).rekke) {
                     var v = _strekk % 2 == 0 ? Visning.strekk(q, i, bredde) : Visning.posten(q, i, bredde);
@@ -1896,7 +1898,7 @@ class Klokke {
             if (!herErHele) {
                 her = Visning.rundt(q, Visning.strekk(q, n == INGEN_POST ? p.x.size() - 1 : n, bredde), s[0] * 10.0, s[1] * 10.0);
             } else {
-                var v = Visning.hele(q, bredde);
+                var v = helt(q);
                 her = v;
                 herUte = Regning.avstand(s[0], s[1], v.x / 10.0, v.y / 10.0) > v.radius();
             }
@@ -1932,7 +1934,7 @@ class Klokke {
             v = foersteVisning();
         }
         if (v == V_HELE) {
-            return Visning.hele(q, bredde);
+            return helt(q);
         }
         var i = nesteEllerSist();
         return v == V_POST ? Visning.posten(q, i, bredde) : Visning.strekk(q, i, bredde);
@@ -1941,6 +1943,15 @@ class Klokke {
     //! Vises hele løypa, eller bare strekket?
     function alt() as Boolean {
         return fri() || skjerm == S_SE || skjerm == S_VEI || visning == V_HELE || skjerm == S_HER && herErHele;
+    }
+
+    private function helt(q as Dictionary) as Utsnitt {
+        var v = _hele;
+        if (v == null || v.skjerm != bredde) {
+            v = Visning.hele(q, bredde);
+            _hele = v;
+        }
+        return v;
     }
 
     //! Skal numrene være små?

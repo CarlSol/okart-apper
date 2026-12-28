@@ -128,6 +128,12 @@ module Prove {
         }
     }
 
+    var _dobbelt as Boolean = false;
+
+    function dobbelt() as Boolean {
+        return _dobbelt;
+    }
+
     function tikk(app as Klokke) as Void {
         var p = app.pakke;
         if (p == null) {
@@ -190,6 +196,7 @@ module Prove {
                 _spor = _del;
                 _del = [] as Array<Number>;
                 _pakke = app.klokke().pakke;
+                _dobbelt = data["dobbelt"] == 1;
                 if (data["steder"] instanceof Array) {
                     _steder = data["steder"] as Array<Number>;
                     _kjedeNr = 0;
