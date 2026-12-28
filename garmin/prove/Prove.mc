@@ -85,10 +85,56 @@ module Prove {
         return _spor != null && (_spor as Array).size() > 0;
     }
 
+    // Veien til start og mål fra mange steder, regnet ut av klokka selv med stiene den har hentet. Svarene sammenlignes med nettsidens på PC-en
+    var _steder as Array<Number>? = null; // [stedet i løypa hun skal til, x, y, …] i desimeter
+    var _kjedeNr as Number = 0;
+    var _kjede as Sti? = null;
+    var _runder as Number = 0;
+    var _brukt as Number = 0;
+    var _lengst as Number = 0;
+
+    function kjede(p as Pakke) as Void {
+        var s = _steder as Array<Number>;
+        var k = _kjede;
+        if (k == null) {
+            var stier = Lager.stier(p.id);
+            if (stier == null || _kjedeNr * 3 >= s.size()) {
+                si(stier == null ? "KJEDE UTEN STIER" : "KJEDE FERDIG");
+                _steder = null;
+                return;
+            }
+            var i = s[_kjedeNr * 3];
+            _kjede = new Sti(stier, s[_kjedeNr * 3 + 1] / 10.0, s[_kjedeNr * 3 + 2] / 10.0, p.x[i], p.y[i]);
+            _runder = 0;
+            _brukt = 0;
+            _lengst = 0;
+            return;
+        }
+        var t = System.getTimer();
+        k.steg();
+        t = System.getTimer() - t;
+        _runder++;
+        _brukt += t;
+        _lengst = t > _lengst ? t : _lengst;
+        if (k.ferdig) {
+            var v = k.vei();
+            var ut = "";
+            for (var i = 0; i < v.size(); i++) {
+                ut += " " + (v[i] * 10.0 + 0.5).toNumber();
+            }
+            si("KJEDE " + _kjedeNr + " " + k.lengde.format("%.1f") + " " + (k.lengde < 0.0 || k.fritt() ? 1 : 0) + " " + _runder + " " + _brukt + " " + _lengst + " :" + ut);
+            _kjede = null;
+            _kjedeNr++;
+        }
+    }
+
     function tikk(app as Klokke) as Void {
         var p = app.pakke;
         if (p == null) {
             return;
+        }
+        if (_steder != null && p == _pakke && app.skjerm == S_KLAR) {
+            kjede(p);
         }
         if (p != _pakke) {
             if (!_spurt && app.mangler() == 0) {
@@ -144,6 +190,10 @@ module Prove {
                 _spor = _del;
                 _del = [] as Array<Number>;
                 _pakke = app.klokke().pakke;
+                if (data["steder"] instanceof Array) {
+                    _steder = data["steder"] as Array<Number>;
+                    _kjedeNr = 0;
+                }
                 System.println("spor " + (_spor as Array).size() / 3 + " s, fart " + _fart);
             }
         }
