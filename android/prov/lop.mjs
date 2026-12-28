@@ -1,9 +1,11 @@
 // Løper hele løp med prøveutgaven av O-kart i emulator, utenfra: skjermen av, uten nett, og med appen stoppet midt i. Ser også at et fremmed sted ikke når broen, og tar skjermbilder.
 // node android/prov/lop.mjs <okart-prove.apk> <okart.apk> <mappe til resultatet>
+// Sidene våre er etterlignet. Med EKTE_SIDE=1 brukes de som ligger på nettet, og det skal alltid gjøres før en utgave legges ut.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile, execFileSync } from 'node:child_process';
 import { setTimeout as vent } from 'node:timers/promises';
+import { ro } from './ro.mjs';
 
 const [prove, ekte, ut] = process.argv.slice(2);
 if (!prove || !ekte || !ut) throw new Error('Bruk: lop.mjs <okart-prove.apk> <okart.apk> <mappe>');
@@ -134,16 +136,27 @@ async function start() {
 // ---------- resultatene ----------
 const krav = [];
 const skal = (navn, ok, maalt = '') => { krav.push([navn, !!ok, String(maalt)]); si(`${ok ? 'ja ' : 'NEI'} ${navn}${maalt === '' ? '' : `: ${maalt}`}`); };
-async function del(navn, f, igjen = true) {
+/** Hver del begynner med telefonen og appen i samme stand, så en del som ryker, ikke tar med seg resten. */
+async function frisk() {
+  for (const k of ['cmd statusbar collapse', 'cmd notification set_dnd off', 'cmd uimode night no', 'settings put system font_scale 1.0', 'dumpsys deviceidle unforce', 'cmd media_session volume --stream 3 --set 12']) prov(k);
+  if (prov('settings get global airplane_mode_on') === '1') await nett(true);
+  await skjermPaa();
+  Object.assign(loper, { fart: 1 }); klar(0);
+  prov(`am force-stop ${ID}`);
+  prov(`cd /data/data/${ID}/files && rm -rf tur prove-innlogget prove-hodetelefoner varselvalg`);
+  await vent(1000);
+  sh(`am start -W -n ${ID}/${KODE}.Proveloype`);
+  await til('prøveløypa er åpen', () => jsEller('document.documentElement.dataset.klar'), 60);
+  if (await jsEller(`document.title === 'går'`)) { await js(`document.querySelector('#slutt').click()`); await til('det forrige løpet er slutt', () => jsEller(`document.title === 'slutt'`)); }
+}
+async function del(navn, f, { ny = true, igjen = true } = {}) {
   si(`---------- ${navn}`);
-  try { await f(); } catch (e) {
+  try { if (ny) await frisk(); await f(); } catch (e) {
     fs.writeFileSync(path.join(ut, `feil-${navn.replace(/\W+/g, '-')}.txt`), `${prov(`dumpsys activity exit-info ${ID}`)}\n${prov('logcat -d -v time | tail -3000')}`); // hvorfor, mens telefonen husker det
     // I en ny emulator oppdaterer Google Play-tjenester seg selv, og Android stopper da alle apper med en nettvisning som bruker dem. Skjermen, ikke løpet, er borte
     if (igjen && !pid(ID) && /DEPENDENCY DIED[^]{0,400}com\.google\.android\.gms/.test(prov(`dumpsys activity exit-info ${ID} | head -40`))) {
       si('Google Play-tjenester startet på nytt og tok med seg skjermen. Prøver en gang til.');
-      sh(`am start -W -n ${ID}/${KODE}.Proveloype`);
-      await til('prøveløypa er åpen', () => jsEller('document.documentElement.dataset.klar'), 60);
-      return del(navn, f, false);
+      return del(navn, f, { igjen: false });
     }
     skal(navn, false, e.message.split('\n')[0]); try { bilde(`feil-${navn.replace(/\W+/g, '-')}`); } catch { /* emulatoren svarer ikke */ } console.log(e.stack); }
 }
@@ -160,6 +173,7 @@ prov('dumpsys battery unplug');
 prov('cmd media_session volume --stream 3 --set 12');
 ALARM = Number(/\.\.(\d+)\]/.exec(prov('cmd media_session volume --stream 4 --get'))?.[1]);
 if (NIVAA() >= 37) prov('cmd audio set-enable-hardening throw'); // stum lyd fra bakgrunnen blir en feil vi ser
+await ro(prov, si, NIVAA());
 adb('install', '-r', prove);
 si(`nettvisning: ${prov('dumpsys webviewupdate').match(/Current WebView package.*/)?.[0]}`);
 
@@ -193,7 +207,9 @@ await del('Første gang', async () => {
   skal('løperen ga lov, og siden fikk vite det', true);
   await til('posisjonen er klar', () => jsEller(`!document.querySelector('#start').disabled`), 60);
   bilde('04-klar-til-start');
-});
+}, { ny: false });
+if (!process.env.EKTE_SIDE) prov(`touch /data/data/${ID}/files/prove-side; chmod 644 /data/data/${ID}/files/prove-side`);
+si(`sidene våre: ${process.env.EKTE_SIDE ? 'de ekte' : 'etterlignet'}`);
 
 await del('Broen', async () => {
   await gaaTil(`${VAAR}/bro/prove/?auto`, `['bestått', 'feilet'].includes(document.title)`, 90);
@@ -285,7 +301,7 @@ await del('Fremmede steder', async () => {
   skal('et fremmed sted blir aldri stående i appen', etter.startsWith(VAAR), etter);
 });
 
-await del('Den ekte siden', async () => {
+await del('Sidene våre', async () => {
   await gaaTil(`${VAAR}/inn`, `!!document.querySelector('#f') && document.readyState === 'complete'`, 60);
   await vent(3000);
   bilde('06-innlogging');
@@ -455,6 +471,10 @@ await del('Løp 2, uten nett, og appen stoppes to ganger', async () => {
 
 await del('Spill av og åpne fra fil, i flymodus', async () => {
   const linjer = () => prov(`cat $(ls -t /data/data/${ID}/files/lop/*.spor | head -1)`).split('\n').filter(Boolean).length;
+  await gaaTil(HAV, 'document.documentElement.dataset.klar');
+  await til('resultatet fra et løp er der (det lages i «Løp 2»)', () => jsEller(`document.title === 'slutt'`), 10);
+  await til('siden er lagret på telefonen', () => jsEller(`(async () => (await navigator.serviceWorker.getRegistration('/vis?prove=1'))?.active?.state === 'activated' && (await navigator.serviceWorker.getRegistration('/ruter?prove=1'))?.active?.state === 'activated')()`));
+  await nett(false);
   await js(`document.querySelector('#spill').click()`);
   await til('løpet spilles av', () => jsEller(`document.title === 'spiller'`));
   await vent(4000);

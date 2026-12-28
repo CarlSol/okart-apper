@@ -1,12 +1,24 @@
 # Bygger O-kart-appen for Android, og løper et helt løp i emulator: skjermen av, uten nett, og stoppet midt i. Alt kjøres hos GitHub, og ingen nøkler trengs.
+# Til vanlig bare Android 16, og «Trygg trening» bare når noe den bruker, er endret siden forrige grønne kjøring. Alle utgavene hver natt (natt.yml), og alltid før en utgave legges ut:
+#   gh workflow run okart.yml --ref <gren> -f alle=true -f ekte=true
 # Prøveutgaven ligger som «okart-prove-apk» under kjøringen. Den legges ikke ut noe sted.
 name: okart
 on:
   push:
     paths: ['android/okart/**', 'android/regler/**', 'android/prov/**', 'android/*.kts', 'android/gradle.properties', 'felles/**', '.github/workflows/okart.yml']
   workflow_dispatch:
+    inputs:
+      alle:
+        description: Alle utgavene av Android, og alle prøvene
+        type: boolean
+        default: true
+      ekte:
+        description: Åpne de ekte sidene på nettet i stedet for de etterlignede. Alltid før en utgave legges ut
+        type: boolean
+        default: false
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: okart-${{ github.ref }}
   cancel-in-progress: true
@@ -14,10 +26,24 @@ jobs:
   bygg:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      trygg: ${{ steps.velg.outputs.trygg }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Finner ut hva som må prøves
+        id: velg
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALLE: ${{ inputs.alle }}
+        run: |
+          node --test android/prov/velg.test.mjs
+          # Siden forrige grønne kjøring på grenen, ikke siden forrige push: en rød kjøring skal ikke gjøre at noe aldri blir prøvd
+          SIST=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/okart.yml/runs?branch=$GITHUB_REF_NAME&status=success&per_page=1" -q '.workflow_runs[0].head_sha // ""' || true)
+          if [ "$ALLE" = true ] || [ -z "$SIST" ] || ! git diff --name-only "$SIST" HEAD > "$RUNNER_TEMP/filer"; then echo ALT > "$RUNNER_TEMP/filer"; fi
+          node android/prov/velg.mjs < "$RUNNER_TEMP/filer" | tee -a "$GITHUB_OUTPUT"
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           gradle-version: '9.6.0'
@@ -61,11 +87,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { utgave: '30', navn: '11' }
-          - { utgave: '34', navn: '14' }
-          - { utgave: '36', navn: '16' }
-          - { utgave: '37.2', navn: '17 QPR2 (Pixel 10 Pro)' }
+        include: ${{ fromJSON(inputs.alle && '[{"utgave":"30","navn":"11"},{"utgave":"34","navn":"14"},{"utgave":"36","navn":"16"},{"utgave":"37.2","navn":"17 QPR2 (Pixel 10 Pro)"}]' || '[{"utgave":"36","navn":"16"}]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -80,6 +102,8 @@ jobs:
           UTGAVE: ${{ matrix.utgave }}
         run: bash android/prov/emulator.sh "$UTGAVE"
       - name: Løper
+        env:
+          EKTE_SIDE: ${{ inputs.ekte && '1' || '' }}
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           node --version
@@ -98,10 +122,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { utgave: '34', navn: '14' }
-          - { utgave: '36', navn: '16' }
-          - { utgave: '37.2', navn: '17 QPR2 (Pixel 10 Pro)' }
+        include: ${{ fromJSON(inputs.alle && '[{"utgave":"34","navn":"14"},{"utgave":"36","navn":"16"},{"utgave":"37.2","navn":"17 QPR2 (Pixel 10 Pro)"}]' || '[{"utgave":"36","navn":"16"}]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -127,16 +148,14 @@ jobs:
   trygg:
     name: Trygg trening på Android ${{ matrix.navn }}
     needs: bygg
+    if: needs.bygg.outputs.trygg == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         # Nettvisningen i emulatoren med Android 11 er for gammel til siden, så der kan ingen skrive koden
-        include:
-          - { utgave: '34', navn: '14' }
-          - { utgave: '36', navn: '16' }
-          - { utgave: '37.2', navn: '17 QPR2 (Pixel 10 Pro)' }
+        include: ${{ fromJSON(inputs.alle && '[{"utgave":"34","navn":"14"},{"utgave":"36","navn":"16"},{"utgave":"37.2","navn":"17 QPR2 (Pixel 10 Pro)"}]' || '[{"utgave":"36","navn":"16"}]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { setTimeout as vent } from 'node:timers/promises';
+import { ro } from './ro.mjs';
 
 const [prove, ut] = process.argv.slice(2);
 if (!prove || !ut) throw new Error('Bruk: inn.mjs <okart-prove.apk> <mappe>');
@@ -95,6 +96,7 @@ const versjon = `Android ${sh('getprop ro.build.version.release')}, nivå ${sh('
 si(versjon);
 prov('settings put system screen_off_timeout 600000');
 prov(`echo 'chrome --disable-fre --no-first-run --no-default-browser-check --disable-features=Translate' > /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome`); // Chrome skal ikke spørre om vilkårene sine i prøven
+await ro(prov, si, Number(sh('getprop ro.build.version.sdk')));
 adb('install', '-r', '-g', prove);
 for (let i = 0; i < 60 && !/1 received|1 packets received/.test(prov('ping -c 1 -W 2 omap.stromberg.no')) && !/Active default network: \d/.test(prov('dumpsys connectivity')); i++) await vent(2000);
 sh(`am start -W -n ${ID}/${KLASSE}`);

@@ -1,0 +1,26 @@
+# Prøver Android-appen på alle utgavene hver natt, når noe er endret siden sist. Til vanlig kjøres bare Android 16.
+# GitHub kjører planlagte jobber bare fra main. Denne starter kjøringen på grenen appen bygges på, og gjør ikke noe annet.
+name: natt
+on:
+  schedule:
+    - cron: '17 1 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+jobs:
+  alle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      GREN: android-inn
+    steps:
+      - name: Starter alle utgavene når noe er nytt
+        run: |
+          NAA=$(gh api "repos/$GH_REPO/commits/$GREN" -q .sha)
+          SIST=$(gh api "repos/$GH_REPO/actions/workflows/okart.yml/runs?branch=$GREN&event=workflow_dispatch&status=success&per_page=1" -q '.workflow_runs[0].head_sha // ""')
+          if [ "$NAA" = "$SIST" ]; then echo "Ingenting er endret siden den siste grønne kjøringen av alle utgavene."; exit 0; fi
+          gh workflow run okart.yml --ref "$GREN" -f alle=true -f ekte=false
+          echo "Startet alle utgavene på $GREN."
