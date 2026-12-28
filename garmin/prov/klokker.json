@@ -1,0 +1,15 @@
+{
+  "fr165": {"regner": 240000, "skjerm": 390, "minne": 786432},
+  "fr165m": {"regner": 240000, "skjerm": 390, "minne": 786432},
+  "fr255": {"regner": 120000, "skjerm": 260, "minne": 524288},
+  "fr255m": {"regner": 240000, "skjerm": 260, "minne": 786432},
+  "fr255s": {"regner": 120000, "skjerm": 218, "minne": 524288},
+  "fr255sm": {"regner": 240000, "skjerm": 218, "minne": 786432},
+  "fr265": {"regner": 240000, "skjerm": 416, "minne": 786432},
+  "fr265s": {"regner": 240000, "skjerm": 360, "minne": 786432},
+  "fr57042mm": {"regner": 240000, "skjerm": 390, "minne": 786432},
+  "fr57047mm": {"regner": 240000, "skjerm": 454, "minne": 786432},
+  "fr955": {"regner": 240000, "skjerm": 260, "minne": 786432},
+  "fr965": {"regner": 240000, "skjerm": 454, "minne": 786432},
+  "fr970": {"regner": 240000, "skjerm": 454, "minne": 786432}
+}

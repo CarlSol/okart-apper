@@ -49,6 +49,21 @@ class Utsnitt {
         return [(m + dx * _co + dy * _si).toFloat(), (m - dx * _si + dy * _co).toFloat()] as Array<Float>;
     }
 
+    //! Punktene [x, y, …] i meter som punkter på skjermen, lagt til i ut. Uten en ny liste for hvert punkt, for en løype kan ha 200
+    function linjen(k as Array<Float>, ut as Array<Float>) as Void {
+        var m = skjerm / 2.0;
+        var c = _co * skala;
+        var s = _si * skala;
+        var x0 = x / 10.0;
+        var y0 = y / 10.0;
+        for (var j = 0; j < k.size(); j += 2) {
+            var dx = k[j] - x0;
+            var dy = k[j + 1] - y0;
+            ut.add(m + dx * c + dy * s);
+            ut.add(m - dx * s + dy * c);
+        }
+    }
+
     //! Fra skjermpunkter regnet fra midten til desimeter i pakken: det motsatte av punkt()
     function sted(sx as Numeric, sy as Numeric) as Array<Float> {
         return [(x + (sx * _co - sy * _si) / skala * 10.0).toFloat(), (y + (sx * _si + sy * _co) / skala * 10.0).toFloat()] as Array<Float>;

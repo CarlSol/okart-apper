@@ -5,6 +5,8 @@ import Toybox.System;
 import Toybox.Timer;
 import Toybox.WatchUi;
 
+const MEST_NAERE = 30; // så mange biter av streken ser vi etter når et nummer skal plasseres. Er det flere, er det trangt uansett
+
 // Kartet bak løypa. Det tegnes én gang for hvert utsnitt i et lerret like stort som skjermen, med noen ruter om gangen: da trengs det bare plass til skjermen og én rute, og appen svarer mens kartet tegnes.
 // Når løperen flytter på kartet, er det to lerreter: det gamle står på skjermen, flyttet eller forstørret, til det nye er ferdig. Da svarer kartet med en gang, og skjermen blir aldri svart.
 class Kart {
@@ -175,10 +177,13 @@ class Kart {
             }
             WatchUi.requestUpdate();
         } else if (_nr < tall.size()) {
-            var mange = (_app.pakke as Pakke).knekker ? 1 : 3; // med knekte streker er det mer å se etter for hvert nummer
+            var mange = tall.size() > 20 || (_app.pakke as Pakke).knekker ? 1 : 3; // med mange poster eller knekte streker er det mer å se etter for hvert nummer
             for (var n = 0; n < mange && _nr < tall.size(); _nr++) {
                 if (_app.visesNummer(_nr, v)) {
                     tall[_nr] = plasser(v, _nr);
+                    if (Prove.dobbelt()) {
+                        tall[_nr] = plasser(v, _nr);
+                    }
                     n++;
                 } else {
                     tall[_nr] = null;
@@ -246,13 +251,13 @@ class Kart {
         return v;
     }
 
-    //! Går streken fra a til c gjennom et nummer med midten i (x, y)?
-    private function dekker(x as Float, y as Float, w as Float, h as Float, a as Array<Float>, c as Array<Float>) as Boolean {
-        var ex = c[0] - a[0];
-        var ey = c[1] - a[1];
+    //! Går streken gjennom et nummer med midten i (x, y)?
+    private function dekker(x as Float, y as Float, w as Float, h as Float, q as Array<Float>) as Boolean {
+        var ex = q[2] - q[0];
+        var ey = q[3] - q[1];
         var l2 = ex * ex + ey * ey;
-        var f = l2 > 0.0 ? ((x - a[0]) * ex + (y - a[1]) * ey) / l2 : 0.0;
-        return f > 0.0 && f < 1.0 && (a[0] + f * ex - x).abs() < w && (a[1] + f * ey - y).abs() < h;
+        var f = l2 > 0.0 ? ((x - q[0]) * ex + (y - q[1]) * ey) / l2 : 0.0;
+        return f > 0.0 && f < 1.0 && (q[0] + f * ex - x).abs() < w && (q[1] + f * ey - y).abs() < h;
     }
 
     //! Nummeret der det dekker minst: ikke oppå en annen ring, streken eller et annet nummer
@@ -271,15 +276,40 @@ class Kart {
         for (var k = 0; k < n; k++) {
             punkter.add(v.punkt(p.x[k] * 10.0, p.y[k] * 10.0));
         }
-        var knekk = new [n] as Array<Array<Array<Float>>?>;
-        for (var k = 1; k < n && p.knekker; k++) {
-            var kn = p.knekk[k];
-            if (kn != null && (hele || k == i || k == i + 1)) {
-                var til = [] as Array<Array<Float>>;
-                for (var m = 0; m < kn.size(); m += 2) {
-                    til.add(v.punkt(kn[m] * 10.0, kn[m + 1] * 10.0));
+        // Bare det som er så nær at nummeret kan havne oppå det, er med videre. Forerunner 255 stopper en app etter 120 000 små utregninger, halvparten av de andre klokkene
+        var langt = ring + s * 0.7 + 2.0 * w + 2.0 * h;
+        var x0 = c[0] - langt;
+        var x1 = c[0] + langt;
+        var y0 = c[1] - langt;
+        var y1 = c[1] + langt;
+        var ringer = [] as Array<Number>;
+        for (var k = 0; k < n; k++) {
+            var q = punkter[k];
+            if (q[0] > x0 && q[0] < x1 && q[1] > y0 && q[1] < y1) {
+                ringer.add(k);
+            }
+        }
+        var naere = [] as Array<Array<Float>>; // bitene av streken: [x0, y0, x1, y1]
+        for (var k = 1; k < n && p.rekke; k++) {
+            if (hele || k == i || k == i + 1) {
+                var bit = [punkter[k - 1][0], punkter[k - 1][1]] as Array<Float>;
+                var kn = p.knekk[k];
+                if (kn != null) {
+                    v.linjen(kn, bit);
                 }
-                knekk[k] = til;
+                bit.add(punkter[k][0]);
+                bit.add(punkter[k][1]);
+                var ax = bit[0];
+                var ay = bit[1];
+                for (var m = 2; m < bit.size() && naere.size() < MEST_NAERE; m += 2) {
+                    var bx = bit[m];
+                    var by = bit[m + 1];
+                    if ((ax > x0 || bx > x0) && (ax < x1 || bx < x1) && (ay > y0 || by > y0) && (ay < y1 || by < y1)) {
+                        naere.add([ax, ay, bx, by] as Array<Float>);
+                    }
+                    ax = bx;
+                    ay = by;
+                }
             }
         }
         var best = 1000000.0;
@@ -296,7 +326,8 @@ class Kart {
             if (y - h < b * 0.125 || y + h > b * 0.875 || (x - b / 2.0).abs() + w > Skrift.smalest(b, y - h, y + h) / 2.0) {
                 pris += 20.0;
             }
-            for (var j = 0; j < n && pris < best; j++) {
+            for (var o = 0; o < ringer.size() && pris < best; o++) {
+                var j = ringer[o];
                 var dx = (punkter[j][0] - x).abs() - w;
                 var dy = (punkter[j][1] - y).abs() - h;
                 dx = dx > 0.0 ? dx : 0.0;
@@ -308,15 +339,9 @@ class Kart {
                 if (t != null && (t[0] - x).abs() < 2 * w && (t[1] - y).abs() < 2 * h) {
                     pris += 10.0;
                 }
-                if (p.rekke && j > 0 && (hele || j == i || j == i + 1)) { // streken: ligger den nærmere midten enn hjørnet av nummeret?
-                    var kn = knekk[j];
-                    var fra = punkter[j - 1];
-                    for (var m = 0; kn != null && m < kn.size() && pris < best; m++) {
-                        pris += dekker(x, y, w, h, fra, kn[m]) ? 4.0 : 0.0;
-                        fra = kn[m];
-                    }
-                    pris += dekker(x, y, w, h, fra, punkter[j]) ? 4.0 : 0.0;
-                }
+            }
+            for (var j = 0; j < naere.size() && pris < best; j++) {
+                pris += dekker(x, y, w, h, naere[j]) ? 4.0 : 0.0;
             }
             if (pris < best) {
                 best = pris;

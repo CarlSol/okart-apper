@@ -128,6 +128,28 @@ module Prove {
         }
     }
 
+    //! Gjør det samme mange ganger i ett drag, til klokka stopper appen. Det siste tallet i loggen sier hva én gang koster: grensen i prov/klokker.json delt på tallet
+    function maal(hva as String, k as Klokke) as Void {
+        var d = k.d as Dictionary;
+        var p = k.pakke as Pakke;
+        for (var i = 1; i < 100000; i++) {
+            if (hva.equals("sjekk")) {
+                Pakke.sjekk(d);
+            } else if (hva.equals("strekk")) {
+                Visning.strekk(d, 3, 218);
+            } else if (hva.equals("luft")) {
+                Tider.luft(p, 0, p.slag.size() - 1);
+            }
+            System.println("MAAL " + hva + " " + i);
+        }
+    }
+
+    var _dobbelt as Boolean = false;
+
+    function dobbelt() as Boolean {
+        return _dobbelt;
+    }
+
     function tikk(app as Klokke) as Void {
         var p = app.pakke;
         if (p == null) {
@@ -190,6 +212,10 @@ module Prove {
                 _spor = _del;
                 _del = [] as Array<Number>;
                 _pakke = app.klokke().pakke;
+                _dobbelt = data["dobbelt"] == 1;
+                if (data["maal"] instanceof String) {
+                    maal(data["maal"] as String, app.klokke());
+                }
                 if (data["steder"] instanceof Array) {
                     _steder = data["steder"] as Array<Number>;
                     _kjedeNr = 0;
