@@ -73,7 +73,7 @@ final class Signal {
         let spilt = g.spiller.map { $0.isPlaying || $0.currentTime > 0 || hvorfor == "tid" } ?? false, volum = volumet, sek = -g.fra.timeIntervalSinceNow
         g.spiller?.stop()
         try? okt.setActive(false, options: .notifyOthersOnDeactivation)
-        Krok.logg("\(g.igjen ? "igjen" : "signal") \(g.navn) spilt=\(spilt && g.lov ? 1 : 0) volum=\(volum) sek=\(String(format: "%.1f", sek)) slutt=\(hvorfor)")
+        Krok.logg("\(g.igjen ? "igjen" : "signal") \(g.navn) spilt=\(spilt && g.lov ? 1 : 0) volum=\(volum) varer=\(String(format: "%.1f", (g.spiller?.duration ?? 99) * Double(g.v.runder))) sek=\(String(format: "%.1f", sek)) slutt=\(hvorfor)")
         if hvorfor == "nytt" { return } // et nytt varsel tar over med en gang
         let alle = venter
         venter = []
