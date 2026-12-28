@@ -40,18 +40,28 @@ Bare i filen til klokker:
 En app skal overse felter den ikke kjenner.
 
 ## Stier og farlige steder: «Finn start eller mål»
-**Garmin-appen kan dette. Nettsiden lager det ikke ennå.** Har løypa stier, er `veier` 1 i pakken. Da henter klokka to svar til, etter kartet:
+**Garmin-appen kan dette. Nettsiden lager det ikke ennå.** Har løypa stier, og kan klokka bruke dem, er `veier` 2 i pakken. Da henter klokka to svar til, etter kartet:
 
 | Adresse | Svar |
 |---|---|
 | `/k/s/<bill>/sti` | `sti`, som JSON |
 | `/k/s/<bill>/fare` | `fare`, som JSON |
 
+**`veier` skal aldri være 1.** Garmin-utgave 4 henter stiene når tallet er 1, og den har en feil: er stien nærmere enn 12 meter, kan den vise en strek over et gjerde, vann eller en farlig vei. Den bryr seg bare om nøyaktig 1, så med 2 viser den luftlinje, som før.
+
 `<bill>` er den samme som for kartrutene. Mangler det ene eller det andre, eller er det ødelagt, viser klokka bare retningen og luftlinja. Eldre pakker virker som før.
 
 **Hvert svar kan være på høyst 12 000 byte. Det gjelder også selve løypa.** Klokka har et tak: i simulatoren tok Forerunner 265 imot 14 kB og avviste 18 kB. En løype som er for stor, kommer ikke fram i det hele tatt. Derfor ligger stiene aldri i pakken.
 
-Klokka finner den korteste veien langs stiene. Fra løperen til stien, og fra stien til målet, går den rett, og bare over frie ruter. Er stien nærmere enn 12 meter, regner klokka med at løperen er på den. Den sier alltid «etter kartet», og «Samme vei tilbake» står ved siden av når hun skal til start.
+Klokka finner den korteste veien langs stiene. Fra løperen til stien, og fra stien til målet, går den rett, og bare over frie ruter. Er stien nærmere enn 12 meter, regner klokka med at løperen kan være på den, for GPS-en bommer. Er det ikke fritt bort til den, tegner klokka ingen strek dit, og sier «Det kan være gjerde, vei eller vann imellom». En sti det er fritt til, og som ikke er mer enn 12 meter lenger unna, blir valgt først. Den sier alltid «etter kartet», og «Samme vei tilbake» står ved siden av når hun skal til start.
+
+### Hvilke klokker får stiene
+Klokka ber om et tall med `POST /k/ny` og `{ "slag": "kart", "sti": 1 }`. `sti` er utgaven av stisøket i appen. 1 er den første som er trygg.
+
+- Er `sti` et helt tall fra 1 og opp, får klokka `veier: 2` og de to svarene.
+- Mangler det, eller er det noe annet, får klokka løypa uten `veier`, og `/k/s/…` svarer 404. Det gjelder Garmin-utgave 4 og eldre. Et rart tall skal ikke gi feil.
+- Vet ikke tjeneren utgaven lenger, skal den regne med en gammel klokke.
+- Finner vi en ny feil i søket, øker klokka tallet, og siden krever det nye.
 
 ### `sti`
 | Felt | Hva |

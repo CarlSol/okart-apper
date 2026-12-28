@@ -58,7 +58,7 @@ Klokka viser den samme veien tilbake som løperen kom: til siste post, til det s
 ### Finn start eller mål
 For den som bryter, og vil slippe den lange veien tilbake i sporet. Klokka viser retningen og luftlinja, som prikker på kartet, og sporet i blått. **Luftlinja er ikke en vei.** Klokka vet ikke hvor stup og vann er, så løperen velger veien selv.
 
-Har løypa stier (`veier` i `felles/pakke/format.md`), leter klokka etter den korteste veien på dem. Da kan løperen velge mellom «Stien på kartet», «Samme vei tilbake» og «Bare luftlinja». Stien er en rød strek, og klokka sier fra når løperen er utenfor den. Veien er etter kartet, og kartet kan ta feil. Klokka foreslår aldri å gå rett over noe som er sperret for å komme til en sti.
+Har løypa stier (`veier: 2` i `felles/pakke/format.md`), leter klokka etter den korteste veien på dem. Da kan løperen velge mellom «Stien på kartet», «Samme vei tilbake» og «Bare luftlinja». Stien er en rød strek, og klokka sier fra når løperen er utenfor den. Veien er etter kartet, og kartet kan ta feil. Klokka foreslår aldri å gå rett over noe som er sperret for å komme til en sti.
 
 Den som lager løypa, kan slå av «Se på kartet» og «Her er jeg» (`se` og `her` i `felles/pakke/format.md`). «Vis veien tilbake» kan aldri slås av.
 

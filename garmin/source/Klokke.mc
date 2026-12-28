@@ -11,6 +11,8 @@ import Toybox.WatchUi;
 // Hele appen uten skjermen: hvor løperen er i appen, hva knappene gjør, hentingen og løpet. Skjerm.mc tegner det som står her.
 // Rekkefølgen og ordene er de samme som i prøveklokka på siden.
 
+const STIUTGAVE = 1; // utgaven av stisøket. Øk den når søket får en rettelse som gjør at eldre klokker ikke bør få stier, se felles/pakke/format.md
+
 //! Skjermene
 enum {
     S_MENY = 1,
@@ -157,6 +159,7 @@ class Klokke {
     private var _rute as Rute? = null; // veien på stiene, når løperen følger den
     private var _funnet as Rute? = null; // og den klokka foreslår
     private var _leter as Sti? = null;
+    private var _fritt as Boolean = true; // er det fritt bort til stien klokka foreslår, og fra den til målet?
     private var _stiHentes as Number = -1; // den av Lager.STIER som er på vei hit
     private var _stiForsok as Number = 0;
     private var _leterEtter as Number = MOT_START;
@@ -252,7 +255,7 @@ class Klokke {
     // ---------- hente løypa ----------
     function hentTall() as Void {
         gaa(S_VENTER);
-        Communications.makeWebRequest(TJENER + "/k/ny", {"slag" => "kart"}, {
+        Communications.makeWebRequest(TJENER + "/k/ny", {"slag" => "kart", "sti" => STIUTGAVE}, {
             :method => Communications.HTTP_REQUEST_METHOD_POST,
             :headers => {"Content-Type" => Communications.REQUEST_CONTENT_TYPE_JSON},
             :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
@@ -501,10 +504,10 @@ class Klokke {
         WatchUi.requestUpdate();
     }
 
-    //! Etter kartet: stiene til «Finn start eller mål», når løypa har dem (veier er 1). Kommer de ikke, sier klokka ingenting om det, for alt annet virker
+    //! Etter kartet: stiene til «Finn start eller mål», når løypa har dem (veier er 2). Kommer de ikke, sier klokka ingenting om det, for alt annet virker
     private function hentStier() as Void {
         var q = d;
-        if (q == null || q["veier"] != 1 || mangler() > 0 || _stiHentes >= 0 || _stiForsok > 3 || iGang()) {
+        if (q == null || q["veier"] != 2 || mangler() > 0 || _stiHentes >= 0 || _stiForsok > 3 || iGang()) {
             return;
         }
         var i = Lager.manglerStier(q["id"] as String);
@@ -963,7 +966,7 @@ class Klokke {
         } else if (hva == :spor_finn) {
             finnVei(n);
         } else if (hva == :spor_sti) {
-            sporOm("Følge stien?", "Veien er etter kartet, og kartet kan ta feil. Se opp for stup, vann og private tomter." + (iGang() ? " Resultatet viser at du fikk hjelp." : ""), :finn_sti, n, 0);
+            sporOm("Følge stien?", (_fritt ? "Veien er etter kartet, og kartet kan ta feil. Se opp for stup, vann og private tomter." : "Det kan være gjerde, vei eller vann imellom deg og stien, eller helt til slutt. Velg vei selv der.") + (iGang() ? " Resultatet viser at du fikk hjelp." : ""), :finn_sti, n, 0);
         } else if (hva == :finn_sti) {
             if (fot != null) {
                 (fot as Fotspor).finn(n);
@@ -1174,6 +1177,7 @@ class Klokke {
             return;
         }
         _funnet = new Rute(l.vei());
+        _fritt = l.fritt();
         gaa(S_VEIER);
     }
 

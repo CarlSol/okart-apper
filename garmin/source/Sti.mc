@@ -5,7 +5,7 @@ import Toybox.Lang;
 //
 // Klokka stopper en app som regner for lenge om gangen. Derfor tar søket noen kryss om gangen (steg), og er ferdig etter noen få runder.
 
-const STI_NAER = 12.0; // så nær en sti er løperen på den. Mer enn dette, og veien bort til den må være fri
+const STI_NAER = 12.0; // så nær en sti kan løperen være på den, for GPS-en bommer. Lenger unna må det være fritt bort til den
 const STI_LANGT = 150.0; // lenger enn dette går klokka aldri rett fram til en sti
 const STI_UENDELIG = 1000000.0;
 
@@ -66,6 +66,8 @@ class Inn {
     var x as Float = 0.0;
     var y as Float = 0.0;
     var bort as Float = STI_LANGT; // meter rett bort dit
+    var fri as Boolean = true; // er det trygt å gå rett bort dit? Ellers kan det være et gjerde, vann eller en vei imellom
+    var teller as Float = STI_LANGT; // så langt det teller når to stier sammenlignes: en det ikke er fritt til, må være mye nærmere
 
     function initialize() {
     }
@@ -210,7 +212,15 @@ class Sti {
             var cx = ax + t * (bx - ax);
             var cy = ay + t * (by - ay);
             var d = Regning.avstand(x, y, cx, cy);
-            if (d < svar.bort && (d <= STI_NAER || _fare.fri(x, y, cx, cy))) {
+            if (d < svar.teller) {
+                var fri = _fare.fri(x, y, cx, cy);
+                var teller = fri ? d : d + STI_NAER;
+                if (!fri && d > STI_NAER || teller >= svar.teller) {
+                    m += l;
+                    continue;
+                }
+                svar.fri = fri;
+                svar.teller = teller;
                 svar.sti = i;
                 svar.langs = m + t * l;
                 svar.x = cx;
@@ -264,13 +274,20 @@ class Sti {
         }
     }
 
+    //! Er det fritt fra løperen bort til stien, og fra stien til stedet? Er det ikke det, må hun få vite det
+    function fritt() as Boolean {
+        return _a.fri && _z.fri;
+    }
+
     //! Veien fra stedet til løperen, som [x, y, x, y, …]. Tom når det ikke finnes noen
     function vei() as Array<Float> {
         var ut = [] as Array<Float>;
         if (lengde < 0.0) {
             return ut;
         }
-        legg(ut, _mot[0], _mot[1]);
+        if (_z.fri) { // aldri en strek over noe som er sperret
+            legg(ut, _mot[0], _mot[1]);
+        }
         var i = _z.sti;
         legg(ut, _z.x, _z.y);
         if (samme() + _z.bort <= lengde + 0.1) {
@@ -289,7 +306,9 @@ class Sti {
             del(ut, a, _e[a][0] == k ? 0.0 : _meter[a], _a.langs);
         }
         legg(ut, _a.x, _a.y);
-        legg(ut, _fra[0], _fra[1]);
+        if (_a.fri) {
+            legg(ut, _fra[0], _fra[1]);
+        }
         return ut;
     }
 

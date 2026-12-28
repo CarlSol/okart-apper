@@ -6,7 +6,7 @@ const STEG = 100_000; // høyst så mange små utregninger om gangen. Klokka sto
 function fare(b, h, sperr = () => false) { const rad = Math.ceil(b / 24), r = Array(rad * h).fill(0); for (let j = 0; j < h; j++) for (let i = 0; i < b; i++) if (sperr(i * 10 + 5, j * 10 + 5)) r[j * rad + (i / 24 | 0)] |= 1 << i % 24; return { c: 100, x: 0, y: 0, b, h, r }; }
 const dm = a => a.map(v => Math.round(v * 10));
 /** Finner veien, og svarer med lengden, punktene fra stedet til løperen, og hva det kostet. */
-function finn(d, fra, til) { M.steg(); const inn = M.inn(d); assert.equal(M.kall('Sti', 'finnes', inn), true); const S = M.ny('Sti', inn, ...[...fra, ...til].map(M.F)); let mest = M.steg(), runder = 0; while (!M.hent(S, 'ferdig')) { M.kall(S, 'steg'); mest = Math.max(mest, M.steg()); runder++; } const v = M.kall(S, 'vei'); mest = Math.max(mest, M.steg()); return { m: M.hent(S, 'lengde'), vei: Array.from({ length: v.length / 2 }, (_, i) => [v[2 * i], v[2 * i + 1]]), mest, runder }; }
+function finn(d, fra, til) { M.steg(); const inn = M.inn(d); assert.equal(M.kall('Sti', 'finnes', inn), true); const S = M.ny('Sti', inn, ...[...fra, ...til].map(M.F)); let mest = M.steg(), runder = 0; while (!M.hent(S, 'ferdig')) { M.kall(S, 'steg'); mest = Math.max(mest, M.steg()); runder++; } const fritt = M.kall(S, 'fritt'), v = M.kall(S, 'vei'); mest = Math.max(mest, M.steg()); return { m: M.hent(S, 'lengde'), vei: Array.from({ length: v.length / 2 }, (_, i) => [v[2 * i], v[2 * i + 1]]), mest, runder, fritt }; }
 const langs = v => v.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - v[i][0], p[1] - v[i][1]), 0);
 // en rundløype på 640 m som ender nær start, og en sti på 50 m rett ned dit
 const RUNDT = { sti: { k: dm([100, 100, 300, 100, 300, 260, 100, 150]), e: [[0, 1], [1, 2], [2, 3, ...dm([140, 260])], [3, 0]] }, fare: fare(60, 60) };
@@ -32,4 +32,10 @@ test('det største nettet formatet tillater, er den korteste veien og tar ikke f
 test('mens løperen følger stien: meter igjen, hvor pila peker, og når hun er utenfor', () => {
   const r = finn(RUNDT, [300, 200], [100, 100]), R = M.ny('Rute', M.liste('Float', r.vei.flat().map(M.F))), naa = (x, y) => { M.kall(R, 'naa', M.F(x), M.F(y)); return [M.hent(R, 'igjen'), M.hent(R, 'borte')]; };
   assert.ok(Math.abs(naa(300, 200)[0] - 300) < 1); const [igjen, borte] = naa(200, 104); assert.ok(Math.abs(igjen - 100) < 1 && Math.abs(borte - 4) < .1); const [x, y] = M.kall(R, 'sikte', M.F(25)); assert.ok(Math.abs(x - 179) < 1 && Math.abs(y - 100) < .1, `${x} ${y}`); assert.ok(naa(200, 160)[1] > 55); assert.deepEqual(M.kall(R, 'sikte', M.F(25)), [200, 100]); // langt borte: pila peker inn på stien
+});
+test('de siste 12 meterne: ingen strek over et gjerde, og løperen får vite det', () => {
+  const gjerde = { ...RUNDT, fare: fare(60, 60, (x, y) => y > 100 && y < 110) }; // rett ved siden av stien på y = 100
+  const r = finn(gjerde, [200, 111], [120, 100]); assert.equal(r.fritt, false); assert.deepEqual(r.vei.at(-1), [200, 100]); // veien begynner på stien, og ikke der hun står
+  const fri = finn(RUNDT, [200, 111], [120, 100]); assert.equal(fri.fritt, true); assert.deepEqual(fri.vei.at(-1), [200, 111]);
+  const to = { sti: { k: dm([0, 100, 300, 100, 0, 125, 300, 125, 320, 112]), e: [[0, 1], [2, 3], [1, 4], [3, 4]] }, fare: fare(60, 60, (x, y) => y > 100 && y < 110) }, q = finn(to, [150, 111], [320, 112]); assert.equal(q.fritt, true); assert.equal(q.vei.at(-2)[1], 125); // stien på den frie siden, 14 m unna, og ikke den 11 m unna bak gjerdet
 });
