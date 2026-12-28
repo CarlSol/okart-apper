@@ -426,7 +426,7 @@ class Klokke {
         var b = q["b"] as Array;
         var n = (q["p"] as Array).size();
         if (!spor(0, null)) {
-            while (_strekk < 2 * n) { // først det som synes på strekket, så rundt posten
+            for (var runder = 0; _strekk < 2 * n && runder < 6; runder++) { // først det som synes på strekket, så rundt posten. Bare noen få om gangen, for klokka stopper en app som regner for lenge. Mangler ingenting på dem, henter vi en annen rute imens
                 var i = _strekk / 2 + 1;
                 if (i < n && (pakke as Pakke).rekke) {
                     var v = _strekk % 2 == 0 ? Visning.strekk(q, i, bredde) : Visning.posten(q, i, bredde);

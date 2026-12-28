@@ -656,7 +656,7 @@ class Skjerm extends WatchUi.View {
             vedKnappene(a.skjerm == S_SE ? a.seMaate : 0, a.skjerm == S_SE);
         }
         if (v.vinkel != 0.0) {
-            nord(v, r, felt, naa > 0 ? q[naa] : null, naa > 0 ? q[naa - 1] : null);
+            nord(v, r, felt, naa > 0 ? q[naa] : null, naa > 0 ? q[naa - 1] : null, tall);
         }
     }
 
@@ -899,7 +899,7 @@ class Skjerm extends WatchUi.View {
     }
 
     //! En N i kanten, i den retningen nord er
-    private function nord(v as Utsnitt, r as Float, felt as Float, oppe as Array<Float>?, nede as Array<Float>?) as Void {
+    private function nord(v as Utsnitt, r as Float, felt as Float, oppe as Array<Float>?, nede as Array<Float>?, tall as Array<Array<Number>?>) as Void {
         var b = _b;
         var m = b / 2.0;
         var a = -v.vinkel - Math.PI / 2;
@@ -911,7 +911,15 @@ class Skjerm extends WatchUi.View {
             var c = y < m ? oppe : nede; // posten er ikke midt på når streken knekker
             var cx = c == null ? m : c[0];
             if ((x - cx).abs() < r + b * 0.05) { // aldri oppå ringen
-                x = cx + (x < cx ? -1 : 1) * (r + b * 0.05);
+                var side = x < cx ? -1 : 1;
+                for (var i = 0; i < tall.size(); i++) { // og aldri oppå nummeret: da på den andre siden
+                    var t = tall[i];
+                    if (t != null && (t[1] - y).abs() < b * 0.08 && (t[0] - cx) * side > 0 && (t[0] - cx).abs() < r + b * 0.14) {
+                        side = -side;
+                        break;
+                    }
+                }
+                x = cx + side * (r + b * 0.05);
             }
         }
         dc().setColor(BLAA, Graphics.COLOR_TRANSPARENT);
