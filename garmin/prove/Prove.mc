@@ -11,13 +11,18 @@ import Toybox.Time;
 const TJENER = "http://127.0.0.1:9141";
 
 (:prove)
+const HENGER = 500; // tikk() kommer hvert tidels sekund. Går det lenger enn dette, henger PC-en
+
+(:prove)
 module Tid {
     var _fart as Number = 1;
     var _ekte as Number = 0;
     var _regnet as Number = System.getTimer();
 
+    //! Mens løperen er oppdiktet, står tiden stille når PC-en henger. Ellers hopper løperen over steder, og en post kan bli borte uten at appen gjør noe galt
     function ms() as Number {
-        return _regnet + (System.getTimer() - (_ekte == 0 ? _regnet : _ekte)) * _fart;
+        var gikk = System.getTimer() - (_ekte == 0 ? _regnet : _ekte);
+        return _regnet + (gikk > HENGER && Prove.lopSelv() ? HENGER : gikk) * _fart;
     }
 
     function epoke() as Number {
