@@ -32,6 +32,7 @@
     {"fil": "apple/Okart/App/Assets.xcassets/AppIcon.appiconset/ikon.png", "sha256": "4cf98f00645a0ef82046eab59d3b0bec77ea4abbf488fb6dfc75a32246a260d7", "hva": "Det samme ikonet som i måleappen"},
     {"fil": "felles/pakke/eksempler/knekk-kart.okk", "sha256": "b1f9be01cc5d4ac84778de746ae355506f4a62a2a304addd746496af81469f43", "hva": "Oppdiktet løype med knekte streker, til Garmin. Kart og sted er oppdiktet. Teksten og bildene er sett på"},
     {"fil": "felles/pakke/eksempler/knekk-apple.okk", "sha256": "6bb82a5bbaa1e06c80f91e1f75e4189740a25ff98895be9772376cf201827e60", "hva": "Den samme løypa til Apple Watch. Kart og sted er oppdiktet. Teksten og bildene er sett på"},
+    {"fil": "felles/pakke/eksempler/poeng60-apple.okk", "sha256": "68dbf70217f6b63ebcf708a769494a5efc4d5c342396f442c28d24f7ec4b500b", "hva": "Oppdiktet postplukk med 60 poster og poeng, til Apple Watch. Kart og sted er oppdiktet. Teksten og bildene er sett på"},
     {"fil": "felles/pakke/eksempler/poeng-kart.okk", "sha256": "b96fae6de3d0a0389824b9ef8a92a24ff2e19017cbc6ca8c44ad435fdb009b66", "hva": "Oppdiktet postplukk med poeng, til Garmin. Kart og sted er oppdiktet. Teksten og bildene er sett på"},
     {"fil": "felles/pakke/eksempler/poeng-apple.okk", "sha256": "1231d0c0e316882583c3449fdf445a4a2442e9c4e44838b6f4c437fab5d6adef", "hva": "Det samme postplukket til Apple Watch. Kart og sted er oppdiktet. Teksten og bildene er sett på"}
   ]
