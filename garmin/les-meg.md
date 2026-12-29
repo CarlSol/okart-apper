@@ -1,6 +1,6 @@
 # Garmin
 
-Klokkeappen til O-kart: hent en løype med fire sifre, løp den uten postskjermer, og få varsel ved hver post. **Den er løpt med i skogen én gang, 26. desember 2026.** Det som er nytt siden da, er bare prøvd i Garmins simulator. Den ligger ikke i butikken.
+Klokkeappen til O-kart: hent en løype med fire sifre, løp den uten postskjermer, og få varsel ved hver post. Tidligere utgaver er prøvd på ekte Forerunner 265 og 965. Lista over det hver ny utgave skal gjennom, står i `prov/verste.md`. Den ligger ikke i butikken.
 
 Den er laget for Forerunner 965 og 265. Den bygges også for 165, 255, 265S, 570, 955 og 970. Klokker med 128 KiB til appen, som Forerunner 55 og 245, får den ikke ennå.
 
