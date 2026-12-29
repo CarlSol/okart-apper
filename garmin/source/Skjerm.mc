@@ -151,6 +151,7 @@ class Skjerm extends WatchUi.View {
         }
         var bred = Skrift.smalest(_b, y - s * 0.4, y + s * 0.4) + _b * 0.04;
         while (Skrift._faste && t.length() > 4 && dc().getTextWidthInPixels(t, f) > bred) { // skriften kan ikke bli mindre
+            Prove.si("KUTTET " + t);
             t = t.substring(0, t.length() - 2) + "…";
         }
         skriv(t, _b / 2, y, f, farge, Graphics.TEXT_JUSTIFY_CENTER);
@@ -673,8 +674,9 @@ class Skjerm extends WatchUi.View {
                 dc().setColor(ROD, Graphics.COLOR_TRANSPARENT);
                 dc().fillRectangle(0, 0, b, felt);
             }
-            ett(a.gpsBorte ? "Venter på GPS" : (f.leter() ? "Regner ut veien" : f.feilVei ? "Feil vei. Snu!" : (vei != null ? (a.utenfor ? "Utenfor stien" : Klokke.langt(vei.igjen) + " på stien") : (f.rett ? "Velg vei selv" : Klokke.langt(f.igjen()) + " i sporet"))), felt * 0.56, b * 0.088, a.gpsBorte || f.feilVei ? SVART : HVIT, true);
-            ett(f.leter() ? "Sporet: " + Klokke.langt(f.tilSporet()) : f.gjetter ? "Se deg for. Ukjent vei" : (Skrift._faste ? "Rett: " : "Luftlinje ") + Klokke.langt(f.luftlinje()), b - felt * 0.56, b * 0.08, f.leter() || f.gjetter ? GUL : HVIT, true);
+            var inn = felt * (Skrift._faste ? 0.74 : 0.56); // skriften kan ikke bli mindre der, og litt lenger inn er skjermen bredere
+            ett(a.gpsBorte ? "Venter på GPS" : (f.leter() ? ord("Regner ut veien", "Regner ut vei") : f.feilVei ? "Feil vei. Snu!" : (vei != null ? (a.utenfor ? "Utenfor stien" : Klokke.langt(vei.igjen) + " på stien") : (f.rett ? "Velg vei selv" : Klokke.langt(f.igjen()) + " i sporet"))), inn, b * 0.088, a.gpsBorte || f.feilVei ? SVART : HVIT, true);
+            ett(f.leter() ? ord("Sporet: ", "Spor: ") + Klokke.langt(f.tilSporet()) : f.gjetter ? ord("Se deg for. Ukjent vei", "Ukjent vei") : ord("Luftlinje ", "Rett: ") + Klokke.langt(f.luftlinje()), b - inn, b * 0.08, f.leter() || f.gjetter ? GUL : HVIT, true);
         } else {
             ett(a.gpsBorte ? "Dårlig GPS" : Regning.klokke(a.naa()), felt * 0.56, b * 0.088, a.gpsBorte ? SVART : HVIT, true);
             ett(a.skjerm == S_SE ? (a.seKant ? "Ikke mer kart" : (["Zoom", "Opp og ned", "Sidelengs"] as Array<String>)[a.seMaate]) : (a.skjerm == S_HER ? (a.herUte ? "Utenfor kartet" : "Her er du") : neste()), b - felt * 0.56, b * 0.085, a.seKant && a.skjerm == S_SE ? GUL : HVIT, true);

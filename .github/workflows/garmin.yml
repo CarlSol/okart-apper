@@ -16,5 +16,5 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Reglene svarer likt med fasiten
-        run: node --test garmin/prov/regler.test.mjs garmin/prov/fotspor.test.mjs
+      - name: Reglene, veien, varslene og grensen for hver klokke
+        run: node --test garmin/prov/*.test.mjs

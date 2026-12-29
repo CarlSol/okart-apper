@@ -1,4 +1,5 @@
 import Toybox.Application;
+import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.System;
 import Toybox.Timer;
@@ -67,6 +68,16 @@ class Langt {
         app.fot = ny;
         app.gaa(S_VEI);
         System.println("LANGT VISES");
+        var dc = Graphics.createBufferedBitmap({:width => 8, :height => 8}).get().getDc();
+        var b = System.getDeviceSettings().screenWidth;
+        var f = Skrift.font(b * 0.08, true);
+        var inn = b * 0.125 * 0.74;
+        var plass = Skrift.smalest(b, inn - b * 0.0352, inn + b * 0.0352) + b * 0.04;
+        var ord = ["Venter på GPS", "Regner ut vei", "Feil vei. Snu!", "Utenfor stien", "850 m på stien", "12,3 km på stien", "Velg vei selv", "850 m i sporet", "22,9 km i sporet", "Ukjent vei", "Rett: 12,3 km", "Spor: 12,3 km"] as Array<String>;
+        for (var i = 0; i < ord.size(); i++) { // bare viktig der skriften ikke kan bli mindre
+            var w = (dc as Graphics.Dc).getTextWidthInPixels(ord[i], f);
+            System.println("BREDDE " + ord[i] + " " + w + " av " + plass.toNumber() + (w > plass ? " FOR BRED" : ""));
+        }
     }
 
     function fyll() as Void {
