@@ -110,11 +110,19 @@ final class VersteTests: XCTestCase {
         l.start()
         for v in k.visninger { k.bla(til: v); tok("siden \(v)") { l.sekund(); skjermen(k) } }
         // avstanden til strekene er den samme som når hver strek regnes ut for seg
+        var ny = 0.0, hver = 0.0
+        func tid(_ gjor: () -> Void) -> Double {
+            let d = ContinuousClock().measure(gjor).components
+            return Double(d.seconds) * 1000 + Double(d.attoseconds) / 1e15
+        }
         for i in 0..<200 {
             let q = Knekkpunkt(Double(i * 37 % 330) * 10, Double(i * 53 % 330) * 10)
-            let naermest = (1..<l.p.steder.count).flatMap { nr in let s = l.p.streken(nr); return zip(s, s.dropFirst()).map { fraStreken(q, $0, $1) } }.min()!
-            XCTAssertEqual(l.p.bort(q), naermest, accuracy: 1e-9)
+            var naermest = 0.0, svar = 0.0
+            hver += tid { naermest = (1..<l.p.steder.count).flatMap { nr in let s = l.p.streken(nr); return zip(s, s.dropFirst()).map { fraStreken(q, $0, $1) } }.min()! }
+            ny += tid { svar = l.p.bort(q) }
+            XCTAssertEqual(svar, naermest, accuracy: 1e-9)
         }
+        print("LANGT avstand til strekene, 200 steder: \(Int(ny * 1000)) mikrosekunder, og \(Int(hver * 1000)) når hver strek bygges på nytt")
     }
 
     /// Et spor fram og tilbake med 14 meter mellom, så klokka lett kan ta feil av hvilken del løperen er i.
