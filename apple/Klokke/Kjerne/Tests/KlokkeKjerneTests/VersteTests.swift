@@ -147,7 +147,7 @@ final class VersteTests: XCTestCase {
             let leter = tok("\(km) km: valgene for veien tilbake") { k.tilbake() }
             let start = try XCTUnwrap(k.tilbakevalg.first { $0.maal == .start })
             XCTAssertGreaterThan(start.meter, km * 950)
-            XCTAssertNotNil(k.tilbakevalg.first { $0.maal == .loypa })
+            XCTAssertEqual(k.tilbakevalg.first { $0.maal == .loypa }?.plass, k.spor.lastIndex { l.p.bort($0.punkt) <= 40 }) // det samme som når hvert sted sjekkes
             tok("\(km) km: veien velges") { k.folgTilbake(start); skjermen(k) }
 
             // i sporet, 3 meter ved siden av

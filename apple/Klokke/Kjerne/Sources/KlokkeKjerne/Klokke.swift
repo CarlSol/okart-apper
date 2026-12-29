@@ -754,8 +754,15 @@ public final class Klokke {
         let tatt = l.tilstand.tatt.filter { $0.value.hvordan != .hoppet && p.steder[$0.key].slag == .post }.max { $0.value.tid < $1.value.tid }
         if let t = tatt, let i = punkter.lastIndex(where: { $0.tid <= t.value.tid }), t.value.tid - punkter[i].tid <= 15_000 { legg(.post(t.key), i) }
         if p.rekke, iGang { // der løperen sist var i nærheten av strekene på kartet
-            func bort(_ q: Sporpunkt) -> Double { return p.bort(q) }
-            if bort(punkter[punkter.count - 1]) > 60, let i = punkter.lastIndex(where: { bort($0) <= 40 }) { legg(.loypa, i) }
+            var i = punkter.count - 1, bort = p.bort(punkter[i])
+            if bort > 60 {
+                while i >= 0 && bort > 40 { // er hun 500 meter unna, kan ikke de siste 460 meterne av sporet være i nærheten
+                    let forbi = fraStart[i] - (bort - 40)
+                    repeat { i -= 1 } while i >= 0 && fraStart[i] > forbi
+                    if i >= 0 { bort = p.bort(punkter[i]) }
+                }
+                if i >= 0 { legg(.loypa, i) }
+            }
         }
         legg(.start, 0)
         return ut.sorted { $0.meter < $1.meter }
