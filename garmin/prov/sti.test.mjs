@@ -1,7 +1,6 @@
 // Korteste vei på stiene, med oppdiktede stier. node --test garmin/prov/sti.test.mjs
-import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url'; import { last } from './monkeyc.mjs';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url'; import { last } from './monkeyc.mjs'; import { PER_STEG_STI, taaler } from './grense.mjs';
 const sti = f => fileURLToPath(new URL(f, import.meta.url)), M = last(['Postlop.mc', 'Pakke.mc', 'Fotspor.mc', 'Sti.mc'].map(f => sti(`../source/${f}`)));
-const STEG = 100_000; // høyst så mange små utregninger om gangen. Klokka stopper en app ved omtrent 240 000
 /** Et rutenett på 10 m. sperr sier om ruten i meter er sperret. */
 function fare(b, h, sperr = () => false) { const rad = Math.ceil(b / 24), r = Array(rad * h).fill(0); for (let j = 0; j < h; j++) for (let i = 0; i < b; i++) if (sperr(i * 10 + 5, j * 10 + 5)) r[j * rad + (i / 24 | 0)] |= 1 << i % 24; return { c: 100, x: 0, y: 0, b, h, r }; }
 const dm = a => a.map(v => Math.round(v * 10));
@@ -27,7 +26,7 @@ test('det største nettet formatet tillater, er den korteste veien og tar ikke f
   const P = n => [k[2 * n], k[2 * n + 1]], kant = (a, b) => { const n = 4, m = []; for (let q = 1; q <= n; q++) { const t = q / (n + 1); m.push(P(a)[0] + (P(b)[0] - P(a)[0]) * t + R() * 20 - 10, P(a)[1] + (P(b)[1] - P(a)[1]) * t + R() * 20 - 10); } e.push([a, b, ...dm(m)]); }; for (let j = 0; j < H; j++) for (let i = 0; i < B; i++) { if (i + 1 < B) kant(j * B + i, j * B + i + 1); if (j + 1 < H && e.length < 250) kant(j * B + i, j * B + i + B); }
   const d = { sti: { k: dm(k), e: e.slice(0, 250) }, fare: fare(200, 200) }, r = finn(d, [70, 70], [1850, 1500]); console.log(`  ${k.length / 2} kryss, ${d.sti.e.length} stier: ${r.m.toFixed(0)} m, ${r.runder} runder, ${r.mest} steg på det meste, pakken: sti ${JSON.stringify(d.sti).length} og fare ${JSON.stringify(d.fare).length} byte`);
   const lengde = q => { const v = [P(q[0]), ...Array.from({ length: q.length / 2 - 1 }, (_, i) => [q[2 + 2 * i] / 10, q[3 + 2 * i] / 10]), P(q[1])]; return langs(v); }, D = Array(135).fill(Infinity); D[0] = 0; for (let n = 0; n < 135; n++) for (const q of d.sti.e) { const l = lengde(q); D[q[1]] = Math.min(D[q[1]], D[q[0]] + l); D[q[0]] = Math.min(D[q[0]], D[q[1]] + l); }
-  const [S] = [finn(d, P(0), P(134))]; assert.ok(Math.abs(S.m - D[134]) < 2, `${S.m} ${D[134]}`); assert.ok(Math.abs(langs(S.vei) - S.m) < 2, `${langs(S.vei)} ${S.m}`); assert.ok(r.mest < STEG, `${r.mest} steg`);
+  const [S] = [finn(d, P(0), P(134))]; assert.ok(Math.abs(S.m - D[134]) < 2, `${S.m} ${D[134]}`); assert.ok(Math.abs(langs(S.vei) - S.m) < 2, `${langs(S.vei)} ${S.m}`); taaler(r.mest, 'søket etter vei', PER_STEG_STI);
 });
 test('mens løperen følger stien: meter igjen, hvor pila peker, og når hun er utenfor', () => {
   const r = finn(RUNDT, [300, 200], [100, 100]), R = M.ny('Rute', M.liste('Float', r.vei.flat().map(M.F))), naa = (x, y) => { M.kall(R, 'naa', M.F(x), M.F(y)); return [M.hent(R, 'igjen'), M.hent(R, 'borte')]; };

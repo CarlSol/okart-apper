@@ -139,16 +139,16 @@ class Sti {
         _z = new Inn();
     }
 
-    //! Regner et stykke. Kall den til ferdig er sann: først stiene, 15 om gangen, så kryssene
+    //! Regner et stykke. Kall den til ferdig er sann: først stiene, 8 om gangen, så kryssene
     function steg() as Void {
         if (ferdig) {
             return;
         }
         if (_sti == _e.size()) {
-            kryss(8);
+            kryss(4);
             return;
         }
-        for (var n = 0; n < 15 && _sti < _e.size(); n++) {
+        for (var n = 0; n < 8 && _sti < _e.size(); n++) {
             _meter[_sti] = maal(_sti);
             inn(_a, _sti, _fra[0], _fra[1]);
             inn(_z, _sti, _mot[0], _mot[1]);

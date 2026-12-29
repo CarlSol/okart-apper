@@ -1,4 +1,5 @@
 import Toybox.Lang;
+import Toybox.Math;
 
 // Der løperen har gått, og veien tilbake langs det. Ingen skjerm, GPS eller lagring her, så det kan prøves på en PC uten Garmins program.
 //
@@ -11,6 +12,8 @@ import Toybox.Lang;
 
 const SPOR_DEL = 256; // sporet lagres i så store deler, og bare den som er endret, skrives på nytt
 const SPOR_DELER = 16; // 4096 steder er minst fire mil. Blir det fullt, tas annethvert sted bort
+const LETES = 60; // så mange steder ser klokka på i hvert søk for hver måling. Forerunner 255 stopper en app som regner for lenge om gangen
+const TYNNES = 60;
 const SPOR_STEG = 10.0;
 const SPOR_NULL = 16384; // plassen er pakket i ett tall: hele meter øst og sør, fra 16 km den ene veien til 16 km den andre
 const SPOR_BREDDE = 32768;
@@ -117,6 +120,11 @@ class Fotspor {
     private var _let as Number = 0;
     private var _rundeTil as Number = 0; // stedet lenger framme på veien som går forbi her
     private var _sok as Number = 0;
+    private var _finner as Number = -1; // neste sted å se på når løperen skal finne inn på sporet igjen. -1 når hun ikke leter
+    private var _funnet as Number = 0;
+    private var _funnetD as Float = 0.0;
+    private var _tynne as Array<Array<Number>> = [] as Array<Array<Number>>; // sporet med annethvert sted, mens det lages
+    private var _tynnet as Number = 0;
 
     function initialize(pakke as Pakke) {
         _p = pakke;
@@ -143,7 +151,20 @@ class Fotspor {
     }
 
     private function til(k as Number, ax as Float, ay as Float) as Float {
-        return Regning.avstand(px(k), py(k), ax, ay);
+        var v = deler[k / SPOR_DEL][k % SPOR_DEL]; // det samme som px() og py(), men dette gjøres hundrevis av ganger for hver måling
+        v = v < 0 ? -v - 1 : v;
+        var dx = v / SPOR_BREDDE - SPOR_NULL - ax;
+        var dy = v % SPOR_BREDDE - SPOR_NULL - ay;
+        return Math.sqrt(dx * dx + dy * dy).toFloat();
+    }
+
+    //! Meter langs sporet fra sted a til sted b
+    private function langs(a as Number, b as Number) as Float {
+        var m = 0.0;
+        for (var i = a + 1; i <= b; i++) {
+            m += til(i, px(i - 1), py(i - 1));
+        }
+        return m;
     }
 
     private function hel(v as Float) as Number {
@@ -152,7 +173,7 @@ class Fotspor {
     }
 
     private function legg(ax as Float, ay as Float, etterHull as Boolean) as Void {
-        if (antall == SPOR_DEL * SPOR_DELER) {
+        if (antall >= SPOR_DEL * SPOR_DELER - SPOR_DEL) {
             tynn();
         }
         if (antall > 0) {
@@ -179,18 +200,35 @@ class Fotspor {
         }
     }
 
-    //! Tar bort annethvert sted. Resten av løpet er det dobbelt så langt mellom dem
+    //! Tar bort annethvert sted, noen om gangen mens løperen går videre. Resten av løpet er det dobbelt så langt mellom dem
     private function tynn() as Void {
         var n = antall / 2;
-        for (var i = 1; i < n; i++) {
+        for (var t = 0; t < TYNNES && _tynnet < n; t++) {
+            var i = _tynnet;
             var v = raa(2 * i);
-            if (v >= 0 && raa(2 * i - 1) < 0) {
+            if (i > 0 && v >= 0 && raa(2 * i - 1) < 0) {
                 v = -v - 1;
             }
-            deler[i / SPOR_DEL][i % SPOR_DEL] = v;
+            if (i % SPOR_DEL == 0) {
+                _tynne.add(new [SPOR_DEL] as Array<Number>);
+            }
+            _tynne[i / SPOR_DEL][i % SPOR_DEL] = v;
+            _tynnet++;
         }
-        for (var c = 0; 2 * c < _ved.size(); c++) {
-            _ved[c] = _ved[2 * c];
+        if (_tynnet < n) {
+            return;
+        }
+        deler = _tynne;
+        glemTynne();
+        var ved = [] as Array<Float>;
+        for (var c = 0; c < deler.size(); c++) {
+            ved.add(_ved[2 * c]);
+        }
+        _ved = ved;
+        if (_finner >= 0) { // letingen begynner på nytt i det nye sporet
+            _finner = n - 1;
+            _funnet = n - 1;
+            _funnetD = 1000000.0;
         }
         antall = n;
         _steg = _steg * 2.0;
@@ -209,20 +247,21 @@ class Fotspor {
         _sok = 0;
     }
 
+    private function glemTynne() as Void {
+        _tynne = [] as Array<Array<Number>>;
+        _tynnet = 0;
+    }
+
     private function halv(k as Number) as Number {
         return k / 2 < antall ? k / 2 : antall - 1;
     }
 
     //! Sted k blir det siste. Resten er gått tilbake
     private function kort(k as Number) as Void {
-        if (antall - 1 - k < SPOR_DEL) {
-            while (antall - 1 > k) {
-                lengde -= til(antall - 1, px(antall - 2), py(antall - 2));
-                antall--;
-            }
-        } else {
+        if (k < antall - 1) {
             lengde = lengdeTil(k);
             antall = k + 1;
+            glemTynne();
         }
         var n = 0;
         while (n < poster.size() && poster[n + 1] <= k + 2) { // poster løperen har gått forbi på veien tilbake, er ikke «siste post» lenger
@@ -337,6 +376,7 @@ class Fotspor {
         rett = false;
         mot = sted[0];
         maal = sted[1];
+        _finner = -1;
         _maalMeter = sted[2];
         feilVei = false;
         _lavest = antall - 1;
@@ -378,6 +418,7 @@ class Fotspor {
 
     function slutt() as Void {
         maal = -1;
+        _finner = -1;
         rett = false;
         feilVei = false;
         runde = 0;
@@ -405,8 +446,20 @@ class Fotspor {
             return VEI_OK;
         }
         if (t == 2) { // GPS-en eller appen har vært borte. Den korteste veien til sporet er den klokka vet minst galt om
-            kort(naermest());
-            nySjanse();
+            _finner = antall - 1;
+            _funnet = _finner;
+            _funnetD = 1000000.0;
+            runde = 0;
+            feilVei = false;
+        }
+        if (_finner >= 0) {
+            if (naermest()) {
+                _finner = -1;
+                kort(_funnet);
+                nySjanse();
+            } else if (til(maal, x, y) > 12.0) { // langt spor: resten tas med de neste målingene
+                return VEI_OK;
+            }
         } else {
             langsSporet(feil);
         }
@@ -496,7 +549,7 @@ class Fotspor {
         if (_let > _lavest - 4 || _let < maal) {
             _let = _lavest - 4;
         }
-        for (var n = 0; n < 200 && _let >= maal && _let >= 0; n++) {
+        for (var n = 0; n < LETES && _let >= maal && _let >= 0; n++) {
             if (til(_let, x, y) <= naer) {
                 kort(_let);
                 nySjanse();
@@ -523,7 +576,7 @@ class Fotspor {
         if (_sok < maal || _sok > topp - 6) {
             _sok = maal;
         }
-        for (var n = 0; n < 300 && _sok <= topp - 6; n++) {
+        for (var n = 0; n < LETES && _sok <= topp - 6; n++) {
             if (til(_sok, x, y) <= 10.0) {
                 var m = lengde - lengdeTil(_sok);
                 if (m > 60.0) {
@@ -546,37 +599,41 @@ class Fotspor {
         }
     }
 
+    //! Meter fra start til sted k. Regnes fra det nærmeste stedet klokka vet det for, så det aldri er mer enn en halv del å gå gjennom
     private function lengdeTil(k as Number) as Float {
-        var m = _ved[k / SPOR_DEL];
-        for (var i = k - k % SPOR_DEL + 1; i <= k; i++) {
-            m += til(i, px(i - 1), py(i - 1));
+        var c = k / SPOR_DEL;
+        var a = c * SPOR_DEL;
+        var b = a + SPOR_DEL;
+        if (b > antall - 1) {
+            b = antall - 1;
         }
-        return m;
+        if (k - a <= b - k) {
+            return _ved[c] + langs(a, k);
+        }
+        return (b == antall - 1 ? lengde : _ved[c + 1]) - langs(k, b);
     }
 
-    //! Det stedet på resten av sporet som er nærmest løperen
-    private function naermest() as Number {
-        var hopp = 1 + antall / 1000; // først grovt, så klokka rekker det
-        var svar = antall - 1;
-        var best = til(svar, x, y);
-        for (var k = antall - 1; k >= maal; k -= hopp) {
-            var d = til(k, x, y);
-            if (d < best) {
-                best = d;
-                svar = k;
+    //! Leter etter det stedet på resten av sporet som er nærmest løperen, noen steder for hver måling. Svarer true når det er funnet
+    private function naermest() as Boolean {
+        for (var n = 0; n < LETES && _finner >= maal; n++) {
+            var d = til(_finner, x, y);
+            if (d < _funnetD) {
+                _funnetD = d;
+                _funnet = _finner;
             }
+            _finner--;
         }
-        var midt = svar;
-        for (var k = midt - hopp; k <= midt + hopp; k++) {
-            if (k >= maal && k < antall) {
-                var d = til(k, x, y);
-                if (d < best) {
-                    best = d;
-                    svar = k;
-                }
-            }
-        }
-        return svar;
+        return _finner < maal;
+    }
+
+    //! Leter klokka etter det nærmeste stedet i sporet? Da vet den ikke veien ennå, og viser bare retningen til det nærmeste den har funnet
+    function leter() as Boolean {
+        return _finner >= 0;
+    }
+
+    //! Luftlinja til det nærmeste stedet i sporet klokka har funnet til nå
+    function tilSporet() as Float {
+        return til(_funnet, x, y);
     }
 
     //! Firkanten rundt resten av veien og løperen, i desimeter: [x0, y0, x1, y1]
@@ -588,10 +645,12 @@ class Fotspor {
         if (rett) { // sporet kan gå langt bort, og her er det bare veien videre som teller
             return [(x < rettX ? x : rettX) * 10.0, (y < rettY ? y : rettY) * 10.0, (x > rettX ? x : rettX) * 10.0, (y > rettY ? y : rettY) * 10.0] as Array<Float>;
         }
-        var hopp = 1 + (antall - maal) / 300;
+        var hopp = 1 + (antall - maal) / 200;
         for (var k = antall - 1; k >= maal && k >= 0; k -= hopp) {
-            var a = px(k);
-            var b = py(k);
+            var v = deler[k / SPOR_DEL][k % SPOR_DEL];
+            v = v < 0 ? -v - 1 : v;
+            var a = (v / SPOR_BREDDE - SPOR_NULL).toFloat();
+            var b = (v % SPOR_BREDDE - SPOR_NULL).toFloat();
             x0 = a < x0 ? a : x0;
             x1 = a > x1 ? a : x1;
             y0 = b < y0 ? b : y0;
@@ -604,6 +663,9 @@ class Fotspor {
     function sikte(meter as Float) as Array<Float> {
         if (rett) {
             return dit();
+        }
+        if (_finner >= 0) {
+            return [px(_funnet), py(_funnet)] as Array<Float>;
         }
         var k = antall - 1;
         var d = til(k, x, y);

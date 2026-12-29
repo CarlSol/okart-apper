@@ -147,6 +147,7 @@ class Skjerm extends WatchUi.View {
         }
         var bred = Skrift.smalest(_b, y - s * 0.4, y + s * 0.4) + _b * 0.04;
         while (Skrift._faste && t.length() > 4 && dc().getTextWidthInPixels(t, f) > bred) { // skriften kan ikke bli mindre
+            Prove.si("KUTTET " + t);
             t = t.substring(0, t.length() - 2) + "…";
         }
         skriv(t, _b / 2, y, f, farge, Graphics.TEXT_JUSTIFY_CENTER);
@@ -388,7 +389,8 @@ class Skjerm extends WatchUi.View {
         ett(Regning.klokke(a.naa()), b * 0.26, b * 0.23, HVIT, true);
         ett(neste(), b * 0.46, b * 0.115, LYS, true);
         if (n != INGEN_POST) {
-            avsnitt(a.beskrivelse(n), b * 0.62, b * 0.07, HVIT);
+            avsnitt(a.beskrivelse(n), b * ((a.pakke as Pakke).knekk[n] != null ? 0.635 : 0.62), // med teksten om knekken blir det tre linjer
+                b * 0.07, HVIT);
         }
         if (a.gpsBorte) {
             ett("Dårlig GPS", b * 0.81, b * 0.075, GUL, true);
@@ -661,8 +663,10 @@ class Skjerm extends WatchUi.View {
                 dc().setColor(ROD, Graphics.COLOR_TRANSPARENT);
                 dc().fillRectangle(0, 0, b, felt);
             }
-            ett(a.gpsBorte ? "Venter på GPS" : (f.feilVei ? "Feil vei. Snu!" : (vei != null ? (a.utenfor ? "Utenfor stien" : Klokke.langt(vei.igjen) + " på stien") : (f.rett ? "Velg vei selv" : Klokke.langt(f.igjen()) + " i sporet"))), felt * 0.56, b * 0.088, a.gpsBorte || f.feilVei ? SVART : HVIT, true);
-            ett(f.gjetter ? "Se deg for. Ukjent vei" : (Skrift._faste ? "Rett: " : "Luftlinje ") + Klokke.langt(f.luftlinje()), b - felt * 0.56, b * 0.08, f.gjetter ? GUL : HVIT, true);
+            var inn = felt * (Skrift._faste ? 0.74 : 0.56); // skriften kan ikke bli mindre der, og litt lenger inn er skjermen bredere
+            var trangt = Skrift._faste && b < 240; // Forerunner 255S
+            ett(a.gpsBorte ? (trangt ? "Ingen GPS" : "Venter på GPS") : (f.leter() ? (trangt ? "Regner ut" : "Regner ut veien") : f.feilVei ? "Feil vei. Snu!" : (vei != null ? (a.utenfor ? "Utenfor stien" : Klokke.langt(vei.igjen) + (trangt ? " sti" : " på stien")) : (f.rett ? "Velg vei selv" : Klokke.langt(f.igjen()) + (trangt ? " spor" : " i sporet")))), inn, b * 0.088, a.gpsBorte || f.feilVei ? SVART : HVIT, true);
+            ett(f.leter() ? ord("Sporet: ", "Spor ") + Klokke.langt(f.tilSporet()) : f.gjetter ? ord("Se deg for. Ukjent vei", "Ukjent vei") : ord("Luftlinje ", "Rett ") + Klokke.langt(f.luftlinje()), b - inn, b * 0.08, f.leter() || f.gjetter ? GUL : HVIT, true);
         } else {
             ett(a.gpsBorte ? "Dårlig GPS" : Regning.klokke(a.naa()), felt * 0.56, b * 0.088, a.gpsBorte ? SVART : HVIT, true);
             var knekt = a.skjerm != S_SE && a.skjerm != S_HER && a.knekker();
@@ -735,7 +739,7 @@ class Skjerm extends WatchUi.View {
             var w = b(runde == 0 ? strek * 3.4 : strek * 2.0);
             dc().setColor(runde == 0 ? HVIT : (f.rett ? BLAA : STRIPE), Graphics.COLOR_TRANSPARENT);
             dc().setPenWidth(w);
-            for (var i = 1; i < rad.size(); i++) {
+            for (var i = f.leter() ? 2 : 1; i < rad.size(); i++) { // mens klokka regner, er det ingen strek fra løperen: vi vet ikke hvor hun skal inn på sporet
                 var p = rad[i - 1];
                 var q = rad[i];
                 if (!prikker[i - 1]) {
@@ -799,12 +803,14 @@ class Skjerm extends WatchUi.View {
         var v = a.pil();
         var vei = a.rute();
         var borte = !a.brukbar();
+        var leter = f.leter(); // pila peker rett mot sporet til klokka har regnet ut veien
+        var ukjent = leter || f.gjetter;
         if (f.feilVei && !borte) {
             dc().setColor(ROD, ROD);
             dc().clear();
         }
         var farge = f.feilVei && !borte ? SVART : HVIT;
-        ett(borte ? "Venter på GPS" : (f.feilVei ? "Feil vei. Snu!" : (f.gjetter ? "Se deg for" : (vei != null ? (a.utenfor ? "Utenfor stien" : "Gå dit pila peker") : f.rett ? "Velg vei selv" : (f.runde > 0 ? "Back: Kortere vei" : "Gå dit pila peker")))), b * 0.12, b * 0.08, borte ? GUL : (f.gjetter && !f.feilVei ? GUL : farge), true);
+        ett(borte ? "Venter på GPS" : (leter ? "Regner ut veien" : f.feilVei ? "Feil vei. Snu!" : (f.gjetter ? "Se deg for" : (vei != null ? (a.utenfor ? "Utenfor stien" : "Gå dit pila peker") : f.rett ? "Velg vei selv" : (f.runde > 0 ? "Back: Kortere vei" : "Gå dit pila peker")))), b * 0.12, b * 0.08, borte ? GUL : (ukjent && !f.feilVei ? GUL : farge), true);
         if (borte) {
             avsnitt("Stå stille ute, uten tak over deg.", b * 0.42, b * 0.075, HVIT);
         } else if (v == null) {
@@ -817,12 +823,12 @@ class Skjerm extends WatchUi.View {
             for (var i = 0; i < form.size(); i++) {
                 punkter.add([b * (0.5 + form[i][0] * co - form[i][1] * si), b * (0.42 + form[i][0] * si + form[i][1] * co)] as Graphics.Point2D);
             }
-            dc().setColor(f.feilVei ? SVART : (f.gjetter ? GUL : GRONN), Graphics.COLOR_TRANSPARENT);
+            dc().setColor(f.feilVei ? SVART : (ukjent ? GUL : GRONN), Graphics.COLOR_TRANSPARENT);
             dc().fillPolygon(punkter);
         }
-        ett(f.gjetter ? "Klokka vet ikke veien her" : Klokke.langt(vei != null ? vei.igjen : (f.rett ? f.luftlinje() : f.igjen())), b * 0.72, b * (f.gjetter ? 0.075 : 0.13), farge, true);
-        ett(f.gjetter ? "Gå rundt stup og vann" : (vei != null ? "på stien til " : (f.rett ? "luftlinje til " : "i sporet til ")) + Skrift.rent(a.stedsnavn(f.mot)), b * 0.825, b * 0.066, farge, false);
-        ett(vei != null ? "etter kartet" : f.gjetter || f.rett ? "Start: Kart" : "luftlinje " + Klokke.langt(f.luftlinje()), b * 0.9, b * 0.055, farge, false);
+        ett(leter ? "Sporet: " + Klokke.langt(f.tilSporet()) : f.gjetter ? "Klokka vet ikke veien her" : Klokke.langt(vei != null ? vei.igjen : (f.rett ? f.luftlinje() : f.igjen())), b * 0.72, b * (leter ? 0.1 : f.gjetter ? 0.075 : 0.13), farge, true);
+        ett(ukjent ? "Gå rundt stup og vann" : (vei != null ? "på stien til " : (f.rett ? "luftlinje til " : "i sporet til ")) + Skrift.rent(a.stedsnavn(f.mot)), b * 0.825, b * 0.066, farge, false);
+        ett(vei != null ? "etter kartet" : ukjent || f.rett ? "Start: Kart" : "luftlinje " + Klokke.langt(f.luftlinje()), b * 0.9, b * 0.055, farge, false);
         bue();
     }
 

@@ -1,8 +1,7 @@
 // Prøver sporet, veien tilbake og sperrene i source/ uten Garmins program.
 // node --test garmin/prov/fotspor.test.mjs
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url'; import { last } from './monkeyc.mjs';
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url'; import { last } from './monkeyc.mjs'; import { taaler } from './grense.mjs';
 const sti = f => fileURLToPath(new URL(f, import.meta.url)), REGLER = JSON.parse(fs.readFileSync(sti('../../felles/fasit/regler.json'), 'utf8')), M = last(['Postlop.mc', 'Pakke.mc', 'Fotspor.mc', 'Utsnitt.mc', 'Tider.mc'].map(f => sti(`../source/${f}`))), T = M.tall;
-const STEG = 100_000; // så mange små utregninger kan én måling høyst ta. Klokka stopper en app som bruker for lang tid på en gang, omtrent ved 240 000
 const LOYPE = { rekke: 1, p: [[0, 0, 0, 0], [1, 31, 3000, 0], [1, 32, 3000, 3000], [1, 33, 6000, 3000], [2, 0, 6000, 6000]] }; // desimeter
 const pakke = (mer = {}, loype = LOYPE) => M.inn({ v: 1, id: 'prove', u: 1, navn: 'Prøve', rekke: loype.rekke, g: [-300000000, 450000000, 5000, 788, 0, 0.01, 0, 5000, 0, -1111, 0, 0.002], p: loype.p, r: REGLER, ...mer });
 /** GPS-en bommer litt, og feilen drar seg sakte, som på ordentlig. */
@@ -72,8 +71,17 @@ test('ett vilt punkt og en løper som står stille, gjør ingen skade', () => {
 });
 test('sporet får plass i mange timer, og klokka rekker alle utregningene', () => {
   const L = løper({ feil: 3 }), sving = n => Array.from({ length: n }, (_, i) => [i % 2 ? 260 : 0, i * 3]); L.løp(gaa(sving(170), 3.4)); const n = L.hent('antall'), før = L.hent('lengde'); assert.ok(n > 3000 && n < 4096, `${n}`); assert.ok(før > 42_000, `${før}`); // over fire mil, og tre og en halv time
-  L.løp(gaa([[260, 507], ...sving(230).slice(170)], 3.4)); const m = L.hent('antall'), alt = L.hent('lengde'); assert.ok(m > 2000 && m < 3500, `${m}`); assert.equal(L.hent('deler').length, 16); assert.ok(alt > 57_000 && alt < 62_000, `${alt}`); // seks mil: annethvert sted er tatt bort
-  L.vis([T.MOT_START, 0, 0]); L.vent(400); L.følg([[130, 250], [131, 250], [133, 250]]); assert.ok(avstand(L.rad().at(-1), [130, 250]) < 30); const igjen = L.igjen(); assert.ok(igjen > alt * .33 && igjen < alt * .4, `${igjen} av ${alt}`); console.log(`  én måling tar høyst ${L.mest()} steg`); assert.ok(L.mest() < STEG, `${L.mest()} steg`);
+  L.løp(gaa([[260, 507], ...sving(230).slice(170)], 3.4)); const m = L.hent('antall'), alt = L.hent('lengde'); assert.ok(m > 2000 && m < 3500, `${m}`); assert.ok(L.hent('deler').length <= 16); assert.ok(alt > 57_000 && alt < 62_000, `${alt}`); // seks mil: annethvert sted er tatt bort
+  L.vis([T.MOT_START, 0, 0]); L.vent(400); L.følg([[130, 250]]); assert.ok(M.kall(L.S, 'leter'), 'klokka regner'); const mot = M.kall(L.S, 'sikte', M.F(25)); assert.ok(L.rad().some(q => avstand(q, mot) < .1), 'pila peker mot et sted i sporet'); L.følg(Array(80).fill([131, 250])); assert.ok(!M.kall(L.S, 'leter')); assert.ok(avstand(L.rad().at(-1), [130, 250]) < 30); const igjen = L.igjen(); assert.ok(igjen > alt * .33 && igjen < alt * .4, `${igjen} av ${alt}`); console.log(`  én måling tar høyst ${L.mest()} steg`); taaler(L.mest(), 'en måling med langt spor');
+});
+const slange = n => Array.from({ length: n }, (_, i) => { const rad = Math.floor(i / 60), k = i % 60; return [(rad % 2 ? 59 - k : k) * 11, rad * 14]; }); // fram og tilbake i et felt, ett sted for hvert steg
+test('etter et langt løp regner klokka litt om gangen, og finner det nærmeste stedet i sporet', () => {
+  for (const n of [450, 900, 1800, 3500]) { const L = løper({ feil: 0 }), vei = slange(n); for (const p of vei) { L.vent(5); L.løp([p]); } L.vis([T.MOT_START, 0, 0]); L.vent(400); const her = [303, 201], alle = L.rad(); let mens = 0;
+    for (let i = 0; i < 90 && (!i || M.kall(L.S, 'leter')); i++) { const [q] = L.følg([her]); assert.equal(q.svar, T.VEI_OK); if (!M.kall(L.S, 'leter')) break; mens++; const mot = M.kall(L.S, 'sikte', M.F(25)); assert.ok(alle.some(a => avstand(a, mot) < .1)); assert.ok(Math.abs(M.kall(L.S, 'tilSporet') - avstand(mot, her)) < .1); }
+    assert.ok(!M.kall(L.S, 'leter')); assert.ok(mens >= (n - 60) / 60 - 1, `${mens} målinger`); const best = Math.min(...alle.map(a => avstand(a, her))); assert.ok(Math.abs(avstand(L.rad().at(-1), her) - best) < .1); taaler(L.mest(), `${n} steder, og GPS-en var borte`); }
+});
+test('etter et langt løp kan løperen gå sin egen vei, og klokka finner sporet igjen', () => {
+  for (const n of [450, 900, 1800, 3500]) { const L = løper({ feil: 0 }), vei = slange(n); for (const p of vei) { L.vent(5); L.løp([p]); } L.vis([T.MOT_START, 0, 0]); const y = vei.at(-1)[1]; let k = 0; for (; k < 700 && L.hent('maal') >= 0; k++) { L.vent(3); L.følg([[330 + k * 7 % 40 - 20, Math.max(2, y - 30 - k * 3)]]); } assert.ok(L.hent('antall') < 80, `${L.hent('antall')} steder igjen av ${n}`); taaler(L.mest(), `${n} steder, og egen vei`); }
 });
 test('veien går videre når appen har stoppet', () => {
   const L = løper({ feil: 2 }); L.løp(gaa(BORT, 3)); L.vis([T.MOT_START, 0, 0]); L.følg(gaa([[-40, 300], [60, 380]], 1.5)); const N = M.ny('Fotspor', M.ny('Pakke', pakke())), kopi = q => M.inn(JSON.parse(JSON.stringify(q)));
@@ -108,7 +116,7 @@ for (const e of TIDER) test(`tidene: ${e.navn}`, () => {
   assert.equal(t('strekktid', L, e.naa), svar.strekktid); assert.equal(t('perPost', p, L), svar.perPost); assert.equal(t('igjen', p, L), svar.igjen); const omtrent = (a, b, m) => assert.ok(Math.abs(a - b) <= m, `${a} skulle vært ${b}`);
   omtrent(t('luftIgjen', p, L), svar.luftIgjen, .1); omtrent(t('antatt', p, L, e.naa), svar.antatt, 200); const s = M.kall('Tider', 'strekk', p, L); M.steg(); omtrent(t('forsinket', M.liste('Array', s.map(q => M.liste('Numeric', [q[0], q[1], M.F(q[2])])))), svar.forsinket, 200);
 });
-test('60 poster tar ikke for lang tid å regne på', () => { const p = M.ny('Pakke', pakke({}, { rekke: 1, p: [[0, 0, 0, 0], ...Array.from({ length: 60 }, (_, i) => [1, 31 + i, (i % 10) * 900, 500 + i * 300]), [2, 0, 0, 0]] })), L = M.ny('Postlop', p); M.kall(L, 'begynn', 0); for (let i = 1; i < 60; i++) M.kall(L, 'knapp', i, i * 61_000, null); M.steg(); M.kall('Tider', 'antatt', p, L, 60 * 61_000); const a = M.steg(); assert.ok(a < 15_000, `${a}`); const s = M.kall('Tider', 'strekk', p, L); assert.equal(s.length, 59); assert.ok(M.steg() < STEG); });
+test('60 poster tar ikke for lang tid å regne på', () => { const p = M.ny('Pakke', pakke({}, { rekke: 1, p: [[0, 0, 0, 0], ...Array.from({ length: 60 }, (_, i) => [1, 31 + i, (i % 10) * 900, 500 + i * 300]), [2, 0, 0, 0]] })), L = M.ny('Postlop', p); M.kall(L, 'begynn', 0); for (let i = 1; i < 60; i++) M.kall(L, 'knapp', i, i * 61_000, null); M.steg(); M.kall('Tider', 'antatt', p, L, 60 * 61_000); const a = M.steg(); assert.ok(a < 15_000, `${a}`); const s = M.kall('Tider', 'strekk', p, L); assert.equal(s.length, 59); taaler(M.steg(), 'tid for hvert strekk'); });
 test('rundløype som ender nær start: klokka viser både sporet hele veien rundt og luftlinja', () => {
   const RUNDT = [[0, 0], [200, 0], [200, 160], [40, 160], [0, 50]], L = løper({ feil: 2 }); L.løp(gaa(RUNDT, 3)); L.vis([T.MOT_START, 0, 0]);
   const igjen = L.igjen(), luft = M.kall(L.S, 'luftlinje'); assert.ok(igjen > 580 && igjen < 700, `${igjen} m i sporet`); assert.ok(luft > 40 && luft < 60, `${luft} m luftlinje`);

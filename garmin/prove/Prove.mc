@@ -135,6 +135,9 @@ module Prove {
         for (var i = 1; i < 100000; i++) {
             if (hva.equals("sjekk")) {
                 Pakke.sjekk(d);
+            } else if (hva.equals("les")) { // det appen gjør når den åpnes med en løype
+                Pakke.sjekk(d);
+                p = new Pakke(d);
             } else if (hva.equals("strekk")) {
                 Visning.strekk(d, 3, 218);
             } else if (hva.equals("luft")) {
@@ -144,6 +147,7 @@ module Prove {
         }
     }
 
+    var _langt as Langt? = null;
     var _dobbelt as Boolean = false;
 
     function dobbelt() as Boolean {
@@ -214,7 +218,11 @@ module Prove {
                 _pakke = app.klokke().pakke;
                 _dobbelt = data["dobbelt"] == 1;
                 if (data["maal"] instanceof String) {
-                    maal(data["maal"] as String, app.klokke());
+                    if ((data["maal"] as String).find("-") != null) { // «egen-500»: et langt spor
+                        _langt = new Langt(app.klokke().pakke as Pakke, data["maal"] as String);
+                    } else {
+                        maal(data["maal"] as String, app.klokke());
+                    }
                 }
                 if (data["steder"] instanceof Array) {
                     _steder = data["steder"] as Array<Number>;
