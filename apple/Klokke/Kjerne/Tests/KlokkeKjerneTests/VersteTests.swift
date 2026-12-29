@@ -185,7 +185,10 @@ final class VersteTests: XCTestCase {
     }
 
     func testSporetTegnesMedFaerreSteder() {
-        let alle = (0..<8000).map { Sporpunkt(x: Double($0 % 60) * 3, y: Double($0 / 60) * 14, tid: Int64($0) * 1000, hull: $0 == 4000) }
+        let alle: [Sporpunkt] = (0..<8000).map { (i: Int) -> Sporpunkt in
+            let x = Double(i % 60) * 3, y = Double(i / 60) * 14
+            return Sporpunkt(x: x, y: y, tid: Int64(i) * 1000, hull: i == 4000)
+        }
         for minst in [5.0, 10] {
             let g = glissent(alle, minst)
             XCTAssertLessThan(g.count, 4300)
