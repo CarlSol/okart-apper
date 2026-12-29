@@ -69,6 +69,12 @@ class Utsnitt {
         return [(x + (sx * _co - sy * _si) / skala * 10.0).toFloat(), (y + (sx * _si + sy * _co) / skala * 10.0).toFloat()] as Array<Float>;
     }
 
+    //! Der (sx, sy) i dette utsnittet, regnet fra midten, står på skjermen i utsnittet v
+    function flyttet(v as Utsnitt, sx as Float, sy as Float) as Array<Float> {
+        var s = sted(sx, sy);
+        return v.punkt(s[0], s[1]);
+    }
+
     function likt(u as Utsnitt?) as Boolean {
         return u != null && u.x == x && u.y == y && u.vinkel == vinkel && u.skala == skala && u.bilde == bilde;
     }

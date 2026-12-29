@@ -5,6 +5,7 @@ import Toybox.System;
 import Toybox.Timer;
 import Toybox.WatchUi;
 
+const STREKER = 160; // så mange tall, fire for hver bit, regnes ut om gangen når strekene skal tegnes
 const MEST_NAERE = 30; // så mange biter av streken ser vi etter når et nummer skal plasseres. Er det flere, er det trangt uansett
 
 // Kartet bak løypa. Det tegnes én gang for hvert utsnitt i et lerret like stort som skjermen, med noen ruter om gangen: da trengs det bare plass til skjermen og én rute, og appen svarer mens kartet tegnes.
@@ -22,6 +23,12 @@ class Kart {
     private var _klart as Boolean = false; // og alle rutene er med
     private var _helt as Boolean = false; // alle rutene i _v er tegnet
     private var _sist as Number = -1; // skjermen vi tegnet for sist
+    private var _biter as Array<Float> = [] as Array<Float>; // strekene i oversikten: [x0, y0, x1, y1, …]
+    private var _biterFra as Array<Number> = [] as Array<Number>; // plass i: der streken fram til post i slutter
+    private var _biterI as Utsnitt? = null; // utsnittet de gjelder
+    private var _punkter as Array<Array<Float>> = [] as Array<Array<Float>>; // midten av alle postene i _v
+    private var _nye as Array<Float> = [] as Array<Float>; // de samme for det vi tegner nå
+    private var _nyeFra as Array<Number> = [] as Array<Number>;
     private var _ko as Array<Number> = [] as Array<Number>; // ruter som ikke er tegnet ennå
     private var _nr as Number = 0; // neste post som skal få nummer
     private var _timer as Timer.Timer = new Timer.Timer();
@@ -40,6 +47,7 @@ class Kart {
         _lerret = null; // bildelageret er lite, så det gamle kartet slippes før det nye tegnes
         _bak = null;
         _paa = null;
+        _biterI = null;
         _ko = [] as Array<Number>;
         tall = [] as Array<Array<Number>?>;
     }
@@ -66,6 +74,7 @@ class Kart {
             _vist = v;
             _klart = false;
             _bak = null;
+            _biterI = null;
         }
         _helt = false;
         _paa = l;
@@ -107,6 +116,9 @@ class Kart {
             Prove.si("kart " + _ko.size() + " ruter");
         }
         _nr = 0;
+        _nye = [] as Array<Float>;
+        _nyeFra = [0] as Array<Number>;
+        _punkter = [] as Array<Array<Float>>;
         neste();
     }
 
@@ -141,8 +153,13 @@ class Kart {
         }
     }
 
+    //! Er det streker som ikke er regnet ut?
+    private function streketIgjen() as Boolean {
+        return !_app.fri() && _nyeFra.size() < tall.size();
+    }
+
     private function neste() as Void {
-        if (!_gaar && (_ko.size() > 0 || _nr < tall.size())) {
+        if (!_gaar && (streketIgjen() || _ko.size() > 0 || _nr < tall.size())) {
             _gaar = true;
             _timer.start(method(:litt), 50, false);
         }
@@ -153,6 +170,21 @@ class Kart {
         _gaar = false;
         var v = _v;
         if (v == null) {
+            return;
+        }
+        if (_punkter.size() < tall.size()) {
+            var p = _app.pakke as Pakke;
+            for (var i = 0; i < tall.size(); i++) {
+                _punkter.add(v.punkt(p.x[i] * 10.0, p.y[i] * 10.0));
+            }
+        }
+        if (streketIgjen()) {
+            flere(v);
+            if (!streketIgjen() && _paa == _lerret) {
+                byttStreker();
+                WatchUi.requestUpdate();
+            }
+            neste();
             return;
         }
         if (_ko.size() > 0) {
@@ -174,6 +206,7 @@ class Kart {
                 _bak = _lerret;
                 _lerret = _paa;
                 _vist = v;
+                byttStreker();
             }
             WatchUi.requestUpdate();
         } else if (_nr < tall.size()) {
@@ -251,6 +284,104 @@ class Kart {
         return v;
     }
 
+    //! Strekene i oversikten, uten den fram til post naa. De regnes ut litt om gangen i litt(), så de kan komme et øyeblikk etter ringene
+    function streker(d as Graphics.Dc, v as Utsnitt, naa as Number, strek as Float, farge as Number) as Void {
+        var u = _biterI;
+        if (u == null) {
+            return;
+        }
+        var q = _biter;
+        if (!v.likt(u)) { // løperen flytter på kartet, og det nye er ikke ferdig: flytt strekene sammen med det gamle
+            var o = u.flyttet(v, 0.0, 0.0);
+            var x = u.flyttet(v, 1000.0, 0.0);
+            var y = u.flyttet(v, 0.0, 1000.0);
+            var a = (x[0] - o[0]) / 1000.0;
+            var b = (x[1] - o[1]) / 1000.0;
+            var c = (y[0] - o[0]) / 1000.0;
+            var e = (y[1] - o[1]) / 1000.0;
+            var m = u.skjerm / 2.0;
+            var ny = new [q.size()] as Array<Float>;
+            for (var j = 0; j < q.size(); j += 2) {
+                var dx = q[j] - m;
+                var dy = q[j + 1] - m;
+                ny[j] = o[0] + dx * a + dy * c;
+                ny[j + 1] = o[1] + dx * b + dy * e;
+            }
+            q = ny;
+        }
+        var med = naa > 0 && naa < _biterFra.size();
+        tegnBiter(d, q, med ? _biterFra[naa - 1] : 0, med ? _biterFra[naa] : 0, strek, strek, farge);
+    }
+
+    //! De neste strekene, noen få om gangen. Løypa kan ha 60 poster og 200 knekkpunkter, og det er for mye i ett drag på Forerunner 255
+    private function flere(v as Utsnitt) as Void {
+        var p = _app.pakke as Pakke;
+        var r = Skrift.ring(v.skjerm, v.skala);
+        var foer = _nye.size();
+        while (_nyeFra.size() < p.slag.size() && _nye.size() - foer < STREKER) {
+            var i = _nyeFra.size();
+            var fra = _punkter[i - 1];
+            var til = _punkter[i];
+            if (Prove.dobbelt()) {
+                streken(v, p.knekk[i], fra, til, r, [] as Array<Float>);
+            }
+            streken(v, p.knekk[i], fra, til, r, _nye);
+            _nyeFra.add(_nye.size());
+        }
+    }
+
+    //! De nye strekene hører til kartet som står på skjermen nå
+    private function byttStreker() as Void {
+        _biter = _nye;
+        _biterFra = _nyeFra;
+        _biterI = _v;
+    }
+
+    //! Streken fram til en post, gjennom punktene der den knekker, lagt til i ut som [x0, y0, x1, y1, …]. Den slutter ved ringene, og er lik hele tiden, også når løperen er forbi knekken
+    static function streken(v as Utsnitt, k as Array<Float>?, fra as Array<Float>, til as Array<Float>, r as Float, ut as Array<Float>) as Void {
+        var q = [fra[0], fra[1]] as Array<Float>;
+        if (k != null) {
+            v.linjen(k, q);
+        }
+        q.add(til[0]);
+        q.add(til[1]);
+        var n = q.size();
+        if (n == 4 && Regning.avstand(fra[0], fra[1], til[0], til[1]) <= 2 * r) {
+            return;
+        }
+        kort(q, 0, 2, r);
+        kort(q, n - 2, n - 4, r);
+        for (var j = 2; j < n; j += 2) {
+            ut.add(q[j - 2]);
+            ut.add(q[j - 1]);
+            ut.add(q[j]);
+            ut.add(q[j + 1]);
+        }
+    }
+
+    //! Flytter punkt a i q så langt som r mot punkt b, men aldri forbi
+    private static function kort(q as Array<Float>, a as Number, b as Number, r as Float) as Void {
+        var dx = q[b] - q[a];
+        var dy = q[b + 1] - q[a + 1];
+        var langt = Math.sqrt(dx * dx + dy * dy).toFloat();
+        var f = langt > r ? r / langt : (langt > 0.0 ? 1.0 : 0.0);
+        q[a] += dx * f;
+        q[a + 1] += dy * f;
+    }
+
+    //! Først en hvit kant under alle, så fargen. Bitene fra og med a og til b er ikke med. Pennen stilles bare to ganger: en løype kan ha 260 biter, og klokka stopper en app som bruker for lang tid på et bilde
+    static function tegnBiter(d as Graphics.Dc, q as Array<Float>, a as Number, b as Number, w as Float, strek as Float, farge as Number) as Void {
+        for (var i = 0; i < 2; i++) {
+            d.setColor(i == 0 ? Graphics.COLOR_WHITE : farge, Graphics.COLOR_TRANSPARENT);
+            d.setPenWidth((i == 0 ? w + strek * 0.9 : w) + 0.5);
+            for (var j = 0; j < q.size(); j += 4) {
+                if (j < a || j >= b) {
+                    d.drawLine(q[j], q[j + 1], q[j + 2], q[j + 3]);
+                }
+            }
+        }
+    }
+
     //! Går streken gjennom et nummer med midten i (x, y)?
     private function dekker(x as Float, y as Float, w as Float, h as Float, q as Array<Float>) as Boolean {
         var ex = q[2] - q[0];
@@ -272,10 +403,7 @@ class Kart {
         var ring = Skrift.ring(b, v.skala);
         var c = v.punkt(p.x[i] * 10.0, p.y[i] * 10.0);
         var n = p.slag.size();
-        var punkter = [] as Array<Array<Float>>;
-        for (var k = 0; k < n; k++) {
-            punkter.add(v.punkt(p.x[k] * 10.0, p.y[k] * 10.0));
-        }
+        var punkter = _punkter;
         // Bare det som er så nær at nummeret kan havne oppå det, er med videre. Forerunner 255 stopper en app etter 120 000 små utregninger, halvparten av de andre klokkene
         var langt = ring + s * 0.7 + 2.0 * w + 2.0 * h;
         var x0 = c[0] - langt;
@@ -289,26 +417,18 @@ class Kart {
                 ringer.add(k);
             }
         }
-        var naere = [] as Array<Array<Float>>; // bitene av streken: [x0, y0, x1, y1]
-        for (var k = 1; k < n && p.rekke; k++) {
-            if (hele || k == i || k == i + 1) {
-                var bit = [punkter[k - 1][0], punkter[k - 1][1]] as Array<Float>;
-                var kn = p.knekk[k];
-                if (kn != null) {
-                    v.linjen(kn, bit);
-                }
-                bit.add(punkter[k][0]);
-                bit.add(punkter[k][1]);
-                var ax = bit[0];
-                var ay = bit[1];
-                for (var m = 2; m < bit.size() && naere.size() < MEST_NAERE; m += 2) {
-                    var bx = bit[m];
-                    var by = bit[m + 1];
-                    if ((ax > x0 || bx > x0) && (ax < x1 || bx < x1) && (ay > y0 || by > y0) && (ay < y1 || by < y1)) {
+        var naere = [] as Array<Array<Float>>; // bitene av streken: [x0, y0, x1, y1]. De er alt regnet ut for dette utsnittet
+        if (p.rekke && _biterFra.size() == n) {
+            var til = hele || i + 1 >= n ? _biter.size() : _biterFra[i + 1];
+            for (var m = hele || i == 0 ? 0 : _biterFra[i - 1]; m < til && naere.size() < MEST_NAERE; m += 4) {
+                var ax = _biter[m];
+                var bx = _biter[m + 2];
+                if ((ax > x0 || bx > x0) && (ax < x1 || bx < x1)) {
+                    var ay = _biter[m + 1];
+                    var by = _biter[m + 3];
+                    if ((ay > y0 || by > y0) && (ay < y1 || by < y1)) {
                         naere.add([ax, ay, bx, by] as Array<Float>);
                     }
-                    ax = bx;
-                    ay = by;
                 }
             }
         }

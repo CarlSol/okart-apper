@@ -24,9 +24,6 @@ class Skjerm extends WatchUi.View {
     private var _app as Klokke;
     private var _b as Number; // bredden, og høyden. Alle klokkene er runde
     private var _dc as Graphics.Dc? = null;
-    private var _biter as Array<Float>? = null; // strekene i oversikten: [x0, y0, x1, y1, …]
-    private var _biterI as Utsnitt? = null; // utsnittet de gjelder
-    private var _biterUten as Number = 0; // strekket løperen er på, er ikke med
 
     function initialize(app as Klokke) {
         View.initialize();
@@ -100,7 +97,6 @@ class Skjerm extends WatchUi.View {
         } else {
             kartet();
             if (Prove.dobbelt()) { // prøven: også dobbelt så mye arbeid skal gå bra
-                _biter = null;
                 kartet();
             }
         }
@@ -601,25 +597,13 @@ class Skjerm extends WatchUi.View {
             q.add(v.punkt(p.x[i] * 10.0, p.y[i] * 10.0));
         }
         if (!fri) {
-            var biter = _biter;
-            if (hele && (biter == null || !v.likt(_biterI) || _biterUten != naa)) { // regnes ut én gang for hvert utsnitt. Numrene er ikke plassert da, så klokka gjør aldri begge deler i det samme bildet
-                biter = [] as Array<Float>;
-                for (var i = 1; i < n; i++) {
-                    if (i != naa) {
-                        streken(v, p.knekk[i], q[i - 1], q[i], r, biter);
-                    }
-                }
-                _biter = biter;
-                _biterI = v;
-                _biterUten = naa;
-            }
-            if (hele && biter != null) {
-                tegnBiter(biter, strek, strek, lilla);
+            if (hele) {
+                a.kart.streker(dc(), v, naa, strek, lilla);
             }
             if (naa > 0) { // strekket løperen er på, er tykkere i oversikten
-                biter = [] as Array<Float>;
-                streken(v, p.knekk[naa], q[naa - 1], q[naa], r, biter);
-                tegnBiter(biter, hele ? strek * 1.9 : strek, strek, lilla);
+                var biter = [] as Array<Float>;
+                Kart.streken(v, p.knekk[naa], q[naa - 1], q[naa], r, biter);
+                Kart.tegnBiter(dc(), biter, 0, 0, hele ? strek * 1.9 : strek, strek, lilla);
             }
         }
         if (veien) {
@@ -840,50 +824,6 @@ class Skjerm extends WatchUi.View {
         ett(f.gjetter ? "Gå rundt stup og vann" : (vei != null ? "på stien til " : (f.rett ? "luftlinje til " : "i sporet til ")) + Skrift.rent(a.stedsnavn(f.mot)), b * 0.825, b * 0.066, farge, false);
         ett(vei != null ? "etter kartet" : f.gjetter || f.rett ? "Start: Kart" : "luftlinje " + Klokke.langt(f.luftlinje()), b * 0.9, b * 0.055, farge, false);
         bue();
-    }
-
-    //! Streken fram til en post, gjennom punktene der den knekker, lagt til i ut som [x0, y0, x1, y1, …]. Den slutter ved ringene, og er lik hele tiden, også når løperen er forbi knekken
-    private function streken(v as Utsnitt, k as Array<Float>?, fra as Array<Float>, til as Array<Float>, r as Float, ut as Array<Float>) as Void {
-        var q = [fra[0], fra[1]] as Array<Float>;
-        if (k != null) {
-            v.linjen(k, q);
-        }
-        q.add(til[0]);
-        q.add(til[1]);
-        var n = q.size();
-        if (n == 4 && Regning.avstand(fra[0], fra[1], til[0], til[1]) <= 2 * r) {
-            return;
-        }
-        kort(q, 0, 2, r);
-        kort(q, n - 2, n - 4, r);
-        for (var j = 2; j < n; j += 2) {
-            ut.add(q[j - 2]);
-            ut.add(q[j - 1]);
-            ut.add(q[j]);
-            ut.add(q[j + 1]);
-        }
-    }
-
-    //! Flytter punkt a i q så langt som r mot punkt b, men aldri forbi
-    private function kort(q as Array<Float>, a as Number, b as Number, r as Float) as Void {
-        var dx = q[b] - q[a];
-        var dy = q[b + 1] - q[a + 1];
-        var langt = Math.sqrt(dx * dx + dy * dy).toFloat();
-        var f = langt > r ? r / langt : (langt > 0.0 ? 1.0 : 0.0);
-        q[a] += dx * f;
-        q[a + 1] += dy * f;
-    }
-
-    //! Først en hvit kant under alle, så fargen. Pennen stilles bare to ganger: en løype kan ha 260 biter, og klokka stopper en app som bruker for lang tid på et bilde
-    private function tegnBiter(q as Array<Float>, w as Float, strek as Float, farge as Number) as Void {
-        var d = dc();
-        for (var i = 0; i < 2; i++) {
-            d.setColor(i == 0 ? HVIT : farge, Graphics.COLOR_TRANSPARENT);
-            d.setPenWidth((i == 0 ? w + strek * 0.9 : w) + 0.5);
-            for (var j = 0; j < q.size(); j += 4) {
-                d.drawLine(q[j], q[j + 1], q[j + 2], q[j + 3]);
-            }
-        }
     }
 
     //! Trekant for start, ring for post og to ringer for mål
