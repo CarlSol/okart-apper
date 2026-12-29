@@ -90,30 +90,35 @@ struct Kart: View, Equatable {
     private func loype(_ c: inout GraphicsContext) {
         let u = q.u, b = u.b, r = u.ring, strek = max(2, b / 145)
         let lilla = Color(rgb: p.lilla), steder = p.steder.map { u.punkt($0) }
-        func farge(_ i: Int) -> Color { return q.plukk && q.tatt.contains(i) ? Color(white: 0.33) : lilla }
+        func farge(_ tatt: Bool) -> Color { return tatt ? Color(white: 0.33) : lilla }
         func med(_ i: Int) -> Bool { return q.hele || abs(i - q.naa) <= 1 }
         if q.streker && !q.plukk {
+            var andre = Path(), naa = Path() // samlet i få drag, for en stor løype har hundrevis av streker
             for i in 1..<steder.count where q.hele || i == q.naa {
-                let linje = fraRingTilRing(streken(i, steder), r)
+                let linje = fraRingTilRing(streken(i, steder), r).map { $0.cg }
                 if linje.count < 2 { continue }
-                var s = Path()
-                s.addLines(linje.map { $0.cg })
-                let w = q.hele && i == q.naa ? strek * 1.9 : strek
+                if q.hele && i == q.naa { naa.addLines(linje) } else { andre.addLines(linje) }
+            }
+            for (s, w) in [(andre, strek), (naa, strek * 1.9)] {
                 c.stroke(s, with: .color(.white), style: StrokeStyle(lineWidth: w + strek * 0.9, lineJoin: .round))
                 c.stroke(s, with: .color(lilla), style: StrokeStyle(lineWidth: w, lineJoin: .round))
             }
         }
+        var igjen = Path(), tatt = Path()
         for i in steder.indices where med(i) {
             let s = form(p.steder[i].slag, steder[i], r, !q.plukk && i + 1 < steder.count ? steder[i + 1] : nil)
+            if q.plukk && q.tatt.contains(i) { tatt.addPath(s) } else { igjen.addPath(s) }
+        }
+        for (s, f) in [(tatt, farge(true)), (igjen, farge(false))] {
             c.stroke(s, with: .color(.white), lineWidth: strek * 1.9)
-            c.stroke(s, with: .color(farge(i)), lineWidth: strek)
+            c.stroke(s, with: .color(f), lineWidth: strek)
         }
         veien(&c)
         let n: Double = b * 0.042, nord = u.vinkel == 0 ? nil : nordpunkt(r, n)
         var brukt = [CGRect(x: b * 0.64, y: 0, width: b * 0.36, height: u.h * 0.165)] // klokkeslettet
         if let m = nord { brukt.append(CGRect(x: m.x - n, y: m.y - n, width: 2 * n, height: 2 * n)) }
         if let k = q.knekk { brukt.append(k) }
-        numre(&c, steder, r, farge, med, brukt)
+        numre(&c, steder, r, { farge(q.plukk && q.tatt.contains($0)) }, med, brukt)
         if let m = q.meg { meg(&c, m, strek) }
         if let m = nord {
             c.fill(Path(ellipseIn: CGRect(x: m.x - n, y: m.y - n, width: 2 * n, height: 2 * n)), with: .color(.blaa))
@@ -145,52 +150,81 @@ struct Kart: View, Equatable {
     }
 
     /// Tallene ved ringene, der de dekker minst: ikke oppå en annen ring, streken eller et annet tall.
+    /// Er det trangt på hele løypa, står tallet uten poeng. Er det fortsatt ikke plass, kommer det når løperen zoomer inn, for to tall oppå hverandre kan ingen lese.
     private func numre(_ c: inout GraphicsContext, _ steder: [Skjermpunkt], _ r: Double, _ farge: (Int) -> Color, _ med: (Int) -> Bool, _ opptatt: [CGRect]) {
-        let u = q.u, b = u.b, h = u.h, s = b * (q.hele && u.skala < 0.8 ? 0.075 : 0.1), felt = h * 0.125
-        var brukt = opptatt
+        let u = q.u, b = u.b, h = u.h, s = b * (q.hele && u.skala < 0.8 ? 0.075 : 0.1), hh: Double = s * 0.38, kant = b * 0.007
+        var tall: [CGRect] = []
         var strekene: [(Skjermpunkt, Skjermpunkt)] = []
-        if !q.plukk { for j in 1..<steder.count where q.hele || j == q.naa { let l = streken(j, steder); strekene += zip(l, l.dropFirst()) } }
-        for i in steder.indices where med(i) && p.steder[i].slag == .post {
+        if q.streker && !q.plukk { for j in 1..<steder.count where q.hele || j == q.naa { let l = streken(j, steder); strekene += zip(l, l.dropFirst()) } }
+        func rang(_ i: Int) -> Int {
+            if !q.plukk && i == q.naa { return 0 }
+            return q.tatt.contains(i) ? 2 : 1
+        }
+        let poster: [Int] = steder.indices.filter { med($0) && p.steder[$0].slag == .post }
+        let viktigst: [Int] = poster.sorted { (a: Int, z: Int) -> Bool in rang(a) == rang(z) ? a < z : rang(a) < rang(z) }
+        for i in viktigst {
             let t = steder[i]
             guard t.x > -r, t.y > -r, t.x < b + r, t.y < h + r else { continue }
-            var ord = Text(q.plukk ? "\(p.steder[i].kode)" : "\(i)").font(.system(size: s, weight: .heavy))
-            if p.poeng.indices.contains(i) { ord = ord + Text(" \(p.poeng[i])p").font(.system(size: s * 0.72, weight: .bold)) }
-            let hvit = c.resolve(ord.foregroundColor(.white)), w = Double(hvit.measure(in: CGSize(width: b, height: h)).width) / 2, hh: Double = s * 0.38
-            // Bare det som er så nær at tallet kan treffe det. Med 60 poster er resten nesten alt
-            let vidde: Double = 2 * (r + s * 0.12 + 1.5 * w + 1.5 * hh)
-            let nabolag = CGRect(x: t.x - vidde, y: t.y - vidde, width: 2 * vidde, height: 2 * vidde)
-            let ringer = steder.filter { nabolag.insetBy(dx: -r, dy: -r).contains($0.cg) }, tall = brukt.filter { $0.intersects(nabolag) }
-            let streker = strekene.filter { min($0.0.x, $0.1.x) <= nabolag.maxX && max($0.0.x, $0.1.x) >= nabolag.minX && min($0.0.y, $0.1.y) <= nabolag.maxY && max($0.0.y, $0.1.y) >= nabolag.minY }
-            var best = Double.infinity, sted = Skjermpunkt(x: 0, y: 0)
-            for k in 0..<16 {
-                let a: Double = (Double(k) - 2) * Double.pi / 8, ux: Double = cos(a), uy: Double = sin(a)
-                let sideveis: Double = w / max(1e-6, abs(ux)), oppned: Double = hh / max(1e-6, abs(uy))
-                let langt: Double = r + s * 0.12 + min(sideveis, oppned)
-                let m = Skjermpunkt(x: t.x + ux * langt, y: t.y + uy * langt)
-                let boks = CGRect(x: m.x - w, y: m.y - hh, width: 2 * w, height: 2 * hh)
-                var pris: Double = Double(min(k, 16 - k)) * 0.1
-                if m.y - hh < felt || m.y + hh > h - felt { pris += 20 }
-                if m.x - w < b * 0.02 || m.x + w > b * 0.98 { pris += 20 }
-                for o in ringer {
-                    let vekk: Double = max(0, abs(o.x - m.x) - w), ned: Double = max(0, abs(o.y - m.y) - hh)
-                    if hypot(vekk, ned) < r { pris += 6 }
+            let nummer = Text(q.plukk ? "\(p.steder[i].kode)" : "\(i)").font(.system(size: s, weight: .heavy))
+            var forsok = [nummer]
+            if p.poeng.indices.contains(i) { forsok.insert(nummer + Text(" \(p.poeng[i])p").font(.system(size: s * 0.72, weight: .bold)), at: 0) }
+            for ord in forsok {
+                var tekst = c.resolve(ord)
+                let w = Double(tekst.measure(in: CGSize(width: b, height: h)).width) / 2
+                let (sted, dekker) = plass(t, w, hh, r, s, steder, strekene, opptatt, tall)
+                if dekker && q.hele { continue }
+                tall.append(CGRect(x: sted.x - w, y: sted.y - hh, width: 2 * w, height: 2 * hh))
+                tekst.shading = .color(.white)
+                for (dx, dy) in [(-1.0, -1.0), (0, -1.4), (1, -1), (-1.4, 0), (1.4, 0), (-1, 1), (0, 1.4), (1, 1)] {
+                    c.draw(tekst, at: CGPoint(x: sted.x + dx * kant, y: sted.y + dy * kant))
                 }
-                for o in tall where o.intersects(boks) { pris += 10 }
-                if q.streker && !q.plukk {
-                    for (a, z) in streker {
-                        let f = nermest(m, a, z)
-                        if abs(f.x - m.x) < w && abs(f.y - m.y) < hh { pris += 4 }
-                    }
-                }
-                if pris < best { best = pris; sted = m }
+                tekst.shading = .color(farge(i))
+                c.draw(tekst, at: sted.cg)
+                break
             }
-            brukt.append(CGRect(x: sted.x - w, y: sted.y - hh, width: 2 * w, height: 2 * hh))
-            let kant = b * 0.007
-            for (dx, dy) in [(-1.0, -1.0), (0, -1.4), (1, -1), (-1.4, 0), (1.4, 0), (-1, 1), (0, 1.4), (1, 1)] {
-                c.draw(hvit, at: CGPoint(x: sted.x + dx * kant, y: sted.y + dy * kant))
-            }
-            c.draw(ord.foregroundColor(farge(i)), at: sted.cg)
         }
+    }
+
+    /// Den beste plassen rundt ringen i t for et tall som er 2w bredt og 2hh høyt, og om det dekker et annet tall der.
+    private func plass(_ t: Skjermpunkt, _ w: Double, _ hh: Double, _ r: Double, _ s: Double, _ steder: [Skjermpunkt], _ strekene: [(Skjermpunkt, Skjermpunkt)], _ opptatt: [CGRect], _ tall: [CGRect]) -> (Skjermpunkt, Bool) {
+        let b = q.u.b, h = q.u.h, felt = h * 0.125
+        // Bare det som er så nær at tallet kan treffe det. Med 60 poster er resten nesten alt
+        let vidde: Double = r + s * 0.12 + 2 * w + 2 * hh
+        let x0 = t.x - vidde, x1 = t.x + vidde, y0 = t.y - vidde, y1 = t.y + vidde
+        let nabolag = CGRect(x: x0, y: y0, width: 2 * vidde, height: 2 * vidde)
+        let ringer = steder.filter { (o: Skjermpunkt) -> Bool in abs(o.x - t.x) < vidde + r && abs(o.y - t.y) < vidde + r }
+        let naer = tall.filter { $0.intersects(nabolag) }, faste = opptatt.filter { $0.intersects(nabolag) }
+        let streker = strekene.filter { (l: (Skjermpunkt, Skjermpunkt)) -> Bool in
+            let (a, z) = l
+            if a.x > x1 && z.x > x1 || a.x < x0 && z.x < x0 { return false }
+            return !(a.y > y1 && z.y > y1 || a.y < y0 && z.y < y0)
+        }
+        var best = Double.infinity, sted = t, dekker = false
+        for k in 0..<16 {
+            let a: Double = (Double(k) - 2) * Double.pi / 8, ux: Double = cos(a), uy: Double = sin(a)
+            let sideveis: Double = w / max(1e-6, abs(ux)), oppned: Double = hh / max(1e-6, abs(uy))
+            let langt: Double = r + s * 0.12 + min(sideveis, oppned)
+            let m = Skjermpunkt(x: t.x + ux * langt, y: t.y + uy * langt)
+            let boks = CGRect(x: m.x - w, y: m.y - hh, width: 2 * w, height: 2 * hh)
+            var pris: Double = Double(min(k, 16 - k)) * 0.1
+            if m.y - hh < felt || m.y + hh > h - felt { pris += 20 }
+            if m.x - w < b * 0.02 || m.x + w > b * 0.98 { pris += 20 }
+            let oppaa = naer.contains { $0.intersects(boks) }
+            if oppaa { pris += q.hele ? 100 : 10 }
+            if pris >= best { continue }
+            for o in faste where o.intersects(boks) { pris += 10 }
+            for o in ringer {
+                let vekk: Double = max(0, abs(o.x - m.x) - w), ned: Double = max(0, abs(o.y - m.y) - hh)
+                if vekk * vekk + ned * ned < r * r { pris += 6 }
+            }
+            if pris >= best { continue }
+            for (a, z) in streker {
+                let f = nermest(m, a, z)
+                if abs(f.x - m.x) < w && abs(f.y - m.y) < hh { pris += 4 }
+            }
+            if pris < best { best = pris; sted = m; dekker = oppaa }
+        }
+        return (sted, dekker)
     }
 
     private func nermest(_ m: Skjermpunkt, _ a: Skjermpunkt, _ z: Skjermpunkt) -> Skjermpunkt {
@@ -207,22 +241,26 @@ struct Kart: View, Equatable {
         if q.gaatt.count > 1 {
             var gammel = Path()
             let s = q.gaatt.map { q.u.punkt($0).cg }
+            var sist = -1
             for i in 1..<s.count where !q.gaatt[i].hull && synes(s[i - 1], s[i]) {
-                gammel.move(to: s[i - 1])
+                if sist != i - 1 { gammel.move(to: s[i - 1]) }
                 gammel.addLine(to: s[i])
+                sist = i
             }
             c.stroke(gammel, with: .color(.white.opacity(0.8)), style: StrokeStyle(lineWidth: q.u.b * 0.017, lineCap: .round, lineJoin: .round))
             c.stroke(gammel, with: .color(.blaa.opacity(0.55)), style: StrokeStyle(lineWidth: q.u.b * 0.009, lineCap: .round, lineJoin: .round))
         }
         var hel = Path(), prikket = Path()
         let s = q.vei.map { q.u.punkt($0).cg }
+        var sist = -1
         for i in 1..<s.count where synes(s[i - 1], s[i]) {
             if q.vei[i - 1].hull && i > 1 {
                 prikket.move(to: s[i - 1])
                 prikket.addLine(to: s[i])
             } else {
-                hel.move(to: s[i - 1])
+                if sist != i - 1 { hel.move(to: s[i - 1]) }
                 hel.addLine(to: s[i])
+                sist = i
             }
         }
         let w = q.u.b * 0.02

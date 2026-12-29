@@ -817,11 +817,14 @@ public final class Klokke {
 
     /// Der løperen har gått, med minst ti meter mellom stedene. Mer synes ikke på en klokke.
     public var gaatt: [Sporpunkt] {
-        return glissent(spor.map { $0.punkt }, 10)
+        return glissent(spor.map { $0.punkt }, max(10, fint))
     }
 
     /// Veien tilbake slik den tegnes, fra løperen til målet.
-    public var veilinje: [Sporpunkt] { return glissent(vei?.linje ?? [], 5) }
+    public var veilinje: [Sporpunkt] { return glissent(vei?.linje ?? [], max(5, fint)) }
+
+    /// Meter som er fire skjermpunkter på kartet som vises. Tettere enn det synes ikke.
+    private var fint: Double { return 4 / (utsnitt?.skala ?? 1) }
 
     /// «300 meter», «1,3 km». Rundet opp, for heller litt for langt enn for kort.
     public nonisolated static func rundt(_ m: Double) -> String {

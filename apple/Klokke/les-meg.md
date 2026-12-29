@@ -76,7 +76,7 @@ swift test --package-path apple/Klokke/Kjerne
 går på Linux på noen sekunder. `.github/workflows/klokke.yml` gjør det ved hver endring, og prøver appen på en liten og en stor klokke. Bildene ligger ved kjøringen på GitHub. Står det `[bare kjernen]` i meldingen, går bare prøvene på Linux. `[ti ganger]` lagrer turer ti ganger på rad på hver klokke.
 
 ### De verste tilfellene
-`VersteTests.swift` prøver 60 poster i omvendt og tilfeldig rekkefølge, tett felt, den største løypa formatet tillater, og «Vis veien tilbake» etter 5, 11 og 22 km, med hull i sporet og en omvei. Hvert sekund må klokka bli ferdig i god tid. I simulatoren tegnes kartet med 60 poster, 200 knekker og 22 km spor, og en tur med 8000 steder lagres i Trening. Simulatoren er raskere enn en klokke, så tallene sier bare om noe er mye for tungt.
+`VersteTests.swift` prøver 60 poster i omvendt og tilfeldig rekkefølge, tett felt, den største løypa formatet tillater, og «Vis veien tilbake» etter 5, 11 og 22 km, med hull i sporet og en omvei. Hvert sekund må klokka bli ferdig i god tid. I simulatoren tegnes kartet med 60 poster, 200 knekker og 22 km spor, og en tur med 8000 steder lagres i Trening. Er det trangt på hele løypa, viser kartet ringen uten poeng eller tall til løperen zoomer inn. Simulatoren er raskere enn en klokke, så tallene sier bare om noe er mye for tungt.
 
 ## Hvilke klokker
 watchOS 10 og nyere: Series 4 og nyere, SE og Ultra. Series 3 og eldre får den ikke. Bare watchOS 26 er prøvd, i simulator.
