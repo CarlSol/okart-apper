@@ -1,3 +1,4 @@
+import Toybox.Application;
 import Toybox.Lang;
 import Toybox.System;
 import Toybox.Timer;
@@ -52,7 +53,26 @@ class Langt {
         return (i / 60) * 14.0;
     }
 
+    private function bilde() as Boolean {
+        return _hva.equals("bilde");
+    }
+
+    //! «bilde-2000»: løpet går, sporet er langt, og GPS-en har vært borte. Da skal skjermen si at klokka regner
+    private function vis() as Void {
+        var app = (Application.getApp() as OkartApp).klokke();
+        var t = _f.tilstand();
+        t[9] = _f.x + 300.0; // et annet sted enn det løperen er på nå
+        var ny = new Fotspor(_p);
+        ny.fortsett(t, _f.deler);
+        app.fot = ny;
+        app.gaa(S_VEI);
+        System.println("LANGT VISES");
+    }
+
     function fyll() as Void {
+        if (bilde() && _i == 0 && !(Application.getApp() as OkartApp).klokke().iGang()) {
+            return;
+        }
         for (var j = 0; j < 8 && _i < _n; j++) {
             _t += 6000;
             _f.gaatt(vx(_i), vy(_i), _t);
@@ -68,6 +88,10 @@ class Langt {
                 _g.vis([MOT_START, 0, 0] as Array<Number>);
             }
             System.println("LANGT FYLT " + _f.antall + " steder, " + _f.lengde.toNumber() + " m");
+            if (bilde()) {
+                vis();
+                return;
+            }
             _i = 0;
             _sy = vy(_n - 1);
             _timer.start(method(:gaa), 50, true);
