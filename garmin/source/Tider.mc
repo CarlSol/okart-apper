@@ -143,18 +143,14 @@ module Tider {
         for (var i = 0; i < n; i++) {
             if (s[i][2] >= 1.0) {
                 fart.add((s[i][1] / s[i][2]).toFloat());
-                for (var k = fart.size() - 1; k > 0 && fart[k] < fart[k - 1]; k--) {
-                    var f = fart[k];
-                    fart[k] = fart[k - 1];
-                    fart[k - 1] = f;
-                }
             }
         }
         if (fart.size() < 2) {
             return 0;
         }
         var m = fart.size() / 2;
-        var vanlig = (fart.size() % 2 == 1 ? fart[m] : (fart[m - 1] + fart[m]) / 2.0) * s[n][2];
+        var plass = Regning.sortert(fart);
+        var vanlig = (fart.size() % 2 == 1 ? fart[plass[m]] : (fart[plass[m - 1]] + fart[plass[m]]) / 2.0) * s[n][2];
         var mer = s[n][1] - vanlig;
         return mer > TID_TREGT && mer > vanlig / 4.0 ? mer.toNumber() : 0;
     }

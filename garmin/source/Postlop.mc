@@ -48,6 +48,35 @@ module Regning {
         return Math.sqrt(dx * dx + dy * dy).toFloat();
     }
 
+    //! Plassene i v fra den minste verdien til den største, og like i den rekkefølgen de står. Å sette inn én og én tok så lang tid med 60 poster at klokka kunne stoppe appen
+    function sortert(v as Array<Numeric>) as Array<Number> {
+        var n = v.size();
+        var fra = new [n] as Array<Number>;
+        for (var i = 0; i < n; i++) {
+            fra[i] = i;
+        }
+        for (var bit = 1; bit < n; bit *= 2) { // to og to sorterte biter flettes, og bitene blir dobbelt så lange for hver runde
+            var til = new [n] as Array<Number>;
+            for (var a = 0; a < n; a += 2 * bit) {
+                var i = a;
+                var midt = a + bit < n ? a + bit : n;
+                var k = midt;
+                var slutt = midt + bit < n ? midt + bit : n;
+                for (var o = a; o < slutt; o++) {
+                    if (k >= slutt || i < midt && v[fra[i]] <= v[fra[k]]) {
+                        til[o] = fra[i];
+                        i++;
+                    } else {
+                        til[o] = fra[k];
+                        k++;
+                    }
+                }
+            }
+            fra = til;
+        }
+        return fra;
+    }
+
     //! Hvor stor del av streken fra a til b som ligger i sirkelen med radius r rundt c, 0 til 1
     function delInne(ax as Float, ay as Float, bx as Float, by as Float, cx as Float, cy as Float, r as Float) as Float {
         var dx = bx - ax;
@@ -572,17 +601,20 @@ class Postlop {
     //! Halve veien til den nærmeste andre posten. Starten teller ikke, og heller ikke en post som er satt opp to ganger på samme sted
     private function tak(i as Number) as Float {
         if (_tak[i] < 0.0) {
-            var minst = 1000000.0;
+            var minst = 4000000000000.0; // avstanden ganget med seg selv. Med mange poster tett sammen regnes alle ut i det samme draget, så dette skal være raskt
+            var x = _p.x;
+            var y = _p.y;
+            var her = x[i];
+            var der = y[i];
             for (var k = 0; k < _tak.size(); k++) {
-                if (k == i || _p.slag[k] == SLAG_START || samme(i, k)) {
-                    continue;
-                }
-                var d = langt(_p.x[i], _p.y[i], k) / 2.0;
-                if (d < minst) {
+                var dx = x[k] - her;
+                var dy = y[k] - der;
+                var d = dx * dx + dy * dy;
+                if (d < minst && k != i && _p.slag[k] != SLAG_START && !samme(i, k)) {
                     minst = d;
                 }
             }
-            _tak[i] = minst;
+            _tak[i] = Math.sqrt(minst).toFloat() / 2.0;
         }
         return _tak[i];
     }
@@ -642,16 +674,22 @@ class Postlop {
             return ut;
         }
         var forrige = s;
-        var rad = [] as Array<Number>; // sorteres mens den fylles. Å lete etter den neste hver gang tok så lang tid med 60 poster at klokka stoppet appen
+        var rad = [] as Array<Number>;
+        var naar = [] as Array<Number>; // det de sorteres etter. De som ikke er tatt, kommer sist, i løypas rekkefølge
         for (var k = 0; k < maate.size(); k++) {
             if (_p.slag[k] == SLAG_START || (_p.slag[k] == SLAG_MAAL && !tatt(k))) {
                 continue;
             }
             rad.add(k);
-            for (var n = rad.size() - 1; n > 0 && foer(k, rad[n - 1]); n--) {
-                rad[n] = rad[n - 1];
-                rad[n - 1] = k;
+            naar.add(maate[k] == TATT_IKKE ? 2147483647 : tid[k]);
+        }
+        if (!_p.rekke) {
+            var plass = Regning.sortert(naar);
+            var ny = [] as Array<Number>;
+            for (var n = 0; n < plass.size(); n++) {
+                ny.add(rad[plass[n]]);
             }
+            rad = ny;
         }
         for (var n = 0; n < rad.size(); n++) {
             var i = rad[n];
@@ -663,15 +701,5 @@ class Postlop {
             }
         }
         return ut;
-    }
-
-    private function foer(i as Number, k as Number) as Boolean {
-        if (_p.rekke || (maate[i] == TATT_IKKE && maate[k] == TATT_IKKE)) {
-            return i < k;
-        }
-        if (maate[i] == TATT_IKKE || maate[k] == TATT_IKKE) {
-            return maate[k] == TATT_IKKE;
-        }
-        return tid[i] == tid[k] ? i < k : tid[i] < tid[k];
     }
 }

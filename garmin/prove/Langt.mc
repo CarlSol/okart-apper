@@ -12,6 +12,7 @@ class Langt {
     private var _n as Number = 0;
     private var _hva as String = "";
     private var _resten as String; // «kart-500,hull-500»: én om gangen
+    private var _l as Array<Postlop> = [] as Array<Postlop>;
     private var _i as Number = 0;
     private var _t as Number = 0;
     private var _timer as Timer.Timer = new Timer.Timer();
@@ -42,7 +43,35 @@ class Langt {
         _hva = valg.substring(0, k) as String;
         _n = (valg.substring(k + 1, valg.length()) as String).toNumber() as Number;
         System.println("LANGT BEGYNNER " + valg);
+        if (_hva.equals("tett")) { // mange poster på et lite felt: reglene for en måling, uten sporet
+            _l = [new Postlop(_p), new Postlop(_p)] as Array<Postlop>;
+            _l[0].begynn(0);
+            _l[1].begynn(0);
+            _timer.start(method(:tett), 50, true);
+            return;
+        }
         _timer.start(method(:fyll), 50, true);
+    }
+
+    //! Én måling i hvert drag tvers over feltet, så resten av postene med knappen, og til slutt resultatet
+    function tett() as Void {
+        var antall = Prove.dobbelt() ? 2 : 1;
+        _i++;
+        System.println("LANGT tett " + _n + " drag " + _i);
+        for (var j = 0; j < antall; j++) {
+            if (_i < 90) {
+                _l[j].maaling((2400 + _i * 14) / 10.0, (2665 + (_i % 7) * 9) / 10.0, 5.0, _i * 1000);
+            } else if (_i < 150) {
+                _l[j].knapp(150 - _i, _i * 1000, null);
+            } else if (_i == 150) {
+                _l[j].resultat();
+            }
+        }
+        if (_i >= 150) {
+            _timer.stop();
+            System.println("LANGT GIKK BRA tett " + _n + ", " + _l[0].resultat().size() + " rader");
+            neste();
+        }
     }
 
     private function vx(i as Number) as Float {
