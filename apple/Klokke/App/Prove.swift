@@ -45,14 +45,19 @@ final class Prove {
     /// Så lenge brukte hver tegning av kartet, i millisekunder.
     nonisolated(unsafe) static var tegnet: [Double] = []
 
-    private var forlenge = UserDefaults.standard.string(forKey: "langt") != nil
-    func forlenget(_ t: Tur) -> Tur {
-        guard forlenge, let a = t.spor.first else { return t }
-        forlenge = false
-        let n = 8000, ms = t.slutt - t.start
-        return Tur(id: t.id, start: t.start, slutt: t.slutt, poster: t.poster, spor: (0..<n).map { i in
-            Gaatt(punkt: Sporpunkt(x: a.punkt.x, y: a.punkt.y, tid: t.start + ms * Int64(i) / Int64(n)), lat: a.lat + Double(i % 400) * 2e-5, lon: a.lon + Double(i / 400) * 4e-4, feil: 5)
-        })
+    private let langt = UserDefaults.standard.string(forKey: "langt") != nil
+    private var forlenget = "" // turen som får det lange sporet. Et nytt forsøk på den får det også
+    func medLangtSpor(_ t: Tur) -> Tur {
+        guard langt, forlenget.isEmpty || forlenget == t.id, let a = t.spor.first else { return t }
+        forlenget = t.id
+        var spor: [Gaatt] = []
+        for i in 0..<8000 {
+            let tid: Int64 = t.start + (t.slutt - t.start) * Int64(i) / 8000
+            let lat: Double = a.lat + Double(i % 400) * 0.00002
+            let lon: Double = a.lon + Double(i / 400) * 0.0004
+            spor.append(Gaatt(punkt: Sporpunkt(x: a.punkt.x, y: a.punkt.y, tid: tid), lat: lat, lon: lon, feil: 5))
+        }
+        return Tur(id: t.id, start: t.start, slutt: t.slutt, poster: t.poster, spor: spor)
     }
 
     // ---------- når Helse ikke svarer som den skal ----------
@@ -124,7 +129,10 @@ final class Prove {
         case "poeng-hvilken": staa(4); gaa(x + 60, y); valgt(.ved)
         case "verst-plukk", "verst-strek": // 60 poster, og så mange knekker som en løype kan ha. Kartet dras rundt, som med en finger
             staa(4); valgt(.seKart)
-            maal(navn) { i in self.k.flytt(i % 20 < 10 ? 9 : -9, i % 14 < 7 ? 7 : -7) }
+            maal(navn) { i in
+                let dx: Double = i % 20 < 10 ? 9 : -9, dy: Double = i % 14 < 7 ? 7 : -7
+                self.k.flytt(dx, dy)
+            }
         case "verst-tilbake", "verst-tilbake-hele": // 22 km fram og tilbake på kartet
             staa(4)
             for i in 0..<16 { gaa(i % 2 == 0 ? 950 : 2350, 900 + Double(i) * 14); gaa(x, 914 + Double(i) * 14) }
@@ -191,7 +199,9 @@ final class Prove {
                 try? await Task.sleep(for: .milliseconds(60))
             }
             let t = Prove.tegnet.sorted()
-            si("TEGNET \(navn): \(t.count) ganger, vanlig \(Int((t.isEmpty ? 0 : t[t.count / 2]).rounded(.up))) ms, verst \(Int((t.last ?? 0).rounded(.up))) ms")
+            let midt: Double = t.isEmpty ? 0 : t[t.count / 2], verst: Double = t.last ?? 0
+            let vanligMs = Int(midt.rounded(.up)), verstMs = Int(verst.rounded(.up))
+            si("TEGNET \(navn): \(t.count) ganger, vanlig \(vanligMs) ms, verst \(verstMs) ms")
         }
     }
 

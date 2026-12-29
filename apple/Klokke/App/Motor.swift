@@ -198,7 +198,7 @@ final class Motor: ObservableObject, Verden {
         }
         #endif
         #if DEBUG
-        let tur = prove.forlenget(tur)
+        let tur = prove.medLangtSpor(tur)
         let fra = ContinuousClock.now
         #endif
         let svar = await okt.skriv(tur)
