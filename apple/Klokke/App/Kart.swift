@@ -49,6 +49,11 @@ final class Kartbilder: ObservableObject {
     }
 }
 
+/// Den halve bredden til hvert tall, så den ikke måles på nytt i hvert bilde. Brukes bare når kartet tegnes, på hovedtråden.
+private enum Tallbredder {
+    nonisolated(unsafe) static var kjent: [String: Double] = [:]
+}
+
 /// Kartet med løypa. Fyller hele skjermen, også bak kantene.
 struct Kart: View, Equatable {
     let p: Pakke
@@ -153,6 +158,8 @@ struct Kart: View, Equatable {
     /// Er det trangt på hele løypa, står tallet uten poeng. Er det fortsatt ikke plass, kommer det når løperen zoomer inn, for to tall oppå hverandre kan ingen lese.
     private func numre(_ c: inout GraphicsContext, _ steder: [Skjermpunkt], _ r: Double, _ farge: (Int) -> Color, _ med: (Int) -> Bool, _ opptatt: [CGRect]) {
         let u = q.u, b = u.b, h = u.h, s = b * (q.hele && u.skala < 0.8 ? 0.075 : 0.1), hh: Double = s * 0.38, kant = b * 0.007
+        let hjorner: [(Double, Double)] = [(-1, -1), (1, -1), (-1, 1), (1, 1)], midt: [(Double, Double)] = [(0, -1.4), (-1.4, 0), (1.4, 0), (0, 1.4)]
+        let rundt = q.hele ? hjorner : hjorner + midt // den hvite kanten. Tallene på hele løypa er små, og da holder det med fire
         var tall: [CGRect] = []
         var strekene: [(Skjermpunkt, Skjermpunkt)] = []
         if q.streker && !q.plukk { for j in 1..<steder.count where q.hele || j == q.naa { let l = streken(j, steder); strekene += zip(l, l.dropFirst()) } }
@@ -165,24 +172,37 @@ struct Kart: View, Equatable {
         for i in viktigst {
             let t = steder[i]
             guard t.x > -r, t.y > -r, t.x < b + r, t.y < h + r else { continue }
-            let nummer = Text(q.plukk ? "\(p.steder[i].kode)" : "\(i)").font(.system(size: s, weight: .heavy))
-            var forsok = [nummer]
-            if p.poeng.indices.contains(i) { forsok.insert(nummer + Text(" \(p.poeng[i])p").font(.system(size: s * 0.72, weight: .bold)), at: 0) }
-            for ord in forsok {
-                var tekst = c.resolve(ord)
-                let w = Double(tekst.measure(in: CGSize(width: b, height: h)).width) / 2
+            let nummer = q.plukk ? "\(p.steder[i].kode)" : "\(i)"
+            let forsok: [String] = p.poeng.indices.contains(i) ? [" \(p.poeng[i])p", ""] : [""]
+            for poeng in forsok {
+                let navn = "\(nummer)\(poeng)/\(Int(s * 10))"
+                var tekst: GraphicsContext.ResolvedText? // lages først når den trengs, for det er det som tar tid
+                if Tallbredder.kjent[navn] == nil {
+                    let ny = c.resolve(tallet(nummer, poeng, s))
+                    Tallbredder.kjent[navn] = Double(ny.measure(in: CGSize(width: b, height: h)).width) / 2
+                    tekst = ny
+                }
+                let w = Tallbredder.kjent[navn] ?? 0
                 let (sted, dekker) = plass(t, w, hh, r, s, steder, strekene, opptatt, tall)
                 if dekker && q.hele { continue }
+                var ord = tekst ?? c.resolve(tallet(nummer, poeng, s))
                 tall.append(CGRect(x: sted.x - w, y: sted.y - hh, width: 2 * w, height: 2 * hh))
-                tekst.shading = .color(.white)
-                for (dx, dy) in [(-1.0, -1.0), (0, -1.4), (1, -1), (-1.4, 0), (1.4, 0), (-1, 1), (0, 1.4), (1, 1)] {
-                    c.draw(tekst, at: CGPoint(x: sted.x + dx * kant, y: sted.y + dy * kant))
+                ord.shading = .color(.white)
+                for (dx, dy) in rundt {
+                    c.draw(ord, at: CGPoint(x: sted.x + dx * kant, y: sted.y + dy * kant))
                 }
-                tekst.shading = .color(farge(i))
-                c.draw(tekst, at: sted.cg)
+                ord.shading = .color(farge(i))
+                c.draw(ord, at: sted.cg)
                 break
             }
         }
+    }
+
+    /// Nummeret, med poengene mindre ved siden av.
+    private func tallet(_ nummer: String, _ poeng: String, _ s: Double) -> Text {
+        let stort = Text(nummer).font(.system(size: s, weight: .heavy))
+        if poeng.isEmpty { return stort }
+        return stort + Text(poeng).font(.system(size: s * 0.72, weight: .bold))
     }
 
     /// Den beste plassen rundt ringen i t for et tall som er 2w bredt og 2hh høyt, og om det dekker et annet tall der.
