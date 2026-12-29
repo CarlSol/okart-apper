@@ -73,7 +73,8 @@ class Langt {
         var f = Skrift.font(b * 0.08, true);
         var inn = b * 0.125 * 0.74;
         var plass = Skrift.smalest(b, inn - b * 0.0352, inn + b * 0.0352) + b * 0.04;
-        var ord = ["Venter på GPS", "Regner ut vei", "Feil vei. Snu!", "Utenfor stien", "850 m på stien", "12,3 km på stien", "Velg vei selv", "850 m i sporet", "22,9 km i sporet", "Ukjent vei", "Rett: 12,3 km", "Spor: 12,3 km"] as Array<String>;
+        var ord = b < 240 ? ["Ingen GPS", "Regner ut", "850 m sti", "12,3 km sti", "850 m spor", "22,9 km spor"] as Array<String> : ["Venter på GPS", "Regner ut veien", "12,3 km på stien", "22,9 km i sporet"] as Array<String>;
+        ord.addAll(["Feil vei. Snu!", "Utenfor stien", "Velg vei selv", "Ukjent vei", "Rett 12,3 km", "Spor 9,8 km"] as Array<String>);
         for (var i = 0; i < ord.size(); i++) { // bare viktig der skriften ikke kan bli mindre
             var w = (dc as Graphics.Dc).getTextWidthInPixels(ord[i], f);
             System.println("BREDDE " + ord[i] + " " + w + " av " + plass.toNumber() + (w > plass ? " FOR BRED" : ""));
