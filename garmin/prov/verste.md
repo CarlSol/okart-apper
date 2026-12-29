@@ -14,7 +14,7 @@ Hver ny utgave av klokkeappen skal gjennom hele lista før noen får den. Alt i 
 | Største løype: 60 poster og 200 knekkpunkter leses, og utsnittene regnes ut | `grense.test.mjs` |
 | Tilbake i sporet etter 5 til 60 km: i sporet, langt fra sporet, og egen vei | `fotspor.test.mjs` |
 | Søk etter vei i det største stinettet, og riktig svar | `sti.test.mjs` |
-| Hver klokkes grense for hvor mye den kan regne i ett drag | `grense.mjs`, brukes i alle over |
+| Hver klokkes grense for hvor mye den kan regne i ett drag | `grense.mjs`, brukes i alle over. `bygg.mjs` stopper hvis Garmins egne filer sier noe annet |
 
 Prøvene teller steg og ganger med det simulatoren viste at et steg koster. Er noe nær grensen, må det også måles i simulatoren.
 
