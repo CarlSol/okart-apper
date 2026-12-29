@@ -11,19 +11,18 @@ final class Motor: NSObject, Verden {
     let varsler: Varsler
     let ord: Ord
     private(set) var lopene: Lopene!
+    private(set) var tur: TurMotor!
     private let lager: Lager
     private var puls: Timer?
     private var slag = 0
     private var sparing: Sparing?
-    private var varsletVed: CLLocation? // der løperen var da varselet begynte
+    private var videre = Videre()
+    private var gjelder: (navn: String, tittel: String, tekst: String)? // varselet om en post, til løperen er videre eller har trykket
+    private var forbi: DispatchWorkItem?, enTil: DispatchWorkItem?
     private var forskjell: Int64 = 0 // fra tiden siden telefonen ble slått på, til klokka
 
-    /// De som får hver måling i et løp, i bakgrunnen også: stedet, og tiden i ms på klokka til løpet. Skal posisjonen en gang sendes til en trener eller en forelder, er det her den kobles på.
-    /// En som sender, må ha sin egen kø og aldri holde igjen de andre. Uten nett skal løpet gå akkurat som før.
+    /// De som får hver måling, i bakgrunnen også: stedet, og tiden i ms på klokka til løpet. Turen i «Samle inn» har sin egen kø, og holder aldri igjen løpet. Uten nett går løpet akkurat som før.
     private var mottakere: [(CLLocation, Int64) -> Void] = []
-
-    /// Meter løperen må ha flyttet seg før varselet om posten slutter av seg selv.
-    private static let VIDERE = 20.0
 
     /// Tar imot vinkene til siden. De sendes bare når siden synes.
     var tilSiden: ((String) -> Void)?
@@ -35,8 +34,9 @@ final class Motor: NSObject, Verden {
     var synes = false {
         didSet {
             steder.synes = synes
+            tur.synes(synes)
             if synes {
-                signal.stopp("åpnet")
+                tie("åpnet")
                 varsler.rydd()
             }
             Krok.logg("skjerm \(synes ? 1 : 0)")
@@ -46,11 +46,9 @@ final class Motor: NSObject, Verden {
     private override init() {
         ord = Ord(Bundle.main.url(forResource: "nb", withExtension: "json").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "")
         varsler = Varsler(ord)
-        var mappe = URL.applicationSupportDirectory.appendingPathComponent("lop", isDirectory: true)
+        let mappe = egenMappe("lop")
         lager = Lager(mappe)
-        var ikkeKopi = URLResourceValues()
-        ikkeKopi.isExcludedFromBackup = true // løpene skal bli på telefonen, og ikke til iCloud
-        try? mappe.setResourceValues(ikkeKopi)
+        utenKopi(mappe)
         super.init()
         lopene = Lopene(lager, self)
         mottakere = [
@@ -59,14 +57,19 @@ final class Motor: NSObject, Verden {
                 self?.sparing?.maaling(x: l.coordinate.longitude * meter * cos(bredde), y: l.coordinate.latitude * meter, feil: l.horizontalAccuracy, tid: tid)
             },
             { [weak self] l, tid in self?.lopene.sted(lon: l.coordinate.longitude, lat: l.coordinate.latitude, feil: l.horizontalAccuracy, tid: tid) },
+            { [weak self] l, _ in self?.tur.sted(l) },
         ]
         steder.lopet = { [weak self] in self?.sted($0) }
         steder.siden = { [weak self] in self?.stedTilSiden($0) }
+        tur = TurMotor(steder, varsler, ord)
+        tur.tilSiden = { [weak self] in self?.send($0, $1) }
+        steder.lovEndret = { [weak self] in self?.tur.nyLov($0) }
     }
 
     /// Kjøres når appen starter. Er det telefonen selv som starter den uten at noen ser det, var den stoppet midt i et løp. Da går løpet videre når vi får lov.
     /// Åpner løperen appen, er det siden som ber om det (se felles/bro/bro.md).
     func oppstart() {
+        tur.oppstart()
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [self] in
             guard !synes, UIApplication.shared.applicationState == .background, let l = lopene.avbrutt() else { return }
             let gikk = lopene.fortsett(l)
@@ -77,6 +80,7 @@ final class Motor: NSObject, Verden {
 
     /// Appen lukkes mens den går, for eksempel fordi løperen sveiper den bort.
     func lukkes() {
+        tur.lukkes()
         guard lopene.aktiv != nil else { return }
         lopene.stoppet()
         varsler.siStoppet(om: 3)
@@ -105,7 +109,7 @@ final class Motor: NSObject, Verden {
         steder.innsats = .full
         steder.folgLopet(true)
         if let l = steder.siste, -l.timestamp.timeIntervalSinceNow < 10 { sted(l) } // så løpet vet hvor løperen er med en gang
-        varsletVed = nil
+        glemPosten()
         slag = 0
         puls?.invalidate()
         let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.slaa() }
@@ -130,18 +134,56 @@ final class Motor: NSObject, Verden {
     }
 
     func signal(_ navn: String, _ lop: Lop, _ i: Int?) {
+        glemPosten()
+        let v = ord.varsel(navn, lop, i), lyd = Varsling.valgt(navn, Signal.risting)
         signal.spill(navn, synes: synes)
-        varsletVed = navn == "post" || navn == "feil" ? steder.siste : nil
-        if !synes, let v = ord.varsel(navn, lop, i) { vis(v.tittel, v.tekst, signal.nummer, 1) }
+        if !synes, let v { vis(v.tittel, v.tekst, lyd?.ms ?? 0, signal.nummer) }
+        guard navn == "post" || navn == "feil" else { return }
+        videre.begynn()
+        gjelder = (navn, v?.tittel ?? "", v?.tekst ?? "")
+        passPaa()
+        guard let om = lyd?.igjen else { return }
+        let t = DispatchWorkItem { [weak self] in self?.enGangTil() }
+        enTil = t
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(om), execute: t)
     }
 
-    /// Med telefonen låst er det varselet som får den til å riste. Så lenge pipet gjentas, kommer varselet igjen hvert tredje sekund. Det tar plassen til det forrige.
-    private func vis(_ tittel: String, _ tekst: String, _ nr: Int, _ gang: Int) {
-        varsler.vis(tittel, tekst)
-        guard Signal.styrke == .kraftig, gang < 4 else { return }
+    /// Med telefonen låst er det varselet som får den til å riste. Så lenge lyden gjentas, kommer varselet igjen hvert tredje sekund. Det tar plassen til det forrige.
+    private func vis(_ tittel: String, _ tekst: String, _ igjen: Int, _ nr: Int) {
+        varsler.vis(tittel, tekst, rister: Signal.risting != .av)
+        guard Signal.risting.gjenta, igjen > 3000 else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
-            if let self, self.signal.nummer == nr, !self.synes { self.vis(tittel, tekst, nr, gang + 1) }
+            if let self, self.signal.nummer == nr, !self.synes { self.vis(tittel, tekst, igjen - 3000, nr) }
         }
+    }
+
+    /// Varselet slutter når løperen er på vei videre. Posisjonen kommer én gang i sekundet, så vi regner ut når det er.
+    private func passPaa() {
+        forbi?.cancel()
+        guard gjelder != nil, let om = videre.igjen(sidenPaa()) else { return }
+        let t = DispatchWorkItem { [weak self] in self?.tie("videre") }
+        forbi = t
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(Int(om)), execute: t)
+    }
+
+    /// Én gang til, og aldri mer. Riktig post bare når løperen står der, og feil post når hen fortsatt er i nærheten.
+    private func enGangTil() {
+        guard let g = gjelder else { return }
+        guard g.navn == "post" ? videre.staar : (videre.igjen(sidenPaa()) ?? 0) > 1000 else { return glemPosten() }
+        signal.spill(g.navn, igjen: true, synes: synes)
+        if !synes, !g.tittel.isEmpty { varsler.vis(g.tittel, g.tekst, rister: Signal.risting.gjenta) }
+    }
+
+    private func glemPosten() {
+        gjelder = nil
+        forbi?.cancel()
+        enTil?.cancel()
+    }
+
+    /// Løperen har kommet videre, eller har tatt fram telefonen.
+    func tie(_ hvorfor: String) {
+        glemPosten()
+        signal.stopp(hvorfor)
     }
 
     func send(_ hva: String, _ data: Json) {
@@ -163,10 +205,10 @@ final class Motor: NSObject, Verden {
     // ---------- stedene ----------
     private func sted(_ l: CLLocation) {
         Krok.antall.steder += 1
-        let tid = naa() - Int64(max(0, -l.timestamp.timeIntervalSinceNow) * 1000)
-        if let v = varsletVed, l.distance(from: v) > Motor.VIDERE {
-            varsletVed = nil
-            signal.stopp("videre")
+        let alder = Int64(max(0, -l.timestamp.timeIntervalSinceNow) * 1000), tid = naa() - alder
+        if l.horizontalAccuracy >= 0 {
+            videre.sted(lon: l.coordinate.longitude, lat: l.coordinate.latitude, ms: sidenPaa() - alder)
+            if gjelder != nil { passPaa() }
         }
         for ta in mottakere { ta(l, tid) }
     }

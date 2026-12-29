@@ -7,6 +7,8 @@
 | `maal.wav` | Mål: en liten fanfare |
 | `feil.wav` | En annen post enn den neste: én dyp tone |
 
+Mønstrene som er kraftige nok til skogen, og som alle appene skal over på, står i `varsler.md`.
+
 De er laget av `lag-lyd.mjs` og ligner de samme lydene på nettsiden. Tonene og ristingen står under `lyder` i `felles/bro/bro.json`: `toner` er `[hertz, sekunder]`, og `rist` er ms med risting og stille, annenhver gang.
 
 - Spill dem på volumet for medier. Det er det knappene på siden av telefonen styrer.

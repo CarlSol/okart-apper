@@ -33,8 +33,9 @@ func vei(_ url: String, prove: Bool = false) -> Vei {
         let s = sti(url)
         if s.contains("..") { return .stopp }
         if passer(s, "/(logginn|inn/(google|microsoft)(/.*)?)") { return .innlogging }
-        if passer(s, "/(vis|inn|konto|vilkar|personvern|manual|forside|flyttet)?(\\.html)?") || passer(s, "/(manual|forside)/.*") || (prove && s.hasPrefix("/bro/")) { return .her }
-        return .ut // tegning, utskrift og resten er laget for en større skjerm
+        if s.hasPrefix("/api/") || (s.hasPrefix("/bro/") && !prove) { return .stopp } // ikke sider
+        if s == "/trygg" || s.hasPrefix("/trygg/") { return .ut } // ikke med i denne utgaven, det samme som på Android
+        return .her // løpene, kartene og innloggingen ligger i appen, og ikke i nettleseren. Derfor vises alle våre sider her
     }
     let liten = url.lowercased()
     return ["https://", "http://", "mailto:"].contains { liten.hasPrefix($0) } ? .ut : .stopp
@@ -48,6 +49,13 @@ func erSti(_ s: String) -> Bool { passer(s, "/vis\\?[^#\\s\\\\]{1,600}") }
 
 /// Slaget til en fil, slik nettet skriver det.
 func erFilslag(_ s: String) -> Bool { passer(s, "[a-z]+/[a-z0-9.+-]{1,60}") }
+
+/// Et filnavn fra en nedlasting på siden. Det som ikke kan stå i et filnavn, blir en strek, som i en nettleser.
+func lagbartNavn(_ navn: String) -> String {
+    let rent = String(String.UnicodeScalarView(navn.unicodeScalars.map { $0.value < 0x20 || "/\\:*?\"<>|".unicodeScalars.contains($0) ? "-" : $0 }))
+    let n = String(rent.trimmingCharacters(in: .whitespaces).drop { $0 == "." })
+    return n.isEmpty ? "O-kart" : n.count > 120 ? String(n.prefix(100) + n.suffix(20)) : n
+}
 
 /// Et filnavn siden har laget, slik det kan lagres. nil når det ikke kan brukes.
 func filnavn(_ navn: String) -> String? {

@@ -74,7 +74,6 @@
 		0B0000000000000000000203 /* feil.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; name = feil.wav; path = ../../felles/lyd/feil.wav; sourceTree = "<group>"; };
 		0B0000000000000000000303 /* feil.wav */ = {isa = PBXBuildFile; fileRef = 0B0000000000000000000203; };
 		0B0000000000000000000204 /* nb.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = nb.json; path = ../../felles/tekster/nb.json; sourceTree = "<group>"; };
-		0B0000000000000000000304 /* nb.json */ = {isa = PBXBuildFile; fileRef = 0B0000000000000000000204; };
 		0B0000000000000000000205 /* bro */ = {isa = PBXFileReference; lastKnownFileType = folder; name = bro; path = ../../felles/bro; sourceTree = "<group>"; };
 		0B0000000000000000000305 /* bro */ = {isa = PBXBuildFile; fileRef = 0B0000000000000000000205; };
 		0B0000000000000000000310 /* OkartRegler */ = {isa = PBXBuildFile; productRef = 0B0000000000000000000061; };
@@ -85,7 +84,7 @@
 		0B0000000000000000000020 /* Okart */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 0B0000000000000000000031;
-			buildPhases = (0B0000000000000000000040, 0B0000000000000000000041, 0B0000000000000000000042, 0B0000000000000000000049,);
+			buildPhases = (0B0000000000000000000040, 0B0000000000000000000041, 0B0000000000000000000042, 0B0000000000000000000090, 0B0000000000000000000049,);
 			buildRules = ();
 			dependencies = (0B0000000000000000000026,);
 			fileSystemSynchronizedGroups = (0B0000000000000000000010, 0B0000000000000000000011);
@@ -159,10 +158,21 @@
 			files = (0B0000000000000000000310);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		0B0000000000000000000090 /* Tekstene uten Trygg trening */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = ("$(SRCROOT)/../../felles/tekster/nb.json");
+			name = "Tekstene uten Trygg trening";
+			outputPaths = ("$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/nb.json");
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "sed -E '/^  \"(trygg_[a-z_]*|[a-z_]*_trygg)\":/d' \"$SCRIPT_INPUT_FILE_0\" > \"$SCRIPT_OUTPUT_FILE_0\"\n";
+		};
 		0B0000000000000000000042 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (0B0000000000000000000300, 0B0000000000000000000301, 0B0000000000000000000302, 0B0000000000000000000303, 0B0000000000000000000304, 0B0000000000000000000305);
+			files = (0B0000000000000000000300, 0B0000000000000000000301, 0B0000000000000000000302, 0B0000000000000000000303, 0B0000000000000000000305);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		0B0000000000000000000043 /* Sources */ = {

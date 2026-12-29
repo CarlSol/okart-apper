@@ -16,6 +16,10 @@ private final class ProveSkjerm: Skjermen {
     func apneInnstillinger(_ hva: String) { gjort.append("innstillinger \(hva)") }
     func lagre(navn: String, type: String, tekst: String) { gjort.append("lagre \(navn) \(type) \(tekst)") }
     func apneUt(_ url: String) { gjort.append("ut \(url)") }
+    var turene: Turer?
+    func logg(_ hva: String, _ data: Json, _ svar: @escaping (Result<Json, Nei>) -> Void) {
+        do { svar(.success(try turene!.kall(hva, data))) } catch { svar(.failure(error as! Nei)) }
+    }
 }
 
 final class BroTests: LopProve {
@@ -39,10 +43,16 @@ final class BroTests: LopProve {
     func testHvertKallIBroenSvarerSomEksemplet() throws {
         let alle = try XCTUnwrap(bro["kall"]).liste
         let rekkefolge = alle.filter { $0["hva"]?.ord != "lop.slett" } + alle.filter { $0["hva"]?.ord == "lop.slett" }
-        XCTAssertGreaterThanOrEqual(rekkefolge.count, 21)
+        XCTAssertGreaterThanOrEqual(rekkefolge.count, 28)
+        let turverden = Turprove()
+        skjerm.turene = Turer(mappe.appendingPathComponent("tur"), turverden)
         for k in rekkefolge {
             let hva = k["hva"]!.ord!
             var svar = send(k["send"]!)
+            if hva == "logg.start" {
+                turverden.klokke += 1000
+                skjerm.turene?.sted(lon: -27.48, lat: 65.1172, feil: 5, tid: turverden.klokke)
+            }
             if hva == "posisjon.be" {
                 XCTAssertNil(svar, "Løperen må svare først")
                 skjerm.svarPosisjon?("ja")
@@ -57,7 +67,8 @@ final class BroTests: LopProve {
                 lik(k["svar"]!["data"]!, svar?["data"], hva)
             }
         }
-        XCTAssertEqual(filer, [], "Løpet er slettet for godt")
+        XCTAssertEqual(filer, ["tur"], "Løpet er slettet for godt")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: mappe.appendingPathComponent("tur").path), [], "Turen også")
         XCTAssertNotNil(send(.av(("v", .nr(1)), ("id", .nr(1)), ("hva", .tekst("lop.tilstand")), ("data", .objekt([]))))?["data"])
         XCTAssertEqual(skjerm.gjort, ["ny side", "følg true", "følg false", "innstillinger posisjon", "lagre Prøveløypa 2025-12-25.gpx application/gpx+xml Innholdet i filen, som tekst", "ut https://omap.stromberg.no/vis?k=12#samle"])
     }
@@ -82,6 +93,14 @@ final class BroTests: LopProve {
         verden.stengtMed = "posisjon-nei"
         XCTAssertEqual(feil("lop.start", try startData), "posisjon-nei")
         XCTAssertEqual(skjerm.gjort, [])
+    }
+
+    func testAlleInnstillingeneIAvtalenKanAapnes() throws {
+        let ord = try XCTUnwrap(bro["ord"]?["innstillinger"]).liste.compactMap(\.ord)
+        for navn in Set(ord + ["lyd"]).sorted() {
+            XCTAssertEqual(send(.av(("v", .nr(1)), ("id", .nr(5)), ("hva", .tekst("innstillinger.apne")), ("data", .av(("hva", .tekst(navn))))))?["ok"], .bool(true), navn)
+            XCTAssertEqual(skjerm.gjort.last, "innstillinger \(navn)")
+        }
     }
 
     func testDetSomIkkeErEnMeldingFaarIkkeSvar() throws {
@@ -109,6 +128,15 @@ final class BroTests: LopProve {
         XCTAssertEqual(try XCTUnwrap(kall("app.hei")["svar"]?["data"]?["kan"]).navn.sorted(), Bro.KAN.sorted())
         XCTAssertEqual(try XCTUnwrap(bro["ord"]?["lyd"]).liste.compactMap(\.ord), Bro.LYDER)
         XCTAssertEqual(send(try XCTUnwrap(kall("app.hei")["send"]))?["data"]?["app"], .tekst("iphone"))
+    }
+
+    /// Trygg trening er ikke med i denne utgaven, så siden får vite at appen ikke kan det.
+    func testKalleneTilTryggTreningFinnesIkke() throws {
+        XCTAssertEqual(Bro.KAN, ["lop", "regler", "posisjon", "varsler", "lyd", "innstillinger", "fil", "lenke", "logg"])
+        for hva in ["trygg.bli", "trygg.tilstand", "trygg.hjelp", "trygg.lukk", "trygg.stille"] {
+            XCTAssertEqual(send(.av(("v", .nr(1)), ("id", .nr(2)), ("hva", .tekst(hva)), ("data", .av(("ms", .nr(5)), ("kode", .tekst("135790"))))))?["feil"], .tekst("ukjent"), hva)
+        }
+        XCTAssertEqual(skjerm.gjort, [])
     }
 
     /// Beskjedene appen sender av seg selv, har samme form som i «fra». posisjon.ny lages i Motor, og prøves i simulatoren.

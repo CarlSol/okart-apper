@@ -14,8 +14,13 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
 
     private let motor = Motor.den
     private let forst: String?
-    private var nett: WKWebView!
-    private var beskjed: Beskjed?
+    private var nett: WKWebView! // den øverste
+    /// Sidene som venter mens løperen leser noe siden har åpnet i en ny fane. De kan holde på med et kart som ikke er lagret.
+    private var under: [(nett: WKWebView, posisjon: Bool)] = []
+    private var linje: UIView? // «Lukk» over en ny fane
+    private var vilPosisjon = false
+    private lazy var tillegg = Tillegg(self, motor.ord)
+    private var beskjed: UIView?
     private var stripe: Stripe?
     private var lavLydSlutt: DispatchWorkItem?
     private static let LAV = 70 // prosent
@@ -43,19 +48,33 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
         trykk.cancelsTouchesInView = false
         trykk.delegate = self
         view.addGestureRecognizer(trykk)
-        // Går det et løp, åpnes det. Ellers forsiden, som er kartene til den som er logget inn
-        apne(forst ?? Krok.verdi("side").map { VAAR + $0 } ?? VAAR + (motor.lopene.sti() ?? "/"))
+        // Går det en tur eller et løp, åpnes det. Ellers forsiden, som er kartene til den som er logget inn
+        if let url = forst ?? Krok.verdi("side").map({ VAAR + $0 }) { return apne(url) }
+        motor.tur.sti { [weak self, motor] turen in
+            if self?.nett.url == nil { self?.apne(VAAR + (turen ?? motor.lopene.sti() ?? "/")) }
+        }
     }
 
-    @objc private func trykket() { motor.signal.stopp("trykk") }
+    @objc private func trykket() { motor.tie("trykk") }
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith annen: UIGestureRecognizer) -> Bool { true }
 
     // ---------- nettvisningen ----------
     private func lagNettvisning() {
         let c = WKWebViewConfiguration()
+        c.mediaTypesRequiringUserActionForPlayback = [] // siden får spille lyd selv, og bare vår egen side vises her
         c.limitsNavigationsToAppBoundDomains = true // låsen, og det som lar siden virke uten nett: bare slike nettvisninger har service worker
         c.userContentController.add(Mottar(self), name: "okartApp")
-        c.userContentController.addUserScript(WKUserScript(source: skriftkode, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        c.userContentController.addScriptMessageHandler(tillegg, contentWorld: .page, name: Tillegg.NAVN)
+        leggInnKode(c.userContentController)
+        visNettvisning(c)
+    }
+
+    private func leggInnKode(_ c: WKUserContentController) {
+        for kode in [skriftkode, Tillegg.KODE] { c.addUserScript(WKUserScript(source: kode, injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
+    }
+
+    /// Lager en nettvisning og legger den øverst.
+    private func visNettvisning(_ c: WKWebViewConfiguration, under linje: UIView? = nil) {
         nett = WKWebView(frame: view.bounds, configuration: c)
         nett.navigationDelegate = self
         nett.uiDelegate = self
@@ -71,25 +90,79 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
         view.addSubview(nett)
         let k = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
-            nett.topAnchor.constraint(equalTo: k.topAnchor), // siden skal ikke ligge under klokka
+            nett.topAnchor.constraint(equalTo: linje?.bottomAnchor ?? k.topAnchor), // siden skal ikke ligge under klokka
             nett.leadingAnchor.constraint(equalTo: k.leadingAnchor),
             nett.trailingAnchor.constraint(equalTo: k.trailingAnchor),
             nett.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
     }
 
-    /// Skriften på siden følger telefonen, opp til halvannen gang så stor. Større enn det får ikke kartet og knappene plass.
+    /// Kjøres i hver side. Skriften på siden følger telefonen, opp til halvannen gang så stor. Større enn det får ikke kartet og knappene plass.
     private var skriftkode: String {
         let prosent = Int(min(150, max(100, UIFontMetrics.default.scaledValue(for: 100, compatibleWith: traitCollection))))
-        return "document.documentElement.style.webkitTextSizeAdjust='\(prosent)%';0"
+        // Lyden fra siden skal høres også når bryteren på telefonen står på lydløs (fra iOS 17)
+        return "document.documentElement.style.webkitTextSizeAdjust='\(prosent)%';try{navigator.audioSession.type='playback'}catch{}0"
     }
 
     @objc private func nySkrift() {
         let c = nett.configuration.userContentController
         c.removeAllUserScripts()
-        c.addUserScript(WKUserScript(source: skriftkode, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        if erVaar(nett.url?.absoluteString ?? "") { nett.evaluateJavaScript(skriftkode, completionHandler: nil) }
+        leggInnKode(c)
+        for v in under.map({ $0.nett }) + [nett!] where erVaar(v.url?.absoluteString ?? "") { v.evaluateJavaScript(skriftkode, completionHandler: nil) }
     }
+
+    // ---------- nye faner ----------
+    /// Siden åpner noe i en ny fane. Den legges oppå, og «Lukk» tar den bort igjen.
+    private func nyFane(_ c: WKWebViewConfiguration) -> WKWebView {
+        under.append((nett, vilPosisjon))
+        folgPosisjon(false)
+        let l = UIView(), k = UIButton(configuration: .plain(), primaryAction: UIAction(title: motor.ord.gi("lukk"), image: UIImage(systemName: "xmark")) { [weak self] _ in self?.lukkFane() })
+        k.configuration?.imagePadding = 8
+        k.tintColor = Farge.hoved
+        l.backgroundColor = Farge.papir
+        l.overrideUserInterfaceStyle = .light
+        for v in [l, k] { v.translatesAutoresizingMaskIntoConstraints = false }
+        l.addSubview(k)
+        view.addSubview(l)
+        let trygt = view.safeAreaLayoutGuide
+        NSLayoutConstraint.activate([
+            l.topAnchor.constraint(equalTo: view.topAnchor), l.leadingAnchor.constraint(equalTo: view.leadingAnchor), l.trailingAnchor.constraint(equalTo: view.trailingAnchor), l.bottomAnchor.constraint(equalTo: trygt.topAnchor, constant: 44),
+            k.leadingAnchor.constraint(equalTo: trygt.leadingAnchor, constant: 4), k.bottomAnchor.constraint(equalTo: l.bottomAnchor), k.heightAnchor.constraint(equalToConstant: 44),
+        ])
+        linje?.isHidden = true
+        linjer.append(l)
+        linje = l
+        visNettvisning(c, under: l)
+        tomFane = nett
+        Krok.logg("fane \(under.count)")
+        return nett
+    }
+
+    private var linjer: [UIView] = []
+    private weak var tomFane: WKWebView? // en ny fane som ikke har vist noe ennå
+
+    /// Tar bort fanen som er øverst, og viser siden under slik den var.
+    private func lukkFane() {
+        guard let u = under.popLast() else { return }
+        nett.stopLoading()
+        nett.navigationDelegate = nil
+        nett.uiDelegate = nil
+        nett.removeFromSuperview()
+        linjer.popLast()?.removeFromSuperview()
+        linje = linjer.last
+        linje?.isHidden = false
+        nett = u.nett
+        tomFane = nil
+        simulert = nil
+        folgPosisjon(u.posisjon)
+        tie()
+        Krok.logg("fane \(under.count)")
+    }
+
+    /// En lenke fra et varsel eller en annen app skal ikke åpnes i en fane oppå noe annet.
+    private func lukkFanene() { while !under.isEmpty { lukkFane() } }
+
+    func webViewDidClose(_ v: WKWebView) { if v === nett { lukkFane() } }
 
     /// Åpner en av våre egne sider.
     private func apne(_ url: String) {
@@ -105,11 +178,21 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
     }
 
     /// Som apne, men lar siden være i fred når den alt står der.
-    func apneHvisNy(_ url: String) { if nett.url?.absoluteString != url { apne(url) } }
+    func apneHvisNy(_ url: String) {
+        lukkFanene()
+        if nett.url?.absoluteString != url { apne(url) }
+    }
 
     /// Løperen trykket på varselet.
     func apneLopet() {
+        lukkFanene()
         if let s = motor.lopene.sti(), nett.url?.absoluteString.hasPrefix(VAAR + s) != true { apne(VAAR + s) }
+    }
+
+    /// Løperen trykket på varselet fra «Samle inn».
+    func apneTuren() {
+        lukkFanene()
+        motor.tur.sti { [weak self] s in if let s, let self, self.nett.url?.absoluteString.hasPrefix(VAAR + s) != true { self.apne(VAAR + s) } }
     }
 
     // ---------- broen ----------
@@ -121,18 +204,25 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
     }
 
     private func ta(_ m: WKScriptMessage) {
-        let fra = m.frameInfo.securityOrigin
-        guard m.webView === nett, m.frameInfo.isMainFrame, fra.protocol == "https", fra.host == Skall.VERT, fra.port == 0 || fra.port == 443, let tekst = m.body as? String else {
+        guard erVaarSide(m), let v = m.webView, let tekst = m.body as? String else {
             Krok.logg("avvist \(m.frameInfo.isMainFrame ? "siden" : "ramme")")
             return
         }
-        bro.ta(tekst) { [weak self] in self?.tilSiden($0) }
+        bro.ta(tekst) { [weak self, weak v] in self?.til(v, $0) } // svaret går til siden som spurte, også når det ligger en ny fane over den
+    }
+
+    /// Bare vår egen adresse, bare siden selv, og ikke en ramme i den.
+    func erVaarSide(_ m: WKScriptMessage) -> Bool {
+        let fra = m.frameInfo.securityOrigin
+        return (m.webView === nett || under.contains { $0.nett === m.webView }) && m.frameInfo.isMainFrame && fra.protocol == "https" && fra.host == Skall.VERT && (fra.port == 0 || fra.port == 443)
     }
 
     /// Svaret går bare til vår egen side. Er den byttet ut i mellomtiden, passer ikke nummeret, og ingenting skjer.
-    private func tilSiden(_ tekst: String) {
-        guard erVaar(nett.url?.absoluteString ?? "") else { return }
-        nett.evaluateJavaScript("window.okartHendelse&&okartHendelse(\(Json.tekst(tekst).utskrift));0", completionHandler: nil)
+    private func tilSiden(_ tekst: String) { til(nett, tekst) }
+
+    private func til(_ v: WKWebView?, _ tekst: String) {
+        guard let v, erVaar(v.url?.absoluteString ?? "") else { return }
+        v.evaluateJavaScript("window.okartHendelse&&okartHendelse(\(Json.tekst(tekst).utskrift));0", completionHandler: nil)
     }
 
     // ---------- hvilke sider som vises ----------
@@ -151,7 +241,13 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
     func webView(_ v: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
         let url = a.request.url?.absoluteString ?? ""
         if let ramme = a.targetFrame, !ramme.isMainFrame { return decisionHandler(erVaar(url) || url == "about:blank" || url == "about:srcdoc" ? .allow : .cancel) } // siden vår har ingen rammer med andres sider
-        guard !a.shouldPerformDownload, skalVises(url) else { return decisionHandler(.cancel) }
+        if a.shouldPerformDownload { return decisionHandler(erVaar(url) || url.hasPrefix("blob:\(VAAR)/") ? .download : .cancel) }
+        guard skalVises(url) else {
+            decisionHandler(.cancel)
+            if v === tomFane { DispatchQueue.main.async { if self.nett === v, self.tomFane === v { self.lukkFane() } } } // en ny fane som skulle til et sted utenfor. Den skal ikke bli stående tom
+            return
+        }
+        if a.targetFrame == nil { return decisionHandler(.allow) } // en ny fane, se createWebViewWith
         #if PROVE
         if simulert != url, Proveside.html(url) != nil {
             decisionHandler(.cancel)
@@ -159,28 +255,38 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
             return
         }
         #endif
-        if a.targetFrame == nil { // en lenke som vil ha en ny fane. Her er det bare én
-            decisionHandler(.cancel)
-            DispatchQueue.main.async { self.apne(url) }
-            return
+        guard v.url != nil, simulert != url, sti(v.url?.absoluteString ?? "") != sti(url) else { return decisionHandler(.allow) }
+        // En nettvisning spør ikke selv før løperen går fra noe som ikke er lagret
+        v.evaluateJavaScript(Tillegg.ULAGRET) { [weak self] svar, _ in
+            guard svar as? Bool == true, let self else { return decisionHandler(.allow) }
+            let q = UIAlertController(title: self.motor.ord.gi("ulagret_tittel"), message: self.motor.ord.gi("ulagret_tekst"), preferredStyle: .alert)
+            q.addAction(UIAlertAction(title: self.motor.ord.gi("avbryt"), style: .cancel) { _ in decisionHandler(.cancel) })
+            q.addAction(UIAlertAction(title: self.motor.ord.gi("greit"), style: .destructive) { _ in decisionHandler(.allow) })
+            self.vis(q)
         }
-        decisionHandler(.allow)
     }
 
     @objc(webView:decidePolicyForNavigationResponse:decisionHandler:)
-    func webView(_ v: WKWebView, decidePolicyFor r: WKNavigationResponse, decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void) { decisionHandler(r.canShowMIMEType ? .allow : .cancel) }
+    func webView(_ v: WKWebView, decidePolicyFor r: WKNavigationResponse, decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void) {
+        decisionHandler(r.canShowMIMEType ? .allow : erVaar(r.response.url?.absoluteString ?? "") ? .download : .cancel)
+    }
 
-    func webView(_ v: WKWebView, didStartProvisionalNavigation n: WKNavigation!) { feilet = false }
+    func webView(_ v: WKWebView, navigationAction a: WKNavigationAction, didBecome d: WKDownload) { d.delegate = tillegg }
+    func webView(_ v: WKWebView, navigationResponse r: WKNavigationResponse, didBecome d: WKDownload) { d.delegate = tillegg }
+
+    func webView(_ v: WKWebView, didStartProvisionalNavigation n: WKNavigation!) { if v === nett { feilet = false } }
 
     /// Skal ikke kunne skje, men et fremmed sted skal aldri bli stående i appen.
     func webView(_ v: WKWebView, didCommit n: WKNavigation!) {
         let url = v.url?.absoluteString ?? ""
-        if url == "about:blank" || vei(url, prove: Skall.PROVE) == .her { return }
+        if v === tomFane, !url.isEmpty, url != "about:blank" { tomFane = nil }
+        if url.isEmpty || url == "about:blank" || vei(url, prove: Skall.PROVE) == .her { return }
         v.stopLoading()
         apne(VAAR + "/")
     }
 
     func webView(_ v: WKWebView, didFinish n: WKNavigation!) {
+        guard v === nett else { return }
         simulert = nil
         if !feilet { tie() }
         Krok.logg("side \(sti(v.url?.absoluteString ?? VAAR))")
@@ -197,8 +303,8 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
 
     private var krokGjort = false
 
-    func webView(_ v: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError feil: Error) { gikkGalt(feil) }
-    func webView(_ v: WKWebView, didFail n: WKNavigation!, withError feil: Error) { gikkGalt(feil) }
+    func webView(_ v: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError feil: Error) { if v === nett { gikkGalt(feil) } }
+    func webView(_ v: WKWebView, didFail n: WKNavigation!, withError feil: Error) { if v === nett { gikkGalt(feil) } }
 
     private func gikkGalt(_ feil: Error) {
         let e = feil as NSError
@@ -210,17 +316,23 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
         visBeskjed("uten_nett_tittel", "uten_nett_tekst") { [weak self] in self?.apne(url) }
     }
 
+    func logg(_ hva: String, _ data: Json, _ svar: @escaping (Result<Json, Nei>) -> Void) { motor.tur.kall(hva, data, svar) }
+
     /// Nettsiden krasjet, eller telefonen trengte minnet. Løpet går i appen selv, så vi åpner bare siden på nytt.
     func webViewWebContentProcessDidTerminate(_ v: WKWebView) {
         Krok.logg("nettsiden krasjet")
-        motor.steder.folgSiden(false)
+        if v !== nett { // en av dem som venter under. Alle fanene deler minnet, så de kan gå samtidig
+            v.reload()
+            return
+        }
+        folgPosisjon(false)
         let url = v.url?.absoluteString ?? ""
         apne(vei(url, prove: Skall.PROVE) == .her ? url : VAAR + "/")
     }
 
     func webView(_ v: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if let url = a.request.url?.absoluteString, skalVises(url) { apne(url) }
-        return nil
+        guard v === nett, under.count < 3, let url = a.request.url?.absoluteString, vei(url, prove: Skall.PROVE) == .her else { return nil }
+        return nyFane(c)
     }
 
     @objc(webView:requestMediaCapturePermissionForOrigin:initiatedByFrame:type:decisionHandler:)
@@ -251,7 +363,7 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
         vis(a)
     }
 
-    private func si(_ tittel: String?, _ tekst: String) {
+    func si(_ tittel: String?, _ tekst: String) {
         let a = UIAlertController(title: tittel.map { motor.ord.gi($0) }, message: motor.ord.gi(tekst), preferredStyle: .alert)
         a.addAction(UIAlertAction(title: motor.ord.gi("greit"), style: .default))
         vis(a)
@@ -274,7 +386,7 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
 
     // ---------- våre egne beskjeder ----------
     private func visBeskjed(_ tittel: String, _ tekst: String, _ igjen: @escaping () -> Void) {
-        beskjed?.removeFromSuperview()
+        tie()
         let b = Beskjed(motor.ord.gi(tittel), motor.ord.gi(tekst), motor.ord.gi("prov_igjen"), igjen)
         b.frame = view.bounds
         b.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -294,9 +406,12 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
     override var preferredStatusBarStyle: UIStatusBarStyle { beskjed == nil ? .darkContent : .default }
 
     // ---------- det siden ber om ----------
-    func nySide() { motor.steder.folgSiden(false) }
+    func nySide() { folgPosisjon(false) }
     func bePosisjon(_ svar: @escaping (String) -> Void) { motor.steder.be(svar) }
-    func folgPosisjon(_ paa: Bool) { motor.steder.folgSiden(paa) }
+    func folgPosisjon(_ paa: Bool) {
+        vilPosisjon = paa
+        motor.steder.folgSiden(paa)
+    }
     func beVarsler(_ svar: @escaping (String) -> Void) { motor.varsler.be(svar) }
     func provLyd(_ navn: String, _ svar: @escaping (Bool) -> Void) { motor.signal.spill(navn, enRunde: true, synes: true, svar) }
 
@@ -310,10 +425,10 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
         }
     }
 
-    /// Siden spør hele tiden mens løperen gjør seg klar. Er lyden lav, sier appen fra øverst til den er skrudd opp. Er den helt av, sier siden det selv. Ingen app får skru opp lyden for løperen.
+    /// Siden spør hele tiden mens løperen gjør seg klar. Er lyden lav, sier appen fra øverst til den er skrudd opp, unntatt når løperen selv har valgt en lav lyd. Er den helt av, sier siden det selv. Ingen app får skru opp lyden for løperen.
     private func lavLyd(_ volum: Int) {
         lavLydSlutt?.cancel()
-        guard (1..<Skall.LAV).contains(volum), motor.lopene.aktiv == nil else {
+        guard (1..<Skall.LAV).contains(volum), motor.lopene.aktiv == nil, [.hoyest, .hoy].contains(Signal.lydstyrke) else {
             stripe?.removeFromSuperview()
             stripe = nil
             return
@@ -333,6 +448,7 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
 
     /// Ingen app får åpne innstillingen for posisjon på hele telefonen, så da åpnes siden til O-kart.
     func apneInnstillinger(_ hva: String) {
+        if hva == "lyd" { return vis(UINavigationController(rootViewController: Varselvalg(motor.ord, motor.signal))) }
         if let url = URL(string: hva == "varsler" ? UIApplication.openNotificationSettingsURLString : UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
     }
 
@@ -340,15 +456,21 @@ final class Skall: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestu
     func lagre(navn: String, type: String, tekst: String) {
         let fil = FileManager.default.temporaryDirectory.appendingPathComponent(navn)
         do { try Data(tekst.utf8).write(to: fil) } catch { return si(nil, "ikke_lagret") }
-        let del = UIActivityViewController(activityItems: [fil], applicationActivities: nil)
-        del.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: fil) }
-        del.popoverPresentationController?.sourceView = view
-        vis(del)
+        del(fil) { try? FileManager.default.removeItem(at: fil) }
+    }
+
+    /// Delearket for en fil. Der kan løperen lagre den, sende den videre eller skrive den ut.
+    func del(_ fil: URL, _ ferdig: @escaping () -> Void) {
+        let d = UIActivityViewController(activityItems: [fil], applicationActivities: nil)
+        d.completionWithItemsHandler = { _, _, _, _ in ferdig() }
+        d.popoverPresentationController?.sourceView = view
+        vis(d)
     }
 
     /// Åpner adressen i nettleseren, også når den er vår egen. En app som åpner sin egen lenke, får den ikke tilbake.
     func apneUt(_ url: String) {
         guard let u = URL(string: url) else { return }
+        Krok.logg("ut")
         UIApplication.shared.open(u) { [weak self] gikk in if !gikk { self?.si(nil, "ingen_app") } }
     }
 }

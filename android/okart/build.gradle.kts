@@ -5,14 +5,22 @@ plugins {
 val navn = providers.gradleProperty("okart.navn").get()
 val fastId = providers.gradleProperty("okart.id").get()
 
-/** Legger det appene deler, i appen når den bygges: lydene, ordene og, bare i prøveutgaven, broen med prøvesidene. */
+// Nøkkelen til Google Play (opplastingsnøkkelen). Den leses bare herfra, og skal aldri inn i prosjektet
+val nokkelnavn = listOf("OKART_PLAY_NOKKEL", "OKART_PLAY_ALIAS", "OKART_PLAY_PASSORD")
+val nokkel = nokkelnavn.map { System.getenv(it).orEmpty() }
+val harNokkel = nokkel.all { it.isNotEmpty() } && file(nokkel[0]).isFile
+
+// Med -Pokart.usignert blir filen til Google Play uten signatur. Den signeres etterpå på egen PC med android/signer.mjs
+val usignert = providers.gradleProperty("okart.usignert").isPresent
+
+/** Legger det appene deler, i appen når den bygges: lydene og ordene, og bare i prøveutgaven broen med prøvesidene. */
 abstract class Felles : DefaultTask() {
     @get:InputDirectory
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val fra: DirectoryProperty
 
     @get:Input
-    abstract val medBroen: Property<Boolean>
+    abstract val erProve: Property<Boolean>
 
     @get:OutputDirectory
     abstract val til: DirectoryProperty
@@ -22,9 +30,10 @@ abstract class Felles : DefaultTask() {
         val ut = til.get().asFile
         val felles = fra.get().asFile
         ut.deleteRecursively()
-        for (lyd in felles.resolve("lyd").listFiles { f -> f.extension == "wav" }.orEmpty()) lyd.copyTo(ut.resolve("lyd/${lyd.name}"))
+        felles.resolve("lyd/varsling.json").copyTo(ut.resolve("lyd/varsling.json"))
         felles.resolve("tekster/nb.json").copyTo(ut.resolve("tekster/nb.json"))
-        if (medBroen.get()) {
+        felles.resolve("bro/android.js").copyTo(ut.resolve("telefon/android.js"))
+        if (erProve.get()) {
             felles.resolve("bro/bro.json").copyTo(ut.resolve("bro/bro.json"))
             felles.resolve("bro/prove").copyRecursively(ut.resolve("bro/prove"))
         }
@@ -39,12 +48,24 @@ android {
     defaultConfig {
         minSdk = 26
         targetSdk = 36
-        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionCode = (System.getenv("OKART_VERSJON") ?: System.getenv("GITHUB_RUN_NUMBER"))?.toIntOrNull() ?: 1 // må være høyere for hver utgave hos Google Play
         versionName = "1.0.$versionCode"
     }
 
     buildFeatures {
         buildConfig = true
+    }
+
+    signingConfigs {
+        if (harNokkel) {
+            create("play") {
+                val (fil, alias, passord) = nokkel
+                storeFile = file(fil)
+                storePassword = passord
+                keyAlias = alias
+                keyPassword = passord
+            }
+        }
     }
 
     flavorDimensions += "utgave"
@@ -55,6 +76,8 @@ android {
             applicationId = fastId
             manifestPlaceholders["appNavn"] = navn
             buildConfigField("boolean", "PROVE", "false")
+            buildConfigField("boolean", "TRYGG", "false") // Trygg trening er på pause, se Trygg.kt
+            signingConfig = if (usignert) null else signingConfigs.getByName(if (harNokkel) "play" else "debug")
         }
         // Til den som prøver appen før den slippes. Den ligger ved siden av den ekte på telefonen, og har prøvesidene i seg
         create("prove") {
@@ -62,14 +85,15 @@ android {
             applicationId = "$fastId.prove"
             manifestPlaceholders["appNavn"] = "$navn prøve"
             buildConfigField("boolean", "PROVE", "true")
+            buildConfigField("boolean", "TRYGG", "false")
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
     buildTypes {
-        // Slippes med prøvenøkkelen som lages på byggemaskinen. Den er ikke hemmelig, og ny for hvert bygg: en ny prøveutgave kan ikke legges over den gamle. Den ekte nøkkelen kommer først når appen skal til Google Play
+        // Apk-ene slippes med prøvenøkkelen som lages på byggemaskinen. Den er ikke hemmelig, og ny for hvert bygg: en ny prøveutgave kan ikke legges over den gamle. Nøkkelen velges i utgavene over
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
@@ -88,11 +112,22 @@ androidComponents {
     onVariants { utgave ->
         val felles = tasks.register<Felles>("felles${utgave.name.replaceFirstChar { it.uppercase() }}") {
             fra.set(rootProject.layout.projectDirectory.dir("../felles"))
-            medBroen.set(utgave.flavorName == "prove")
+            erProve.set(utgave.flavorName == "prove")
         }
         utgave.sources.assets?.addGeneratedSourceDirectory(felles, Felles::til)
     }
 }
+
+// Google Play tar ikke imot en fil med prøvenøkkelen. Da er det bedre å si fra her
+val sjekkNokkel = tasks.register("sjekkPlayNokkel") {
+    val feil = when {
+        usignert || harNokkel -> null
+        nokkel.any { it.isEmpty() } -> "Nøkkelen til Google Play mangler. Sett ${nokkelnavn.filterIndexed { i, _ -> nokkel[i].isEmpty() }.joinToString(" og ")}, eller bygg med -Pokart.usignert og signer med android/signer.mjs."
+        else -> "Fant ikke nøkkelfilen. OKART_PLAY_NOKKEL skal være hele stien til den."
+    }
+    doLast { if (feil != null) throw GradleException(feil) }
+}
+tasks.matching { it.name == "bundleEkteRelease" || it.name == "signEkteReleaseBundle" }.configureEach { dependsOn(sjekkNokkel) }
 
 dependencies {
     implementation("no.stromberg.okart:regler")

@@ -6,8 +6,8 @@ import CoreHaptics
 /// Et varsel gjentas til tiden er ute, til noen kaller stopp, eller til det neste begynner.
 final class Signal {
     private final class Gang {
-        let navn: String, v: Varsling, lov: Bool, spiller: AVAudioPlayer?, fra = Date()
-        init(_ navn: String, _ v: Varsling, lov: Bool, spiller: AVAudioPlayer?) { (self.navn, self.v, self.lov, self.spiller) = (navn, v, lov, spiller) }
+        let navn: String, v: Varsling, lov: Bool, spiller: AVAudioPlayer?, igjen: Bool, fra = Date(), trinn = Signal.lydstyrke
+        init(_ navn: String, _ v: Varsling, lov: Bool, spiller: AVAudioPlayer?, igjen: Bool) { (self.navn, self.v, self.lov, self.spiller, self.igjen) = (navn, v, lov, spiller, igjen) }
     }
 
     private let ko = DispatchQueue(label: "lyd", qos: .userInitiated)
@@ -21,16 +21,43 @@ final class Signal {
     /// Et nytt tall for hvert varsel. Er det endret, er varselet slutt.
     private(set) var nummer = 0
 
-    /// Løperen velger «Rolige varsler» i innstillingene til O-kart.
-    static var styrke: Styrke { UserDefaults.standard.bool(forKey: "rolige_varsler") ? .rolig : .kraftig }
+    /// Løperen velger i «Varsler ved postene», eller i innstillingene til O-kart på telefonen.
+    static let LYDSTYRKE = "lydstyrke", RISTING = "risting"
+    private static let ROLIGE = "rolige_varsler" // valget fra før trinnene kom
+    static var lydstyrke: Lydstyrke { UserDefaults.standard.string(forKey: LYDSTYRKE).flatMap(Lydstyrke.init(rawValue:)) ?? .hoyest }
+    static var risting: Risting { UserDefaults.standard.string(forKey: RISTING).flatMap(Risting.init(rawValue:)) ?? .kraftig }
+
+    enum Bare { case lyd, risting }
+
+    init() {
+        let valg = UserDefaults.standard
+        if valg.bool(forKey: Signal.ROLIGE) {
+            valg.set(Lydstyrke.lav.rawValue, forKey: Signal.LYDSTYRKE)
+            valg.set(Risting.rolig.rawValue, forKey: Signal.RISTING)
+        }
+        valg.removeObject(forKey: Signal.ROLIGE)
+        NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: nil) { [weak self] _ in
+            self?.ko.async { [weak self] in self?.settVolum() } // hodetelefoner ble satt i eller tatt ut midt i
+        }
+    }
+
+    private var iOret: Bool { okt.currentRoute.outputs.contains { [.headphones, .bluetoothA2DP, .bluetoothLE, .bluetoothHFP].contains($0.portType) } }
+
+    /// Trinnet løperen har valgt, og aldri for høyt i øret.
+    private func settVolum() {
+        guard let g = gaar, let s = g.spiller else { return }
+        let ore = iOret, trinn = g.trinn.faktor(iOret: ore)
+        s.volume = Float(trinn * (ore ? min(1, Varsling.I_ORET / g.v.styrke) : 1))
+    }
 
     private var volumet: Int { Int((okt.outputVolume * 100).rounded()) }
 
     /// synes: appen er på skjermen. Da kan den riste så lenge den vil. Ellers må den bruke telefonens egen risting.
-    /// svar får vite om lyden går, og er skrudd på.
-    func spill(_ navn: String, enRunde: Bool = false, synes: Bool, _ svar: ((Bool) -> Void)? = nil) {
-        guard let hele = Varsling.av(navn, Signal.styrke) else { svar?(false); return }
-        let v = enRunde ? hele.enRunde : hele
+    /// svar får vite om lyden går, og er skrudd på. igjen: det kommer for andre gang.
+    func spill(_ navn: String, enRunde: Bool = false, bare: Bare? = nil, igjen: Bool = false, synes: Bool, _ svar: ((Bool) -> Void)? = nil) {
+        guard var v = Varsling.valgt(navn, Signal.risting) else { svar?(false); return }
+        if enRunde { v = v.enRunde }
+        if bare == .lyd || igjen && !Signal.risting.gjenta { v = v.utenRisting } else if bare == .risting { v = v.utenLyd }
         nummer += 1
         let nr = nummer
         if !synes || !haptikk.spill(v) { rist(v, nr) }
@@ -39,12 +66,12 @@ final class Signal {
             // Avspilling høres også når bryteren på siden står på lydløs. Musikken til løperen dempes så lenge. En app som ikke synes, får ikke stoppe den helt
             try? okt.setCategory(.playback, options: [.duckOthers])
             let lov = (try? okt.setActive(true)) != nil
-            let spiller = fil(navn, v).flatMap { try? AVAudioPlayer(data: $0) }
-            spiller?.volume = 1
+            let spiller = (v.toner.isEmpty ? nil : fil(navn, v)).flatMap { try? AVAudioPlayer(data: $0) }
             spiller?.numberOfLoops = v.runder - 1
-            spiller?.play()
-            let g = Gang(navn, v, lov: lov, spiller: spiller)
+            let g = Gang(navn, v, lov: lov, spiller: spiller, igjen: igjen)
             gaar = g
+            settVolum()
+            spiller?.play()
             ko.asyncAfter(deadline: .now() + .milliseconds(v.ms + 100)) { [self] in if gaar === g { slutt("tid") } }
             if let svar {
                 ko.asyncAfter(deadline: .now() + 0.3) { [self] in
@@ -73,7 +100,7 @@ final class Signal {
         let spilt = g.spiller.map { $0.isPlaying || $0.currentTime > 0 || hvorfor == "tid" } ?? false, volum = volumet, sek = -g.fra.timeIntervalSinceNow
         g.spiller?.stop()
         try? okt.setActive(false, options: .notifyOthersOnDeactivation)
-        Krok.logg("signal \(g.navn) spilt=\(spilt && g.lov ? 1 : 0) volum=\(volum) sek=\(String(format: "%.1f", sek)) slutt=\(hvorfor)")
+        Krok.logg("\(g.igjen ? "igjen" : "signal") \(g.navn) spilt=\(spilt && g.lov ? 1 : 0) volum=\(volum) varer=\(String(format: "%.1f", (g.spiller?.duration ?? 99) * Double(g.v.runder))) sek=\(String(format: "%.1f", sek)) slutt=\(hvorfor) lyd=\(g.trinn.rawValue) risting=\(Signal.risting.rawValue)")
         if hvorfor == "nytt" { return } // et nytt varsel tar over med en gang
         let alle = venter
         venter = []
@@ -87,8 +114,8 @@ final class Signal {
     }
 
     /// Lydene lages før løperen trenger dem, så det første pipet ikke kommer for sent.
-    func gjorKlar() {
-        ko.async { [self] in for navn in ["post", "feil", "mål"] { if let v = Varsling.av(navn, Signal.styrke) { _ = fil(navn, v) } } }
+    func gjorKlar(_ navnene: [String] = ["post", "feil", "mål"]) {
+        ko.async { [self] in for navn in navnene { if let v = Varsling.valgt(navn, .av) { _ = fil(navn, v) } } }
     }
 
     /// Lyden for medier, 0 til 100. Med lyden åpen er tallet riktig, og knappene på siden skrur på den og ikke på ringelyden.
@@ -121,12 +148,10 @@ final class Signal {
 
     /// Telefonens egen risting, støt etter støt. Hvert av dem varer omtrent 0,4 sekunder, og styrken kan ikke endres. Apple sier ikke om det virker med telefonen låst, så varslene rister i tillegg (se Motor).
     private func rist(_ v: Varsling, _ nr: Int) {
-        for runde in 0..<v.runder {
-            for s in v.rist {
-                for bit in 0..<max(1, Int((Double(s.ms) / 450).rounded())) {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(runde * v.runde + s.fra + bit * 450)) { [weak self] in
-                        if self?.nummer == nr { AudioServicesPlaySystemSound(kSystemSoundID_Vibrate) }
-                    }
+        for s in v.stot {
+            for bit in 0..<max(1, Int((Double(s.ms) / 450).rounded())) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(s.fra + bit * 450)) { [weak self] in
+                    if self?.nummer == nr { AudioServicesPlaySystemSound(kSystemSoundID_Vibrate) }
                 }
             }
         }
@@ -142,6 +167,7 @@ final class Haptikk {
     func spill(_ v: Varsling) -> Bool {
         guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else { return false }
         stopp()
+        if v.rist.isEmpty { return true }
         do {
             if motor == nil {
                 let m = try CHHapticEngine()
@@ -151,12 +177,10 @@ final class Haptikk {
                 m.resetHandler = { [weak self] in DispatchQueue.main.async { self?.motor = nil } }
                 motor = m
             }
-            let fullt = [CHHapticEventParameter(parameterID: .hapticIntensity, value: 1), CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.6)]
-            let stot = (0..<v.runder).flatMap { runde in
-                v.rist.flatMap { s -> [CHHapticEvent] in
-                    let fra = Double(runde * v.runde + s.fra) / 1000
-                    return [CHHapticEvent(eventType: .hapticTransient, parameters: fullt, relativeTime: fra), CHHapticEvent(eventType: .hapticContinuous, parameters: fullt, relativeTime: fra, duration: Double(s.ms) / 1000)]
-                }
+            let fullt = [CHHapticEventParameter(parameterID: .hapticIntensity, value: Float(v.kraft)), CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.6)]
+            let stot = v.stot.flatMap { s -> [CHHapticEvent] in
+                let fra = Double(s.fra) / 1000
+                return [CHHapticEvent(eventType: .hapticTransient, parameters: fullt, relativeTime: fra), CHHapticEvent(eventType: .hapticContinuous, parameters: fullt, relativeTime: fra, duration: Double(s.ms) / 1000)]
             }
             try motor?.start()
             spiller = try motor?.makePlayer(with: CHHapticPattern(events: stot, parameters: []))

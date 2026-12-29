@@ -14,6 +14,8 @@ protocol Skjermen: AnyObject {
     func apneInnstillinger(_ hva: String)
     func lagre(navn: String, type: String, tekst: String)
     func apneUt(_ url: String)
+    /// Et av kallene i «logg»: sporet mens noen synfarer.
+    func logg(_ hva: String, _ data: Json, _ svar: @escaping (Result<Json, Nei>) -> Void)
 }
 
 struct Klar {
@@ -24,8 +26,10 @@ struct Klar {
 /// Hvem som får bruke den, avgjøres i Skall, før noe kommer hit.
 final class Bro {
     /// Det første i kallene appen kan. «regler» er utgaven av reglene for når en post er tatt.
-    static let KAN = ["lop", "regler", "posisjon", "varsler", "lyd", "innstillinger", "fil", "lenke"]
+    static let KAN = ["lop", "regler", "posisjon", "varsler", "lyd", "innstillinger", "fil", "lenke", "logg"]
+    static let LOGG = ["logg.start", "logg.tilstand", "logg.punkter", "logg.merk", "logg.stopp", "logg.slett"]
     static let LYDER = ["start", "post", "mål", "feil"]
+    static let INNSTILLINGER = ["posisjon", "varsler", "strom", "lyd"]
 
     private let lopene: Lopene
     private unowned let skjerm: Skjermen
@@ -50,6 +54,14 @@ final class Bro {
         // Løperen må svare telefonen først. Det skal ikke holde igjen resten
         if hva == "posisjon.be" { return skjerm.bePosisjon { ja(.tekst($0)) } }
         if hva == "varsler.be" { return skjerm.beVarsler { ja(.tekst($0)) } }
+        let ut = { (r: Result<Json, Nei>) in
+            switch r {
+            case .success(let d): ja(d)
+            case .failure(let e): nei(e.feil)
+            }
+        }
+        // Denne har sin egen kø
+        if Bro.LOGG.contains(hva) { return skjerm.logg(hva, data, ut) }
         ko.append { [weak self] ferdig in
             guard let self else { return }
             do {
@@ -97,7 +109,7 @@ final class Bro {
             skjerm.provLyd(navn) { svar(.objekt([.init(navn: "hort", verdi: .bool($0))])) }
         case "innstillinger.apne":
             let navn = try d.hentTekst("hva")
-            guard ["posisjon", "varsler", "strom"].contains(navn) else { throw UgyldigJson() }
+            guard Bro.INNSTILLINGER.contains(navn) else { throw UgyldigJson() }
             skjerm.apneInnstillinger(navn)
             svar(.null)
         case "fil.lagre":

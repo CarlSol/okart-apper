@@ -44,7 +44,7 @@ Det som står foran punktumet, er navnet i `kan`. En app som mangler en gruppe, 
 | `posisjon.be` | Spør løperen om lov, hvis telefonen ikke har spurt før | `ja`, `omtrentlig`, `nei` (kan spørres igjen), `aldri` (må endres i innstillingene) eller `av` (slått av på hele telefonen) |
 | `posisjon.start`, `posisjon.stopp` | Sender `posisjon.ny` hvert sekund så lenge siden synes, også når løperen står stille. Den siste målingen sendes med en gang når den er under ti sekunder gammel. To `start` er som én | `null` |
 | `varsler.be` | Spør om lov til å vise varsler | `ja`, `nei` eller `aldri` |
-| `lop.klar` | Ser over telefonen, uten å spørre løperen om noe | `posisjon` og `varsler` som over, eller `ikke-spurt`. `volum` er lyden for medier, 0 til 100. `sparing` er sann når telefonen kan stoppe appen |
+| `lop.klar` | Ser over telefonen, uten å spørre løperen om noe | `posisjon` og `varsler` som over, eller `ikke-spurt`. `volum` er hvor høyt varslene blir, 0 til 100. På Android følger det trinnet løperen har valgt, 100, 75, 50 eller 25, for appen skrur selv opp. Med hodetelefoner er det lyden for medier. `sparing` er sann når telefonen kan stoppe appen |
 | `lop.start` | Starter et løp. Går det et annet, avsluttes det først. Kommer samme `id` en gang til, er det det samme løpet, og ingenting skjer | Løpet, eller `posisjon-nei`, `posisjon-av`, `fullt`, `ugyldig` |
 | `lop.tilstand` | Uten `id`: det nyeste løpet, med `side` | Løpet, eller `null` når det ikke finnes |
 | `lop.videre` | Følger løperen igjen etter at appen har vært stoppet. Tiden imellom, `[sist, nå]`, legges til i `hull` | Løpet |
@@ -56,7 +56,7 @@ Det som står foran punktumet, er navnet i `kan`. En app som mangler en gruppe, 
 | `lop.alle` | Løpene til `hvem`, med `side` | En liste |
 | `lop.slett` | Sletter løpet og sporet for godt | `null` |
 | `lyd.prov` | Spiller en lyd og rister | `hort` er sann når lyden ble spilt og volumet er over 0 |
-| `innstillinger.apne` | `posisjon`, `varsler` eller `strom`. Er posisjonen slått av på hele telefonen, åpnes den innstillingen | `null` |
+| `innstillinger.apne` | `posisjon`, `varsler`, `strom` eller `lyd`. Er posisjonen slått av på hele telefonen, åpnes den innstillingen. `lyd` er lydstyrken, ristingen og «Prøv varslene». En app som ikke har den, svarer `ugyldig` | `null` |
 | `fil.lagre` | Lagrer teksten i `data` som en fil løperen kan finne igjen, eller åpner delearket | `null` |
 | `lenke.ut` | Åpner adressen i nettleseren, **også når den er vår egen**. Uten det åpner appen seg selv | `null` |
 
@@ -83,7 +83,7 @@ I `lop.start` følger dessuten `pakke` med løypa, se `felles/pakke/format.md`, 
 - Et trykk som ikke gjelder lenger, gjør ingenting. GPS-en kan ha tatt posten like før, eller løpet kan være slutt. Svar med løpet slik det er.
 
 ## Slik oppfører appen seg
-**Lyd og risting.** Bare appen spiller lyd i et løp. Siden er stille.
+**Lyd og risting.** Bare appen spiller lyd i et løp. Siden er stille. Kraftig er det vanlige. Varselet ved en post varer i under tre sekunder, og kommer høyst én gang til: ved riktig post bare når løperen fortsatt står der. Det slutter når løperen er 15 meter videre, trykker på skjermen eller åpner appen. Løperen velger lydstyrken i fire trinn, og ristingen for seg. Mønstrene og trinnene står i `felles/lyd/varsling.json`. På Android åpner `innstillinger.apne` med `lyd` de innstillingene.
 
 | Når | Lyd i `felles/lyd/` |
 |---|---|
@@ -101,9 +101,45 @@ I `lop.start` følger dessuten `pakke` med løypa, se `felles/pakke/format.md`, 
 
 **Tilbake-knappen på Android** går ett steg tilbake i historikken i nettvisningen. Siden bruker den til å lukke ark, og spør før et løp avsluttes. Er det ingen historikk igjen, legges appen bort uten å stoppe løpet.
 
-**Sider i appen.** `/`, `/vis`, `/inn`, `/konto`, `/forside`, `/vilkar`, `/personvern` og `/manual` vises i appen. «Skriv ut» (`/skriv-ut`, og `/loyper` med `skriv=1`), `/loyper`, `/rediger`, `/nytt` og `/styring` åpnes i nettleseren. Der må løperen logge inn på nytt.
+**Sider i appen.** Hva som virker hvor, står i `funksjoner.md`. Alle sidene på `omap.stromberg.no` vises i appen, også tegning, løyper, utskrift og «Samle inn». Løpene og innloggingen ligger i appen og ikke i nettleseren, så løperen skal aldri sendes dit. Bare lenker til andre steder åpnes i nettleseren.
 
-**«Samle inn»** er ikke i første utgave. Siden åpner den i nettleseren med `lenke.ut`.
+**Filer.** «Åpne rute fra fil» er en vanlig filvelger på siden. På Android må appen lage den selv, og slippe gjennom alle filer: telefonen kjenner ikke .gpx, .tcx og .fit. `fil.lagre` skal gi en fil som kan åpnes igjen samme sted.
+
+**Det nettsiden må ha.** Siden bruker det en vanlig nettleser har, og vet ikke om appen mangler det. Appen må derfor gi: `<a download>` med en `blob:`, også når lenken ikke står på siden, `print()` med `afterprint`, `navigator.share`, `navigator.clipboard.writeText`, `navigator.wakeLock`, spørsmål med `confirm()`, `beforeunload`, og `target="_blank"` som en ny fane oppå siden, for siden under kan holde på med et kart som ikke er lagret. På Android gjør `android.js` og `Tillegg.kt` dette. På iPhone har WKWebView noe av det selv.
+
+### «Samle inn»: sporet med skjermen av
+Gruppen `logg`. Eksemplene står i `bro.json`. Når `kan` har `logg`, skal siden aldri holde skjermen på, og aldri åpne innsamlingen i nettleseren.
+
+| Kall | Hva appen gjør | Svar |
+|---|---|---|
+| `logg.start` | Begynner å huske alle stedene GPS-en gir, ett i sekundet, i sin egen prosess. Et varsel står i statuslinjen med «Stopp». To `start` med samme `id` er som én, og er turen avbrutt, går den videre i det samme sporet. En ny `id` avslutter den forrige turen | Tilstanden |
+| `logg.tilstand` | Turen med `id`, eller uten `id` den som går eller den siste. `side` er bare med uten `id` | Tilstanden, eller `null` |
+| `logg.punkter` | Stedene fra nummer `fra`, høyst 2 000 om gangen. Siden spør igjen til lista er tom | `[tid, lengde, bredde, feil]` for hvert |
+| `logg.merk` | Bytter ut `side`. Der legger siden det den må huske om den blir lukket: hva som logges, når det begynte, og hvor mange steder den har brukt | `null` |
+| `logg.stopp` | Avslutter turen. Sporet blir liggende | Tilstanden |
+| `logg.slett` | Sletter sporet for godt. Siden gjør det når alt er lagret som funn. Glemmer den det, sletter appen det etter 30 dager, i en jobb som går én gang i døgnet. Er telefonen slått av og på imens, skjer det neste gang appen åpnes. På iPhone er det ingen slik jobb: der skjer det neste gang appen åpnes etter 30 dager | `null` |
+
+- **Appen siler ikke.** Også grove steder er med. Siden bruker de samme reglene som når skjermen er på, men med `tid` fra stedet, og ikke klokka nå.
+- **Slik våkner siden:** `logg.tilstand`, så `logg.punkter` fra det nummeret som står i `side`, og hvert sted gjennom det samme som `posisjon.ny`. Bare stedene fra `logg.punkter` skal bli til stier og ruter. Ellers kommer noen to ganger.
+- **`logg.endret`** kommer når turen er slutt, også når løperen trykker «Stopp» i varselet. **`logg.gps`** kommer når posisjonen blir borte eller kommer tilbake. Appen rister selv, for skjermen er av.
+- **Uten nett** er alt som før: kartet og sidene ligger i nettvisningens lager, og sporet i appens filer. Appen sender aldri sporet noe sted.
+- **Trykk på varselet**, eller på appen mens en tur går, åpner `sti`. Den må begynne med `/vis?`, og siden må selv gå rett tilbake i innsamlingen når `logg.tilstand` sier at en tur går på kartet.
+
+**Når siden bruker dem:**
+
+| Når | Kall |
+|---|---|
+| Løperen begynner på «Samle inn» | `posisjon.be`, `varsler.be`, og så `logg.start` med en ny `id`. Den samme turen dekker hele innsamlingen: «Logg sti», «Husk hvor vi har vært», «gå rundt» og stein-modus |
+| Siden åpnes, lastes på nytt eller vises igjen | `logg.tilstand`, og så `logg.punkter` fra det siden har brukt |
+| Mens siden synes | `logg.punkter` hvert annet sekund eller så. `posisjon.ny` brukes bare til prikken på kartet og til siktet |
+| Løperen begynner på, bytter eller slutter med en sti, og hver gang siden har brukt nye steder | `logg.merk`, etter at stien er lagret som kladd. Da blir ikke steder brukt to ganger om siden lukkes imens |
+| `logg.endret` med `gaar: false` | Hent resten av stedene, lagre det som er gått, og vis at innsamlingen er slutt |
+| Innsamlingen avsluttes | `logg.stopp`, hent resten, lagre, og så `logg.slett` |
+
+- **`hvem`** er den som er logget inn. Er `hvem` i svaret en annen, skal siden ikke vise eller bruke turen.
+- **Tid:** `tid` er klokka på telefonen i ms, og stedene kommer i rekkefølge. Et opphold på mer enn 15 sekunder er et hull. Regn aldri hvor gammelt et sted fra `logg.punkter` er: `Posisjon.ta()` ville kastet alt som er eldre enn ti sekunder.
+- **Uten app, eller uten `logg` i `kan`:** alt er som i dag. Siden bruker nettleserens posisjon, holder skjermen på, og sier det til løperen. Tekster om at skjermen må være på, skal bare vises da.
+- **Svarer appen `posisjon-nei` eller `posisjon-av`**, vises den samme hjelpen som ellers når posisjonen er av. Svarer den `fullt`, må løperen få vite at telefonen er full.
 
 ## Når den ene er eldre enn den andre
 1. Ukjente felter overses, begge veier. Et kall fjernes aldri, og et felt skifter aldri betydning.
@@ -115,4 +151,4 @@ I `lop.start` følger dessuten `pakke` med løypa, se `felles/pakke/format.md`, 
 ## Prøv den
 - **I hver app:** les `bro.json` i en prøve. Gi appen teksten i `send`, og se at svaret har samme form som `svar`. `valgfritt` er feltene som kan mangle i `data`. `ord` er alle ordene som kan stå i et felt.
 - **I emulator og simulator:** `prove/` er en liten side som gjør alle kallene og viser om svarene er riktige. Bare i prøveutgaven svarer appen selv på `https://omap.stromberg.no/bro/prove/` med filene i `felles/bro/`, og slipper da ikke forespørselen ut på nettet. Slik er adressen den samme som ellers, og låsen trenger ikke noe unntak. Med `?auto` starter den av seg selv, og `document.title` blir `bestått` eller `feilet`.
-- **Et helt løp uten innlogging:** `prove/lop.html` lager en løype rundt der løperen står. I prøveutgaven svarer appen med den på `/vis?prove`, siden `sti` må begynne med `/vis?`. Med `&hav=1` brukes løypa i `bro.json`, som hører til `felles/spor/`. Uten nett svarer appen ikke, så siden må komme fra nettvisningens eget lager, som den ekte.
+- **Et helt løp uten innlogging:** `prove/lop.html` lager en løype rundt der løperen står. I prøveutgaven svarer appen med den på `/vis?prove`, siden `sti` må begynne med `/vis?`. «Spill av» går til `/ruter?prove`, som er `prove/ruter.html`. Med `&hav=1` brukes løypa i `bro.json`, som hører til `felles/spor/`. Uten nett svarer appen ikke, så siden må komme fra nettvisningens eget lager, som den ekte.

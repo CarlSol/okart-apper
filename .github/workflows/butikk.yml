@@ -1,0 +1,53 @@
+# Bygger filen til Google Play, uten Trygg trening og uten signatur. Den signeres på egen PC med android/signer.mjs, så ingen nøkkel ligger hos GitHub.
+# Ingenting sendes til butikken herfra. Filen ligger som «okart-aab-usignert» under kjøringen.
+name: butikk
+on:
+  push:
+    branches: [butikk, butikk-alt, varsel-last]
+    paths: ['android/okart/**', 'android/regler/**', 'android/*.kts', 'android/gradle.properties', 'felles/**', '.github/workflows/butikk.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bygg:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: '9.6.0'
+      - name: Versjonsnummeret, høyere for hver kjøring og over prøveutgavene
+        run: echo "OKART_VERSJON=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+      - name: Uten nøkkel stopper byggingen med en forklaring
+        run: |
+          if gradle -p android :okart:sjekkPlayNokkel > nokkel.txt 2>&1; then echo "Den skulle ha stoppet"; exit 1; fi
+          grep "Nøkkelen til Google Play mangler" nokkel.txt
+      - name: Prøver og bygger
+        run: gradle -p android :okart:testEkteDebugUnitTest :okart:lintEkteRelease :okart:bundleEkteRelease -Pokart.usignert --stacktrace
+      - name: Ser over filen
+        run: |
+          mkdir -p ut pakket
+          cp android/okart/build/outputs/bundle/ekteRelease/okart-ekte-release.aab ut/okart-usignert.aab
+          unzip -q ut/okart-usignert.aab -d pakket
+          ls -la ut; find pakket -type f | sort
+          if find pakket/META-INF -name '*.RSA' 2>/dev/null | grep .; then echo "Filen skulle vært uten signatur"; exit 1; fi
+          if find pakket -name '*.so' | grep .; then echo "Ny kode for prosessoren: se etter 16 KB minnesider"; exit 1; fi
+          if find pakket -path '*bro*' | grep .; then echo "Prøvesidene er med"; exit 1; fi
+          if grep -r -a -l -E "ACCESS_BACKGROUND_LOCATION|BOOT_COMPLETED|SPECIAL_USE|DATA_SYNC" pakket; then echo "En tillatelse som ikke skal være med"; exit 1; fi
+          # Vakten til en trener er bare i prøveutgaven
+          if grep -a -o -h -E "Lno/stromberg/okart/app/Vakt[A-Za-z]*[;$]" pakket/base/dex/*.dex | sort -u | grep -v "/Vakten;" | grep .; then echo "Vakten til en trener er med"; exit 1; fi
+          if grep -r -a -l "vakt_" pakket/base/assets; then echo "Tekstene til vakten er med"; exit 1; fi
+          if grep -r -a -i -l "trygg" pakket --include='*.json' --include='*.js' --include='*.xml' --include='*.pb' --include='*.html'; then echo "Tekster eller tjenester for Trygg trening er med"; exit 1; fi
+          if ls pakket/base/assets/lyd | grep hjelp; then echo "Lydene til hjelpeknappen er med"; exit 1; fi
+          # Skall og Bro er de samme i begge utgavene, så tomme utgaver av TryggLager, TryggDor, TryggMotor og Tryggskjerm finnes. Ingenting av det som virker, skal være der
+          if grep -a -o -h -E "Lno/stromberg/okart/app/(TryggTjeneste|TryggOppstart|Trygg|Nett|Hjelpelyd|Hold|Klokke|Leting)[;$]" pakket/base/dex/*.dex | sort -u | grep .; then echo "Koden til Trygg trening er med"; exit 1; fi
+          grep -a -q "Lno/stromberg/okart/app/LoggTjeneste;" pakket/base/dex/*.dex || { echo "Synfaringen mangler"; exit 1; }
+          grep -a -q "no.stromberg.okart" pakket/base/manifest/AndroidManifest.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: okart-aab-usignert
+          path: ut/okart-usignert.aab
+          if-no-files-found: error

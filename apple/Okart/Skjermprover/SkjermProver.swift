@@ -1,95 +1,9 @@
 import CoreLocation
 import XCTest
 
-/// Bruker appen slik en løper gjør det: svarer på spørsmålene fra telefonen, starter et løp, låser telefonen og går. Posisjonen kommer herfra, ett sted i sekundet, fra de oppdiktede sporene i felles/spor/.
+/// Bruker appen slik en løper gjør det: svarer på spørsmålene fra telefonen, starter et løp, låser telefonen og går.
 /// Det appen skrev ned imens (Krok.swift), ser prov.sh over etterpå.
-final class SkjermProver: XCTestCase {
-    private let app = XCUIApplication()
-    private let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-    private var side: XCUIElement { app.webViews.firstMatch }
-
-    override func setUp() { continueAfterFailure = false }
-
-    // ---------- hjelp ----------
-    private func bilde(_ navn: String) {
-        let v = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        v.name = navn
-        v.lifetime = .keepAlways
-        add(v)
-    }
-
-    /// Punktene i et av sporene.
-    private func spor(_ nr: Int) throws -> [CLLocation] {
-        let fil = (0..<4).reduce(URL(fileURLWithPath: #filePath)) { u, _ in u.deletingLastPathComponent() }.appendingPathComponent("felles/spor/lop.json")
-        let j = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fil)) as? [String: Any]), lop = try XCTUnwrap(j["lop"] as? [[String: Any]])
-        return try XCTUnwrap(lop[nr]["punkter"] as? [[Double]]).map { CLLocation(latitude: $0[2], longitude: $0[1]) }
-    }
-
-    private func staa(_ l: CLLocation) {
-        XCUIDevice.shared.location = XCUILocation(location: CLLocation(coordinate: l.coordinate, altitude: 10, horizontalAccuracy: 5, verticalAccuracy: 5, timestamp: Date()))
-    }
-
-    /// Går gjennom punktene, ett i sekundet. gjor kjøres ved hvert punkt.
-    private func gaa(_ punkter: ArraySlice<CLLocation>, _ gjor: (Int) -> Void = { _ in }) {
-        let fra = Date()
-        for (n, i) in punkter.indices.enumerated() {
-            staa(punkter[i])
-            gjor(i)
-            let igjen = fra.addingTimeInterval(Double(n + 1)).timeIntervalSinceNow
-            if igjen > 0 { Thread.sleep(forTimeInterval: igjen) }
-        }
-    }
-
-    /// Står på det samme stedet til noe er sant.
-    private func ventStille(_ l: CLLocation, _ sekunder: Double, _ til: () -> Bool) -> Bool {
-        let frist = Date().addingTimeInterval(sekunder)
-        while Date() < frist {
-            staa(l)
-            if til() { return true }
-            Thread.sleep(forTimeInterval: 1)
-        }
-        return til()
-    }
-
-    private func start(_ argumenter: [String]) {
-        // På en treg maskin kan et spørsmål ligge igjen fra prøven før
-        let tillat = system.alerts.buttons.matching(NSPredicate(format: "label == 'Tillat' OR label == 'Allow'")).firstMatch
-        for _ in 0..<3 where tillat.exists { tillat.tap() }
-        app.launchArguments = argumenter
-        app.launch()
-    }
-
-    private func b64(_ kode: String) -> String { Data(kode.utf8).base64EncodedString() }
-
-    /// Låseknappen finnes ikke i det åpne verktøyet til Apple, men simulatoren har den.
-    private func laas() {
-        let l = NSSelectorFromString("pressLockButton")
-        if XCUIDevice.shared.responds(to: l) { XCUIDevice.shared.perform(l) } else { XCUIDevice.shared.press(.home) }
-    }
-
-    /// Trykker på en knapp i et spørsmål fra telefonen. Loggen sier hva som sto der.
-    private func svarSystemet(_ navn: String, _ passer: (String) -> Bool) {
-        let boks = system.alerts.firstMatch
-        XCTAssertTrue(boks.waitForExistence(timeout: 20), "Telefonen spurte ikke: \(navn)")
-        bilde(navn)
-        let knapper = boks.buttons.allElementsBoundByIndex
-        print("SPØRSMÅL \(navn): \(boks.label) | \(boks.staticTexts.allElementsBoundByIndex.map(\.label)) | \(knapper.map(\.label))")
-        guard let k = knapper.first(where: { passer($0.label) }) else { return XCTFail("Fant ikke knappen: \(knapper.map(\.label))") }
-        k.tap()
-    }
-
-    private func tekst(_ del: String) -> XCUIElement { app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", del)).firstMatch }
-
-    private var alleTekster: String { app.webViews.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " | ") }
-
-    /// Trykker Start når posisjonen er klar.
-    private func startLopet(_ her: CLLocation) {
-        let knapp = side.buttons["Start"]
-        XCTAssertTrue(ventStille(her, 60) { knapp.exists && knapp.isEnabled }, "Start kan ikke trykkes")
-        knapp.tap()
-        XCTAssertTrue(ventStille(her, 20) { side.buttons["Avslutt"].exists }, "Løpet startet ikke")
-    }
-
+final class SkjermProver: Prover {
     // ---------- prøvene ----------
     /// Den første gangen: hva løperen blir spurt om.
     func test1ForsteGang() throws {
@@ -114,7 +28,7 @@ final class SkjermProver: XCTestCase {
     func test2Broen() throws {
         let her = try spor(0)[0]
         start(["-nullstill", "-side", "/bro/prove/?auto=1"])
-        let ferdig = ventStille(her, 120) { tekst("Alt er riktig").exists || tekst("er feil").exists }
+        let ferdig = ventStille(her, 120, vandrer: true) { tekst("Alt er riktig").exists || tekst("er feil").exists }
         bilde("05-broen")
         for t in app.webViews.staticTexts.allElementsBoundByIndex.map(\.label) { print("BROEN \(t)") }
         XCTAssertTrue(ferdig, "Prøven ble ikke ferdig")
@@ -177,6 +91,23 @@ final class SkjermProver: XCTestCase {
         XCTAssertTrue(tekst("I mål på").waitForExistence(timeout: 20), "Løpet kom ikke i mål: \(alleTekster)")
         bilde("14-resultatet")
         XCTAssertFalse(tekst("med knappen").exists)
+        // «Spill av» åpner sporet i appen, og aldri i Safari
+        side.links["Spill av"].firstMatch.tap()
+        XCTAssertTrue(tekst("Hvor løp du?").waitForExistence(timeout: 20), alleTekster)
+        XCTAssertEqual(app.state, .runningForeground)
+        XCTAssertTrue(side.buttons["Last ned sporet (GPX)"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 4)
+        bilde("14b-spill-av")
+        XCTAssertFalse(tekst("Fant ikke løpet").exists || tekst("ikke noe spor").exists, alleTekster)
+        XCTAssertTrue(tekst("0:").exists || tekst("1:").exists || tekst("2:").exists, alleTekster)
+        side.buttons["Åpne rute fra fil"].tap()
+        let velg = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Velg fil' OR label BEGINSWITH 'Choose File'")).firstMatch
+        if velg.waitForExistence(timeout: 3) { velg.tap() } // noen utgaver spør først hvor filen er
+        let lukk = app.buttons.matching(NSPredicate(format: "label IN {'Avbryt', 'Cancel', 'Lukk', 'Close'}")).firstMatch
+        XCTAssertTrue(lukk.waitForExistence(timeout: 20), "Filvelgeren åpnet seg ikke")
+        bilde("14c-filvelgeren")
+        lukk.tap()
+        XCTAssertTrue(tekst("Hvor løp du?").waitForExistence(timeout: 10))
     }
 
     /// Telefonen stopper appen midt i løpet. Den sier fra på låst skjerm, og løpet går videre når løperen åpner den.
@@ -205,7 +136,114 @@ final class SkjermProver: XCTestCase {
         bilde("17-resultatet-etter-stopp")
     }
 
+    /// Siden åpner «Varsler ved postene», og løperen prøver et varsel.
+    func test9Varselvalg() throws {
+        let kode = "while (!window.okartHendelse) await new Promise(ok => setTimeout(ok, 100)); webkit.messageHandlers.okartApp.postMessage(JSON.stringify({ v: 1, id: 7, hva: 'innstillinger.apne', data: { hva: 'lyd' } })); return 1"
+        start(["-nullstill", "-side", "/bro/prove/index.html", "-js64", b64(kode)])
+        let hoyest = app.buttons["Høyest"].firstMatch
+        XCTAssertTrue(hoyest.waitForExistence(timeout: 40))
+        XCTAssertTrue(hoyest.isSelected && app.buttons["Kraftig"].isSelected, "Det kraftigste er det vanlige")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Appen kan ikke skru opp telefonen'")).firstMatch.exists)
+        bilde("09-varselvalg")
+        app.buttons["Lav"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 3)
+        app.buttons["Av"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(app.staticTexts["Lav lyd og ingen risting: da er det lett å gå forbi en post."].waitForExistence(timeout: 5))
+        bilde("09b-varselvalg-lav")
+        app.buttons["Kraftig"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 2)
+        app.buttons["Høyest"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 3)
+        app.staticTexts["Mål"].tap()
+        Thread.sleep(forTimeInterval: 3)
+        app.navigationBars.firstMatch.tap() // stopper det
+        Thread.sleep(forTimeInterval: 1)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(side.buttons["Start"].waitForExistence(timeout: 10))
+    }
+
     /// De ekte sidene. Krever nett.
+    func test11Samle() throws {
+        let punkter = try spor(1)
+        staa(punkter[0])
+        start(["-nullstill", "-side", "/vis?prove=samle"])
+        let knapp = side.buttons["Start"], merk = side.buttons["Merk her"]
+        XCTAssertTrue(ventStille(punkter[0], 60) { knapp.exists }, alleTekster)
+        XCTAssertTrue(ventStille(punkter[0], 30) {
+            if knapp.exists { knapp.tap() }
+            return merk.waitForExistence(timeout: 3)
+        }, alleTekster)
+        merk.tap()
+        XCTAssertTrue(ventStille(punkter[0], 20) { tekst("1 merker").exists }, alleTekster)
+        laas()
+        gaa(punkter[..<45])
+        laas() // tenner skjermen
+        Thread.sleep(forTimeInterval: 1)
+        bilde("30-sporet-laast")
+        XCTAssertTrue(system.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'O-kart husker hvor du går'")).firstMatch.exists, "Varselet om turen mangler på låst skjerm")
+        laas()
+        app.terminate()
+        print("STOPPET etter 45 målinger")
+        gaa(punkter[45..<55])
+        // Nettsiden ber om den samme turen igjen når telefonen har stoppet appen. Prøvesiden gjør ikke det selv
+        let kode = """
+        const vent = ms => new Promise(ok => setTimeout(ok, ms)), svar = {};
+        while (!window.okartHendelse) await vent(100);
+        const f = window.okartHendelse; window.okartHendelse = t => { const m = JSON.parse(t); if (m.id > 900000000000) svar[m.id] = m; else f(t); };
+        let nr = 900000000000; const be = async (hva, data = {}) => { const id = ++nr; webkit.messageHandlers.okartApp.postMessage(JSON.stringify({ v: 1, id, hva, data })); while (!svar[id]) await vent(50); return svar[id].data; };
+        const t = await be('logg.tilstand'); if (t.gaar || t.slutt !== null) return 'gal tilstand';
+        const n = await be('logg.start', { id: t.id, hvem: t.hvem, sti: '/vis?prove=samle', side: t.side }); return n.gaar && n.antall === t.antall ? 'samme tur' : 'ny tur';
+        """
+        start(["-js64", b64(kode)])
+        let slutt = side.buttons["Avslutt"]
+        XCTAssertTrue(ventStille(punkter[55], 40, vandrer: true) { tekst("1 merker").exists && slutt.exists }, "Turen gikk ikke videre: \(alleTekster)")
+        bilde("31-sporet-igjen")
+        laas()
+        gaa(punkter[55..<85])
+        app.activate()
+        XCTAssertTrue(slutt.waitForExistence(timeout: 20))
+        slutt.tap()
+        XCTAssertTrue(tekst("Turen er slutt").waitForExistence(timeout: 20), alleTekster)
+        let antall = Int(tekst(" steder").label.prefix { $0.isNumber }) ?? 0
+        print("SPORET \(antall) steder")
+        XCTAssertGreaterThan(antall, 65, "Appen mistet steder med skjermen av")
+        side.buttons["Slett sporet"].tap()
+        XCTAssertTrue(knapp.waitForExistence(timeout: 20), alleTekster)
+    }
+
+    /// Det en nettvisning mangler: en ny fane, og et spørsmål før løperen går fra noe som ikke er lagret.
+    func test12Faner() throws {
+        let kode = """
+        const a = document.createElement('a'), b = document.createElement('a');
+        a.textContent = 'Ny fane'; a.href = '/ruter?prove=1'; a.target = '_blank'; b.textContent = 'Gå herfra'; b.href = '/vilkar';
+        const u = document.createElement('a'); u.textContent = 'Fremmed fane'; u.href = 'https://example.com/'; u.target = '_blank';
+        document.querySelector('h1').after(a, ' ', b, ' ', u); addEventListener('beforeunload', h => h.preventDefault()); return 1
+        """
+        start(["-nullstill", "-side", "/bro/prove/index.html", "-js64", b64(kode)])
+        let ny = side.links["Ny fane"]
+        XCTAssertTrue(ny.waitForExistence(timeout: 60))
+        ny.tap()
+        let lukk = app.buttons["Lukk"]
+        XCTAssertTrue(lukk.waitForExistence(timeout: 20), "Ingen ny fane")
+        XCTAssertTrue(app.webViews.staticTexts["Hvor løp du?"].firstMatch.waitForExistence(timeout: 20))
+        bilde("32-ny-fane")
+        lukk.tap()
+        XCTAssertTrue(ny.waitForExistence(timeout: 10), "Siden under er borte")
+        // En lenke ut i en ny fane åpnes i nettleseren, og det blir ingen tom fane igjen
+        side.links["Fremmed fane"].tap()
+        XCTAssertTrue(XCUIApplication(bundleIdentifier: "com.apple.mobilesafari").wait(for: .runningForeground, timeout: 60), "Safari åpnet seg ikke")
+        app.activate()
+        XCTAssertTrue(ny.waitForExistence(timeout: 20))
+        XCTAssertFalse(lukk.exists, "En tom fane ble stående")
+        side.links["Gå herfra"].tap()
+        let sporsmaal = app.alerts["Vil du gå herfra?"]
+        XCTAssertTrue(sporsmaal.waitForExistence(timeout: 20))
+        bilde("33-ikke-lagret")
+        sporsmaal.buttons["Avbryt"].tap()
+        XCTAssertTrue(ny.exists)
+    }
+
     func test7DenEkteSiden() throws {
         start(["-nullstill", "-side", "/inn"])
         XCTAssertTrue(app.webViews.buttons.firstMatch.waitForExistence(timeout: 60))

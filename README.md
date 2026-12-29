@@ -2,13 +2,13 @@
 
 O-kart lager orienteringskart i nettleseren, gratis og for barneidrett. Her ligger appene som trengs når skjermen skal være av: de følger løperen, piper og vibrerer når en post er funnet.
 
-Ingenting om løperen eller løpet blir sendt fra appene.
+Ingenting om løperen eller løpet blir sendt fra appene. Trygg trening er på pause og er ikke med. Koden ligger på grenene `android-trygg` og `iphone-trygg`.
 
 | Mappe | Hva |
 |---|---|
 | `android/` | Android-appen i `okart/`, og en måleapp som sjekker om telefonen lar en app gå en time med skjermen av. Reglene for når en post er tatt, ligger i `regler/` |
 | `apple/` | iPhone-appen i `Okart/`, og en måleapp, som på Android. Reglene for når en post er tatt, ligger i `Regler/`. Klokkeappen for Apple Watch ligger i `Klokke/` |
-| `garmin/` | Garmin-klokker. Reglene for når en post er tatt, er skrevet, men ikke kompilert. Resten kommer |
+| `garmin/` | Klokkeappen til Garmin. Prøvd i simulatoren, ikke på en klokke ennå |
 | `felles/` | Det alle appene deler: fasiten de må svare likt med, broen til nettsiden (`bro/bro.md`), formatet på løypa, lydene, ordene og oppdiktede GPS-spor |
 | `skript/` | Vakten, som hindrer at noe privat havner her |
 

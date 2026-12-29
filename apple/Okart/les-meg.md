@@ -2,16 +2,19 @@
 
 Appen viser nettsiden `https://omap.stromberg.no`. Når et løp starter, følger appen løperen med telefonen låst: den tar imot GPS-en, avgjør når en post er tatt, piper, rister og lagrer. Avtalen med siden står i `felles/bro/bro.md`, og oppførselen er den samme som på Android (`android/okart/`).
 
-**Posisjonen, sporet og tidene blir på telefonen.** Appen har ingen kode som sender noe. Bare nettsiden bruker nettet.
+**Løpet, sporet og tidene blir på telefonen.** Trygg trening er på pause og er ikke med her. Koden ligger på grenen `iphone-trygg`. «Her er jeg» sender stedet når løperen trykker Send.
+
+**Sporet fra «Samle inn»** blir på telefonen til siden sletter det. Glemmer den det, sletter appen det neste gang den åpnes etter 30 dager. Løpene og sporene blir ikke med i sikkerhetskopien (`App/Mapper.swift`).
 
 Det eieren må gjøre hos Apple, og teksten til butikken, står i `til-app-store.md`.
 
 ## Prøv appen på en iPhone
-Prøveutgaven heter «O-kart prøve» og kommer i TestFlight, slik det står i `apple/les-meg.md`. Du trenger iOS 16 eller nyere. **Hold på ikonet**, så kommer tre valg:
+Prøveutgaven heter «O-kart prøve» og kommer i TestFlight, slik det står i `apple/les-meg.md`. Du trenger iOS 16 eller nyere. **Hold på ikonet**, så kommer fire valg:
 
 | Valg | Hva |
 |---|---|
 | Prøveløype | Tre poster rundt der du står, uten innlogging. Gå ut på en bane eller i en park |
+| Prøv sporet | Sporet fra «Samle inn»: gå en tur med skjermen av |
 | Prøv ristingen | Lås telefonen, og merk deg hvilke av tre prøver som rister. Tar ett minutt |
 | Prøv broen | Alle kallene mellom siden og appen |
 
@@ -21,22 +24,28 @@ Prøveutgaven heter «O-kart prøve» og kommer i TestFlight, slik det står i `
 3. Går løpet en hel time med telefonen låst, og hvor mye batteri går med?
 4. Blir postene tatt i tett skog?
 5. Stå stille i fem minutter midt i løpet, og gå så til neste post. Blir den tatt som vanlig? (Se «Strøm».)
-6. Sveip bort appen midt i et løp. Kommer «Telefonen stoppet O-kart», og går løpet videre når du åpner den?
+6. «Prøv sporet»: en time låst i lomma. Kommer det steder hele tiden, og hvor mye batteri går med?
+7. Sveip bort appen midt i et løp. Kommer «Telefonen stoppet O-kart», og går løpet videre når du åpner den?
 
 ## Lyd og risting
-| | Kraftig (vanlig) | Rolig |
-|---|---|---|
-| Post | Raske, lyse pip, og to og to støt | Én gang |
-| Feil post | Lange, mørke toner nedover, og ett langt støt | Én gang |
-| Mål | Toner oppover til en lang, og tre korte støt og ett langt | Én gang |
+| | Lyden | Ristingen, kraftig | Ristingen, rolig |
+|---|---|---|---|
+| Post | Raske, lyse pip | Tre lange støt | To korte støt |
+| Feil post | Lange, mørke toner nedover | Ett langt støt | Ett støt |
+| Mål | Toner oppover til en lang | Tre korte støt og ett langt | Det samme, kortere |
 
-Kraftig gjentas i omtrent ti sekunder. Det slutter før når løperen er 20 meter videre, tar på skjermen eller åpner appen. Lyden er så høy som en fil kan gi, og over fire desibel høyere enn den vanlige. Løperen velger «Rolige varsler» i innstillingene på telefonen, under O-kart. Er lyden under 70 %, sier appen fra øverst på skjermen før start.
+Ved en post varer varselet under tre sekunder. Det kommer høyst én gang til: ved riktig post bare når løperen fortsatt står der, og ved feil post når hen er i nærheten. Det slutter når løperen er 15 meter videre, tar på skjermen eller åpner appen (`Kjerne/Videre.swift`). Mål gjentas i omtrent ti sekunder.
+
+**Løperen velger selv**, i «Varsler ved postene», som nettsiden åpner med `innstillinger.apne` og `lyd`, eller under O-kart i innstillingene på telefonen. Det løperen velger, høres eller kjennes med en gang. Tallene er de samme som på Android (`felles/lyd/varsling.json`).
+- **Lydstyrke:** Høyest (vanlig), Høy, Middels og Lav. Høyest er så høyt som telefonen står. Android skrur opp selv, og det får ikke en app på iPhone, så skjermen sier det. Er lyden på telefonen under 70 %, sier appen fra øverst før start, unntatt når løperen har valgt Middels eller Lav.
+- **Risting:** Kraftig (vanlig), Rolig og Av. Med telefonen låst har ristingen fast styrke, så der betyr Rolig én gang i stedet for flere.
+- **I hodetelefoner** er lyden aldri høyere enn vanlig musikk.
 
 **Dette tillater ikke iPhone:**
 - **Skru opp lyden.** Bare løperen kan det. Appen kan bare si fra.
 - **Stoppe musikken** når appen ikke synes. Den blir dempet så lenge varselet går.
 - **Egen risting med telefonen låst.** Core Haptics, der vi velger styrke og lengde selv, [virker bare når appen er på skjermen](https://developer.apple.com/forums/thread/676629).
-- **Kraftigere risting i et varsel.** Da er det telefonens egen risting, med fast styrke, og den kan være slått av i innstillingene. Derfor kommer varselet igjen hvert tredje sekund.
+- **Kraftigere risting i et varsel.** Da er det telefonens egen risting, med fast styrke, og den kan være slått av i innstillingene. Derfor kommer varselet om mål igjen hvert tredje sekund.
 - **Bryte gjennom «lyden er av».** Det krever en egen tillatelse fra Apple («Critical Alerts»), som er for helse og fare.
 - **Bestemme hvor varselet kommer.** Har løperen Apple Watch på armen og telefonen låst, rister klokka i stedet.
 
@@ -74,9 +83,9 @@ GPS-en jobber fullt når løperen er i bevegelse. En post skal aldri gå tapt fo
 | `Prove` | TestFlight | Ja | 0.9. Kan ikke sendes til App Store ved en feil |
 | `Release` | App Store | Nei | 1.0 |
 
-**Hvem får bruke broen:** bare `https://omap.stromberg.no`, og bare siden selv, ikke en ramme i den. iPhone lar ikke nettvisningen åpne andre adresser (`WKAppBoundDomains`), `Skall` ser etter for hver side og hver melding, og alt annet åpnes i nettleseren. Den samme låsen er det som lar siden virke uten nett.
+**«Spill av» og «Ruter»** vises i appen, for løpene ligger der og ikke i nettleseren. Filvelgeren er iPhone sin egen. GPX, TCX og FIT står i `Info.plist`, ellers kan de ikke velges.
 
-**Skal posisjonen en gang sendes til en trener eller en forelder**, kobles det på ett sted: listen `mottakere` i `Motor.swift`. Alt i den får hver måling, også med telefonen låst. Den som sender, må ha sin egen kø, og løpet skal gå likt uten nett. Før det slippes, må punktene om barn og posisjon i `til-app-store.md` være på plass.
+**Hvem får bruke broen:** bare `https://omap.stromberg.no`, og bare siden selv, ikke en ramme i den. iPhone lar ikke nettvisningen åpne andre adresser (`WKAppBoundDomains`), `Skall` ser etter for hver side og hver melding, og alt annet åpnes i nettleseren. Den samme låsen er det som lar siden virke uten nett.
 
 ## Klokka i samme pakke
 **`apple/Okart/` og prosjektfilen eies av den som lager iPhone-appen. `apple/Klokke/` eies av den som lager klokkeappen.** Trenger klokka noe nytt i prosjektfilen, sier du fra.

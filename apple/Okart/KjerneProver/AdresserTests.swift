@@ -4,7 +4,7 @@ import XCTest
 /// De samme sakene som AdresserTest.kt i android/.
 final class AdresserTests: XCTestCase {
     func testBareVaarEgenAdresseVisesIAppen() {
-        for s in ["", "/", "/vis?k=12&l=3#samle", "/inn", "/inn#kode", "/inn.html", "/konto", "/vilkar?til=%2F", "/personvern", "/manual", "/manual/bilder/1.webp", "/forside"] { XCTAssertEqual(vei(VAAR + s), .her, s) }
+        for s in ["", "/", "/vis?k=12&l=3#samle", "/inn", "/inn#kode", "/inn.html", "/konto", "/vilkar?til=%2F", "/personvern", "/manual", "/manual/bilder/1.webp", "/forside", "/ruter", "/ruter?k=12&l=3#lop=3f0c8a52", "/slett", "/melding", "/endringer", "/endringer/bilder/1.webp"] { XCTAssertEqual(vei(VAAR + s), .her, s) }
         let fremmede = [
             "https://omap.stromberg.no.eksempel.no/", VAAR + "@" + "eksempel.no/", "https://omap.stromberg.no:8443/", "https://eksempel.no/https://omap.stromberg.no/", "https://o-kart.stromberg.no/",
             "https://OMAP.stromberg.no.eksempel.no/vis", "http://omap.stromberg.no/", "https://accounts.google.com/o/oauth2/v2/auth", "https://noe.cloudflareaccess.com/", VAAR + "\\@" + "eksempel.no/", "https://omap.stromberg.nok/", VAAR + "/\u{338}x",
@@ -20,10 +20,31 @@ final class AdresserTests: XCTestCase {
         XCTAssertEqual(vei("\(VAAR)/vis/../rediger"), .stopp)
     }
 
-    func testSideneForStorreSkjermerOgForInnloggingHosAndre() {
-        for s in ["/rediger?k=1", "/loyper?k=1&skriv=1", "/skriv-ut", "/nytt", "/styring", "/api/kart", "/bro/prove/", "/visning", "/vis\n"] { XCTAssertEqual(vei(VAAR + s), .ut, s) }
+    func testAppenRingerIkkeOgViserIkkeTryggTrening() {
+        for url in ["tel:+4700000", "tel:113", "sms:113"] { XCTAssertEqual(vei(url), .stopp, url) }
+        for s in ["/trygg", "/trygg/", "/trygg/barn", "/trygg/barn#135790", "/trygg/trener"] { XCTAssertEqual(vei(VAAR + s, prove: true), .ut, s) }
+    }
+
+    func testAlleSideneVaareVisesIAppenOgInnloggingenHosAndreGjorDetIkke() {
+        for s in ["/rediger?k=1#meldt", "/loyper?k=1&skriv=1", "/skriv-ut?k=1", "/nytt", "/styring", "/klubbkart?k=1", "/resultater", "/tryggere", "/noe-nytt"] { XCTAssertEqual(vei(VAAR + s), .her, s) }
+        for s in ["/api/kart", "/bro/prove/"] { XCTAssertEqual(vei(VAAR + s), .stopp, "\(s) er ikke en side") }
         for s in ["/inn/google?til=%2F", "/inn/microsoft", "/inn/google/svar?code=x", "/logginn?til=%2F"] { XCTAssertEqual(vei(VAAR + s), .innlogging, s) }
         XCTAssertEqual(vei("\(VAAR)/bro/prove/", prove: true), .her)
+    }
+
+    /// Fasiten i felles/bro/funksjoner.md: alle adressene der skal åpnes i appen, unntatt innloggingen hos andre.
+    func testFasitenOverFunksjonene() throws {
+        let rader = try lesTekst("felles/bro/funksjoner.md").split(separator: "\n").filter { $0.hasPrefix("| ") }.map { $0.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) } }.filter { $0.count > 2 && $0[1].hasPrefix("`/") && !$0[1].hasPrefix("`/trygg/") }
+        XCTAssertGreaterThan(rader.count, 15)
+        for r in rader { XCTAssertEqual(vei(VAAR + r[1].replacingOccurrences(of: "`", with: "")), r[2].hasPrefix("ja") ? .her : .innlogging, r[0]) }
+    }
+
+    func testNavnetPaaEnNedlastingKanAlltidLagres() {
+        XCTAssertEqual(lagbartNavn("Løype 2 1:10000.pdf"), "Løype 2 1-10000.pdf")
+        XCTAssertEqual(lagbartNavn("/../x"), "-..-x")
+        XCTAssertEqual(lagbartNavn(" ... "), "O-kart")
+        XCTAssertEqual(lagbartNavn(String(repeating: "x", count: 300) + ".omap").count, 120)
+        XCTAssertTrue(lagbartNavn(String(repeating: "x", count: 300) + ".omap").hasSuffix(".omap"))
     }
 
     func testDetSidenSenderBlirIkkeTilEnAnnenFilEllerEtAnnetSted() {

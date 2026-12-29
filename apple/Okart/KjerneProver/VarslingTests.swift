@@ -11,14 +11,17 @@ final class VarslingTests: XCTestCase {
         return 10 * log10(hores.reduce(0) { $0 + $1 * $1 } / Double(hores.count))
     }
 
-    func testKraftigVarerIOmtrentTiSekunder() throws {
-        for navn in ["post", "feil", "mål"] {
-            let q = try v(navn)
-            XCTAssertTrue((9000...10_500).contains(q.ms), "\(navn): \(q.ms) ms")
-            XCTAssertGreaterThanOrEqual(q.runder, 3, "Den som ikke merket det første, merker det neste")
-            let ristet = q.rist.reduce(0) { $0 + $1.ms } * q.runder
-            XCTAssertGreaterThan(ristet, 5000, "\(navn) rister bare \(ristet) ms")
+    /// Løperen skal ikke høre posten når hen er på vei til den neste.
+    func testVarseletVedEnPostErFerdigPaaTreSekunder() throws {
+        for navn in ["post", "feil"] {
+            let q = try v(navn), ristet = q.rist.reduce(0) { $0 + $1.ms }
+            XCTAssertLessThan(q.ms, 3000, navn)
+            XCTAssertEqual(q.runder, 1, navn)
+            XCTAssertGreaterThan(try XCTUnwrap(q.igjen), q.ms + 1000, "Det er stille en stund før det kommer igjen")
+            XCTAssertGreaterThan(Double(ristet), Double(q.ms) * 0.8, "\(navn) rister bare \(ristet) ms")
         }
+        XCTAssertTrue((9000...10_500).contains(try v("mål").ms))
+        XCTAssertNil(try v("mål").igjen)
         XCTAssertEqual(try v("start").runder, 1)
         XCTAssertNil(try v("borte").wav, "Bare risting")
     }
@@ -40,13 +43,56 @@ final class VarslingTests: XCTestCase {
         XCTAssertGreaterThan(toner(post).map(\.hz).min()!, toner(feil).map(\.hz).max()! * 1.5, "Post er lys, og feil er mørk")
         XCTAssertGreaterThan(toner(feil).map(\.ms).min()!, toner(post).map(\.ms).min()! * 5, "Post er rask, og feil er lang")
         XCTAssertEqual(toner(maal).map(\.hz), toner(maal).map(\.hz).sorted(), "Mål går oppover")
-        XCTAssertEqual([post, feil, maal].map(\.rist.count), [2, 1, 4], "Ristingen alene er nok")
+        XCTAssertEqual([post, feil, maal].map(\.rist.count), [3, 1, 4], "Ristingen alene er nok")
         for q in [post, feil, maal] {
             XCTAssertTrue(toner(q).allSatisfy { (900...3000).contains($0.hz) }, "Der telefonen er sterkest og øret hører best")
             for (a, b) in zip(q.rist, q.rist.dropFirst()) { XCTAssertGreaterThanOrEqual(b.fra, a.fra + a.ms) }
             XCTAssertLessThanOrEqual(q.rist.last!.fra + q.rist.last!.ms, q.runde)
             XCTAssertLessThanOrEqual(q.toner.reduce(0) { $0 + $1.ms }, q.runde)
         }
+    }
+
+    /// Tallene ligger i felles/lyd/varsling.json, så Android og iPhone høres og kjennes like ut.
+    func testTalleneErDeSammeSomPaaAndroid() throws {
+        let fil = try felles("lyd/varsling.json")
+        for (slag, s) in [("kraftig", Styrke.kraftig), ("rolig", .rolig)] {
+            let lyder = try XCTUnwrap(fil[slag])
+            XCTAssertEqual(lyder.navn.sorted(), alle.sorted())
+            for navn in alle {
+                let q = try v(navn, s), j = try XCTUnwrap(lyder[navn])
+                XCTAssertEqual(q.toner.map { [$0.hz, Double($0.ms)] }, j["toner"]?.liste.map { $0.liste.compactMap(\.somDesimal) }, "\(slag) \(navn)")
+                XCTAssertEqual(q.rist.map { [Double($0.fra), Double($0.ms)] }, j["rist"]?.liste.map { $0.liste.compactMap(\.somDesimal) }, "\(slag) \(navn)")
+                XCTAssertEqual([Double(q.runde), Double(q.runder), q.styrke], ["runde", "runder", "styrke"].map { j[$0]?.somDesimal }, "\(slag) \(navn)")
+                XCTAssertEqual(q.igjen.map(Double.init), j["igjen"]?.somDesimal, "\(slag) \(navn)")
+            }
+        }
+    }
+
+    func testTrinneneErDeSammeSomPaaAndroid() throws {
+        let fil = try felles("lyd/varsling.json"), lyd = try XCTUnwrap(fil["lydstyrke"]).liste, rist = try XCTUnwrap(fil["risting"]).liste
+        XCTAssertEqual(lyd.map { $0["navn"]?.ord }, Lydstyrke.allCases.map(\.rawValue))
+        XCTAssertEqual(lyd.map { [$0["db"]?.somDesimal, $0["oret"]?.somDesimal] }, Lydstyrke.allCases.map { [$0.db.ute, $0.db.oret] })
+        XCTAssertEqual(rist.map { $0["navn"]?.ord }, Risting.allCases.map(\.rawValue))
+        XCTAssertEqual(rist.map { $0["monster"]?.ord }, ["kraftig", "rolig", nil])
+        XCTAssertEqual(Risting.allCases.map(\.sett), [.kraftig, .rolig, nil])
+        XCTAssertEqual(rist.map { $0["kraft"]?.somDesimal }, Risting.allCases.map(\.kraft))
+        XCTAssertEqual(rist.map { $0["gjenta"] }, Risting.allCases.map { .bool($0.gjenta) })
+        XCTAssertEqual(Lydstyrke.hoyest.faktor(iOret: false), 1)
+        XCTAssertEqual(Lydstyrke.lav.faktor(iOret: false), 0.0501, accuracy: 0.0001)
+        XCTAssertEqual(Lydstyrke.allCases.flatMap { l in Risting.allCases.filter { lettAaMiste(l, $0) } }.count, 1)
+    }
+
+    func testRistingenFoelgerValgetOgTonenErDenSamme() throws {
+        for navn in alle {
+            let k = try v(navn), r = try v(navn, .rolig)
+            for valg in Risting.allCases { XCTAssertEqual(Varsling.valgt(navn, valg)?.toner, k.toner, navn) }
+            for valg in Risting.allCases { XCTAssertEqual(Varsling.valgt(navn, valg)?.igjen, k.igjen, navn) }
+            XCTAssertEqual(Varsling.valgt(navn, .kraftig), k, navn)
+            XCTAssertEqual(Varsling.valgt(navn, .kraftig)?.stot.count, k.rist.count * k.runder)
+            XCTAssertEqual(Varsling.valgt(navn, .rolig)?.stot, r.rist, "Rolig rister bare i den første runden")
+            XCTAssertEqual(Varsling.valgt(navn, .av)?.stot, [])
+        }
+        XCTAssertNil(Varsling.valgt("finnes ikke", .kraftig))
     }
 
     func testRoligErLydeneIBroenEnGang() throws {

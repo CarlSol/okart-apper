@@ -42,12 +42,67 @@
 	</array>
 	<!-- De samme ordene som i felles/tekster/nb.json. En prøve ser etter at de er like -->
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>O-kart ser når du er ved en post, også når skjermen er av. Posisjonen blir på telefonen.</string>
+	<string>O-kart ser når du er ved en post, og husker turen når du samler inn. Stedet sendes bare når du har valgt det.</string>
 	<key>NSLocationTemporaryUsageDescriptionDictionary</key>
 	<dict>
 		<key>lop</key>
-		<string>Med omtrentlig posisjon vet ikke O-kart når du er ved posten. Posisjonen blir på telefonen.</string>
+		<string>Med omtrentlig posisjon vet ikke O-kart når du er ved posten, og stiene du logger, blir feil.</string>
 	</dict>
+	<!-- Sporene løperen kan åpne på «Ruter». iPhone kjenner dem ikke fra før, og da kan de ikke velges -->
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.topografix.gpx</string>
+			<key>UTTypeDescription</key>
+			<string>GPX</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.xml</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>gpx</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.garmin.tcx</string>
+			<key>UTTypeDescription</key>
+			<string>TCX</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.xml</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>tcx</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.garmin.fit</string>
+			<key>UTTypeDescription</key>
+			<string>FIT</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>fit</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

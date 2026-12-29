@@ -73,19 +73,63 @@ final class FileneTests: XCTestCase {
         let p = try plist("App/PrivacyInfo.xcprivacy")
         XCTAssertEqual(p["NSPrivacyTracking"] as? Bool, false)
         let samlet = try XCTUnwrap(p["NSPrivacyCollectedDataTypes"] as? [[String: Any]])
-        XCTAssertFalse(samlet.contains { ($0["NSPrivacyCollectedDataType"] as? String ?? "").contains("Location") }, "Posisjonen blir på telefonen")
+        let sted = samlet.filter { ($0["NSPrivacyCollectedDataType"] as? String ?? "").contains("Location") }
+        XCTAssertEqual(sted.map { $0["NSPrivacyCollectedDataType"] as? String }, ["NSPrivacyCollectedDataTypePreciseLocation"], "«Her er jeg» og funnene fra «Samle inn» sender stedet")
+        XCTAssertEqual(sted.first?["NSPrivacyCollectedDataTypeLinked"] as? Bool, true)
+        XCTAssertEqual(sted.first?["NSPrivacyCollectedDataTypePurposes"] as? [String], ["NSPrivacyCollectedDataTypePurposeAppFunctionality"])
+        XCTAssertFalse(try lesTekst("felles/tekster/nb.json").contains("Posisjonen blir på telefonen"), "Da ville teksten si noe annet enn filen")
         XCTAssertTrue(samlet.allSatisfy { $0["NSPrivacyCollectedDataTypeTracking"] as? Bool == false })
     }
 
-    func testKraftigErStandardOgRoligErEtValg() throws {
-        let valg = try XCTUnwrap(try plist("App/Settings.bundle/Root.plist")["PreferenceSpecifiers"] as? [[String: Any]]), rolig = try XCTUnwrap(valg.first { $0["Key"] != nil })
-        XCTAssertEqual(rolig["DefaultValue"] as? Bool, false)
-        XCTAssertTrue(try lesTekst("apple/Okart/App/Signal.swift").contains("\"\(rolig["Key"] as? String ?? "?")\""))
+    /// Valgene i innstillingene på telefonen er de samme som i appen, og det kraftigste er det vanlige.
+    func testValgeneIInnstillingene() throws {
+        let valg = try XCTUnwrap(try plist("App/Settings.bundle/Root.plist")["PreferenceSpecifiers"] as? [[String: Any]]).filter { $0["Key"] != nil }, ord = Ord(try lesTekst("felles/tekster/nb.json")), kode = try lesTekst("apple/Okart/App/Signal.swift")
+        XCTAssertEqual(valg.map { $0["Key"] as? String }, ["lydstyrke", "risting"])
+        for (v, (navn, alle)) in zip(valg, [("varsler_styrke", Lydstyrke.allCases.map(\.rawValue)), ("varsler_rist", Risting.allCases.map(\.rawValue))]) {
+            XCTAssertEqual(v["Values"] as? [String], alle)
+            XCTAssertEqual(v["DefaultValue"] as? String, alle[0])
+            XCTAssertEqual(v["Titles"] as? [String], alle.map { ord.gi("\(navn)_\($0)") })
+            XCTAssertTrue(kode.contains("\"\(v["Key"] as? String ?? "?")\""))
+        }
     }
+
+    /// Bare Mapper.swift lager mapper, så ingen ny mappe med steder glemmer sikkerhetskopien. Krok er bare med i prøvene.
+    func testAlleMappeneErUtenSikkerhetskopi() throws {
+        for f in ["Motor", "TurMotor"] {
+            let kode = try lesTekst("apple/Okart/App/\(f).swift")
+            XCTAssertTrue(kode.contains("egenMappe(") && kode.contains("utenKopi"), f)
+            XCTAssertFalse(kode.contains("applicationSupportDirectory"), f)
+        }
+    }
+
+    /// Tekstene er felles med Android. Prosjektfilen tar bort dem om Trygg trening når appen bygges, og pakke.sh ser etter i den ferdige pakken.
+    func testTekstenePakkesUtenTryggTrening() throws {
+        let alle = try lesTekst("felles/tekster/nb.json"), igjen = alle.split(separator: "\n").filter { $0.range(of: #"^  "(trygg_[a-z_]*|[a-z_]*_trygg)":"#, options: .regularExpression) == nil }.joined(separator: "\n")
+        XCTAssertTrue(try lesTekst("apple/Okart/Okart.xcodeproj/project.pbxproj").contains(#"(trygg_[a-z_]*|[a-z_]*_trygg)"#))
+        XCTAssertNotNil(Json(igjen))
+        XCTAssertNil(igjen.range(of: "trygg", options: .caseInsensitive))
+        for fil in ["Info.plist", "App/PrivacyInfo.xcprivacy", "App/Settings.bundle/Root.plist"] { XCTAssertNil(try lesTekst("apple/Okart/" + fil).range(of: "trygg", options: .caseInsensitive), fil) }
+        // Hver tekst koden ber om, finnes fortsatt
+        let ord = try XCTUnwrap(Json(igjen)).navn
+        for f in ["Skall", "Varsler", "TurMotor", "Tillegg", "Varselvalg"] {
+            let kode = try lesTekst("apple/Okart/App/\(f).swift")
+            for m in kode.matches(#"ord\.gi\("([a-z_]+)""#) { XCTAssertTrue(ord.contains(m), "\(f): \(m)") }
+        }
+    }
+
+    func testTeksteneNevnerIkkeFloyte() throws { XCTAssertNil(try lesTekst("felles/tekster/nb.json").range(of: "fløyt|blås", options: [.regularExpression, .caseInsensitive])) }
 
     func testRettigheteneErBareDisseTo() throws {
         let r = try plist("Okart.entitlements")
         XCTAssertEqual(r["com.apple.developer.associated-domains"] as? [String], ["applinks:omap.stromberg.no"])
         XCTAssertEqual(r.keys.sorted(), ["com.apple.developer.associated-domains", "com.apple.developer.usernotifications.time-sensitive"])
+    }
+}
+
+private extension String {
+    /// Det første i klammer i hvert treff.
+    func matches(_ monster: String) -> [String] {
+        let r = try! NSRegularExpression(pattern: monster), hele = NSRange(startIndex..., in: self)
+        return r.matches(in: self, range: hele).compactMap { Range($0.range(at: 1), in: self).map { String(self[$0]) } }
     }
 }

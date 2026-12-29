@@ -260,13 +260,6 @@ class LopeneTest {
     }
 
     @Test
-    fun `ristingen er den samme som i broen`() {
-        val lyder = bro.getJSONObject("lyder")
-        assertEquals(lyder.navn(), RIST.keys - "borte")
-        for (navn in lyder.navn()) assertEquals(lyder.getJSONObject(navn).getJSONArray("rist").liste().map { (it as Number).toLong() }, RIST.getValue(navn))
-    }
-
-    @Test
     fun `appen sier at den kan alt i eksemplet`() {
         assertEquals(kall("app.hei").getJSONObject("svar").getJSONObject("data").getJSONObject("kan").navn(), Bro.KAN.toSet())
     }

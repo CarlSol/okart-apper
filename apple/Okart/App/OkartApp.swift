@@ -27,7 +27,8 @@ final class OkartApp: UIResponder, UIApplicationDelegate, UNUserNotificationCent
 
     /// Løperen trykket på varselet.
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler ferdig: @escaping () -> Void) {
-        Vindu.skall?.apneLopet()
+        let id = response.notification.request.identifier
+        if response.actionIdentifier == Varsler.STOPP { Motor.den.tur.stopp() } else if Varsler.gjelderTur(id) { Vindu.skall?.apneTuren() } else { Vindu.skall?.apneLopet() }
         ferdig()
     }
 }

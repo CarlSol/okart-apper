@@ -12,12 +12,22 @@ final class Steder: NSObject, CLLocationManagerDelegate {
     private(set) var siste: CLLocation?
     private var sendt = false
     private var klokke: Timer?
+    private var startetUsett = false // begynte å følge med mens appen ikke var på skjermen
+
+    /// En tur med «Samle inn» går.
+    var turen = false { didSet { if turen != oldValue { oppdater() } } }
+
+    /// Får det nye ordet når løperen endrer hva appen får lov til.
+    var lovEndret: ((String) -> Void)?
 
     var lopet: ((CLLocation) -> Void)?
     var siden: ((CLLocation) -> Void)?
     var synes = false {
         didSet {
-            if synes { sePaaTelefonen() }
+            if synes {
+                sePaaTelefonen()
+                if startetUsett { slutt() } // iPhone gir ikke alltid posisjonen til en app den startet selv. Nå kan vi begynne på nytt
+            }
             oppdater()
         }
     }
@@ -47,7 +57,10 @@ final class Steder: NSObject, CLLocationManagerDelegate {
     private func sePaaTelefonen() {
         DispatchQueue.global(qos: .userInitiated).async {
             let ja = CLLocationManager.locationServicesEnabled()
-            DispatchQueue.main.async { self.paa = ja }
+            DispatchQueue.main.async {
+                self.paa = ja
+                self.lovEndret?(self.lov)
+            }
         }
     }
 
@@ -61,7 +74,10 @@ final class Steder: NSObject, CLLocationManagerDelegate {
             }
         case "omtrentlig":
             gps.requestTemporaryFullAccuracyAuthorization(withPurposeKey: "lop") { [weak self] _ in
-                DispatchQueue.main.async { svar(self?.lov ?? "nei") }
+                DispatchQueue.main.async {
+                    svar(self?.lov ?? "nei")
+                    if let self { self.lovEndret?(self.lov) }
+                }
             }
         default: svar(lov)
         }
@@ -73,6 +89,7 @@ final class Steder: NSObject, CLLocationManagerDelegate {
         let alle = venter
         venter = []
         for svar in alle { svar(lov) }
+        lovEndret?(lov)
         oppdater()
     }
 
@@ -92,22 +109,38 @@ final class Steder: NSObject, CLLocationManagerDelegate {
     var innsats = Innsats.full {
         didSet {
             if innsats == oldValue { return }
-            gps.desiredAccuracy = innsats == .full ? kCLLocationAccuracyBest : innsats == .rolig ? kCLLocationAccuracyNearestTenMeters : kCLLocationAccuracyKilometer
             Krok.logg("innsats \(innsats.rawValue)")
+            settNoyaktighet()
         }
     }
 
+    /// Den som trenger mest, bestemmer.
+    private func settNoyaktighet() {
+        let ny: CLLocationAccuracy
+        if turen || !folger || innsats == .full { ny = kCLLocationAccuracyBest } else { ny = innsats == .rolig ? kCLLocationAccuracyNearestTenMeters : kCLLocationAccuracyKilometer }
+        if gps.desiredAccuracy != ny { gps.desiredAccuracy = ny }
+    }
+
+    private func slutt() {
+        startetUsett = false
+        gaar = false
+        gps.stopUpdatingLocation()
+        gps.allowsBackgroundLocationUpdates = false
+    }
+
     private func oppdater() {
-        let tilSiden = sidenVil && synes, skal = folger || tilSiden
-        if folger != gps.allowsBackgroundLocationUpdates {
-            gps.allowsBackgroundLocationUpdates = folger
-            gps.showsBackgroundLocationIndicator = folger
+        let tilSiden = sidenVil && synes, bak = folger || turen, skal = bak || tilSiden
+        if bak != gps.allowsBackgroundLocationUpdates {
+            startetUsett = bak && !synes
+            gps.allowsBackgroundLocationUpdates = bak
+            gps.showsBackgroundLocationIndicator = bak
             if #available(iOS 17, *) {
                 (okt as? CLBackgroundActivitySession)?.invalidate()
-                okt = folger ? CLBackgroundActivitySession() : nil
+                okt = bak ? CLBackgroundActivitySession() : nil
             }
         }
         if !folger { innsats = .full }
+        settNoyaktighet()
         if skal != gaar {
             gaar = skal
             if skal { gps.startUpdatingLocation() } else { gps.stopUpdatingLocation() }
@@ -130,7 +163,7 @@ final class Steder: NSObject, CLLocationManagerDelegate {
 
     private func ta(_ l: CLLocation) {
         siste = l
-        if folger { lopet?(l) }
+        if folger || turen { lopet?(l) }
         if sidenVil && synes {
             sendt = true
             siden?(l)
@@ -138,7 +171,8 @@ final class Steder: NSObject, CLLocationManagerDelegate {
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        for l in locations where l.timestamp > (siste?.timestamp ?? .distantPast) { ta(l) }
+        // Stiller noen klokka på telefonen bakover, er den forrige målingen plutselig fra framtiden. Da teller den ikke
+        for l in locations where l.timestamp > (siste?.timestamp ?? .distantPast) || (siste?.timestamp.timeIntervalSinceNow ?? 0) > 2 { ta(l) }
     }
 
     /// Uten GPS-mottak sier telefonen at stedet er ukjent, og fortsetter å lete. Reglene merker selv at det er stille.

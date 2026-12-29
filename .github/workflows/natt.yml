@@ -1,0 +1,49 @@
+# Prøver Android-appen på alle utgavene hver natt, når noe er endret siden sist. Til vanlig kjøres bare Android 16.
+# GitHub kjører planlagte jobber bare fra main. Denne starter prøvene på grenen appen bygges på, venter på svaret, og blir rød når de er røde.
+# Resultatet står alltid her: https://github.com/CarlSol/okart-apper/actions/workflows/natt.yml
+# «Trygg trening» er på pause og er ikke med, så rødt her alltid gjelder appen folk bruker. Er pausen over, tas «-f trygg=false» bort. Andre kjøringer tar den fortsatt med.
+# Ingen hemmeligheter: bare nøkkelen GitHub selv lager til hver kjøring. Den lager ingen saker og skriver ingen kommentarer, så ingen andre får e-post.
+name: natt
+on:
+  schedule:
+    - cron: '17 1 * * *' # UTC. Kl. 02.17 i Norge om vinteren, og 03.17 om sommeren
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: natt
+jobs:
+  alle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      GREN: android-inn
+    steps:
+      - name: Prøver alle utgavene når noe er nytt
+        run: |
+          si() { echo "$1" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          kjoringer() { gh api "repos/$GH_REPO/actions/workflows/okart.yml/runs?branch=$GREN&event=workflow_dispatch&per_page=20" -q "$1"; }
+          NAA=$(gh api "repos/$GH_REPO/commits/$GREN" -q .sha)
+          # Den siste som ble ferdig på akkurat denne commiten. En rød gjøres ikke om, men den skal heller ikke bli grønn av seg selv
+          SIST=$(kjoringer "[.workflow_runs[] | select(.head_sha == \"$NAA\" and (.conclusion == \"success\" or .conclusion == \"failure\"))][0] | \"\(.conclusion // \"\") \(.html_url // \"\")\"")
+          case "$SIST" in
+            success*) si "Ingenting er endret siden alle utgavene var grønne: ${SIST#* }"; exit 0 ;;
+            failure*) si "Fortsatt rød, og ingenting er endret siden: ${SIST#* }"; exit 1 ;;
+          esac
+          FOER=$(kjoringer '[.workflow_runs[].id] | max // 0')
+          gh workflow run okart.yml --ref "$GREN" -f alle=true -f ekte=false -f trygg=false
+          for _ in $(seq 30); do sleep 6; ID=$(kjoringer "[.workflow_runs[].id | select(. > $FOER)] | max // empty"); [ -n "$ID" ] && break; done
+          if [ -z "$ID" ]; then si "Prøvene startet ikke."; exit 1; fi
+          si "Prøver ${NAA:0:7}: https://github.com/$GH_REPO/actions/runs/$ID"
+          # Følgingen kan falle ut før kjøringen er ferdig. Da følger vi den igjen, så det ikke ser ut som rødt
+          for _ in $(seq 60); do gh run watch "$ID" --interval 60 > /dev/null || true; [ "$(gh run view "$ID" --json status -q .status || true)" = completed ] && break; sleep 30; done
+          SVAR=$(gh run view "$ID" --json status,conclusion -q '"\(.status) \(.conclusion)"')
+          gh run view "$ID" --json jobs -q '.jobs[] | select(.conclusion != "success") | "- \(.name): \(.conclusion)"' | tee -a "$GITHUB_STEP_SUMMARY"
+          case "$SVAR" in
+            "completed success") si "Alle utgavene er grønne. «Trygg trening» er på pause, og er ikke prøvd." ;;
+            "completed cancelled") si "Avbrutt av en ny push. Prøves igjen neste natt."; echo "::warning::Ikke ferdig prøvd" ;;
+            *) si "Rød."; exit 1 ;;
+          esac

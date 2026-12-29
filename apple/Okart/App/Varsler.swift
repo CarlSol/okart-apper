@@ -5,14 +5,18 @@ import UserNotifications
 final class Varsler {
     /// Så lenge må appen være stille før telefonen sier at den er stoppet, i sekunder.
     static let STILLE = 90.0
-    private static let LOP = "lop", STOPPET = "stoppet", STILLEFIL = "stille.wav"
+    private static let LOP = "lop", STOPPET = "stoppet", TUR = "tur", TURSTOPPET = "tur-stoppet", STILLEFIL = "stille.wav"
     private let sentral = UNUserNotificationCenter.current()
     private let ord: Ord
 
     init(_ ord: Ord) {
         self.ord = ord
         lagStilleFil()
+        sentral.setNotificationCategories([UNNotificationCategory(identifier: Varsler.TUR, actions: [UNNotificationAction(identifier: Varsler.STOPP, title: ord.gi("tur_stopp"))], intentIdentifiers: [])])
     }
+
+    /// Knappen i varselet til «Samle inn». Løperen holder på varselet for å se den.
+    static let STOPP = "stopp"
 
     /// Ordene i felles/bro/bro.json. En iPhone spør bare én gang.
     func lov(_ svar: @escaping (String) -> Void) {
@@ -32,7 +36,7 @@ final class Varsler {
     }
 
     /// Hvert varsel tar plassen til det forrige, så det bare ligger ett på låst skjerm. Lyden i det høres ikke, for pipet kommer fra appen. Uten en lyd rister ikke telefonen.
-    func vis(_ tittel: String, _ tekst: String) { send(Varsler.LOP, tittel, tekst, UNNotificationSound(named: UNNotificationSoundName(Varsler.STILLEFIL)), nil) }
+    func vis(_ tittel: String, _ tekst: String, rister: Bool = true) { send(Varsler.LOP, tittel, tekst, rister ? UNNotificationSound(named: UNNotificationSoundName(Varsler.STILLEFIL)) : nil, nil) }
 
     /// Telefonen viser dette om så mange sekunder, også når appen er borte.
     func siStoppet(om sekunder: Double) {
@@ -47,13 +51,31 @@ final class Varsler {
     /// Løperen har åpnet appen, så det som ligger på låst skjerm, er lest.
     func rydd() { sentral.removeDeliveredNotifications(withIdentifiers: [Varsler.LOP, Varsler.STOPPET]) }
 
-    private func send(_ id: String, _ tittel: String, _ tekst: String, _ lyd: UNNotificationSound, _ naar: UNNotificationTrigger?) {
+    // ---------- «Samle inn» ----------
+    /// Så lenge turen går. Tar plassen til det forrige uten å lyse eller lage lyd, unntatt når posisjonen er borte.
+    func tur(_ tittel: String, _ tekst: String, kjennes: Bool) {
+        send(Varsler.TUR, tittel, tekst, kjennes ? UNNotificationSound(named: UNNotificationSoundName(Varsler.STILLEFIL)) : nil, nil, kjennes ? .timeSensitive : .passive)
+    }
+
+    func turStoppet(om sekunder: Double) {
+        send(Varsler.TURSTOPPET, ord.gi("stoppet_tittel"), ord.gi("tur_stoppet_tekst"), .default, UNTimeIntervalNotificationTrigger(timeInterval: sekunder, repeats: false))
+    }
+
+    func ryddTur() {
+        sentral.removePendingNotificationRequests(withIdentifiers: [Varsler.TURSTOPPET])
+        sentral.removeDeliveredNotifications(withIdentifiers: [Varsler.TUR, Varsler.TURSTOPPET])
+    }
+
+    static func gjelderTur(_ id: String) -> Bool { id.hasPrefix(Varsler.TUR) }
+
+    private func send(_ id: String, _ tittel: String, _ tekst: String, _ lyd: UNNotificationSound?, _ naar: UNNotificationTrigger?, _ slag: UNNotificationInterruptionLevel = .timeSensitive) {
         let v = UNMutableNotificationContent()
         v.title = tittel
         v.body = tekst
         v.sound = lyd
-        v.interruptionLevel = .timeSensitive // vises også når løperen har på «Trening» eller «Ikke forstyrr»
-        v.threadIdentifier = Varsler.LOP
+        v.interruptionLevel = slag // .timeSensitive vises også når løperen har på «Trening» eller «Ikke forstyrr»
+        v.threadIdentifier = Varsler.gjelderTur(id) ? Varsler.TUR : Varsler.LOP
+        if id == Varsler.TUR { v.categoryIdentifier = Varsler.TUR }
         sentral.add(UNNotificationRequest(identifier: id, content: v, trigger: naar))
         Krok.antall.varsler += 1
     }

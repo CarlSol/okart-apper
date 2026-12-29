@@ -4,6 +4,7 @@ import Toybox.Lang;
 //   v      utgaven av formatet         id, u  hvilken pakke det er, og utgaven av den       rekke  1 = riktig rekkefølge, 0 = postplukk
 //   p      én per post: [slag, kode, x, y, tekst, symboler]. x og y er desimeter fra hjørnet av utsnittet, og y går nedover
 //   g      tolv tall fra GPS til plass, se Plass.mc                                          r      tallene i reglene, se Regler
+//   se, her   0 når løypeleggeren har slått av «Se på kartet» eller «Her er jeg». «Vis veien tilbake» kan aldri slås av
 //   navn, kart, km, s, rute, b, f, fe, synfart, pass, om   det skjermene viser. Hent dem fra ordboken når de trengs, så de ikke tar plass under løpet
 
 //! Hva slags sted det er. Tallene er de samme som i pakken
@@ -30,6 +31,8 @@ class Pakke {
     var y as Array<Float>;
     var gps as Array; // til Plass.sted
     var regler as Regler;
+    var seKart as Boolean; // «Se på kartet» er lov i denne løypa
+    var seMeg as Boolean; // og «Her er jeg»
 
     //! Kan klokka bruke dette? Kall den alltid først, for initialize stopper appen hvis noe mangler
     static function sjekk(d as Object?) as Number {
@@ -76,7 +79,15 @@ class Pakke {
         return v instanceof Number || v instanceof Float || v instanceof Double || v instanceof Long;
     }
 
+    //! Den som lager løypa, kan slå av hjelp. Bare tallet 0 slår av. Mangler feltet, er pakken laget før det fantes, og da er alt lov
+    private function lov(d as Dictionary, navn as String) as Boolean {
+        var v = d[navn];
+        return !(v instanceof Number) || v != 0;
+    }
+
     function initialize(d as Dictionary) {
+        seKart = lov(d, "se");
+        seMeg = lov(d, "her");
         id = d["id"] as String;
         rekke = (d["rekke"] as Number) == 1;
         gps = d["g"] as Array;

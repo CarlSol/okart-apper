@@ -1,11 +1,42 @@
 import Foundation
 
-/// Hvor kraftig appen sier fra. Løperen har telefonen i lomma, så kraftig er det vanlige.
+/// De to settene med lyder og risting i felles/lyd/varsling.json.
 enum Styrke { case kraftig, rolig }
+
+/// Trinnene løperen kan velge. Det første er det vanlige. Tonene er de samme på alle, så løperen kjenner dem igjen.
+/// En iPhone lar ingen app skru opp lyden, så «høyest» er så høyt som telefonen står, og de andre er lavere enn det.
+enum Lydstyrke: String, CaseIterable {
+    case hoyest, hoy, middels, lav
+
+    /// Desibel i høyttaleren, og i hodetelefoner.
+    var db: (ute: Double, oret: Double) {
+        switch self {
+        case .hoyest: return (0, 0)
+        case .hoy: return (-8, -4)
+        case .middels: return (-16, -8)
+        case .lav: return (-26, -12)
+        }
+    }
+
+    /// Fra 0 til 1.
+    func faktor(iOret: Bool) -> Double { pow(10, (iOret ? db.oret : db.ute) / 20) }
+}
+
+/// Valget for ristingen. Kraftig kommer i hver runde, og rolig bare i den første.
+enum Risting: String, CaseIterable {
+    case kraftig, rolig, av
+
+    var sett: Styrke? { self == .av ? nil : self == .rolig ? .rolig : .kraftig }
+    var kraft: Double { self == .av ? 0 : self == .rolig ? 0.6 : 1 }
+    var gjenta: Bool { self == .kraftig }
+}
+
+/// Er det så stille at løperen lett går forbi en post?
+func lettAaMiste(_ l: Lydstyrke, _ r: Risting) -> Bool { l == .lav && r == .av }
 
 /// Lyden og ristingen til én hendelse: én runde, og hvor mange ganger den gjentas.
 /// De tre viktigste skal være lette å skille, også for den som bare kjenner ristingen:
-///   post   raske, lyse pip, og to og to støt
+///   post   raske, lyse pip, og tre lange støt
 ///   feil   lange, mørke toner nedover, og ett langt støt
 ///   mål    toner oppover til en lang, og tre korte støt og ett langt
 struct Varsling: Equatable {
@@ -17,31 +48,53 @@ struct Varsling: Equatable {
     let runde: Int // ms. Runden er stille til slutt når tonene er kortere
     let runder: Int
     let styrke: Double // av det høyeste filen kan gi
+    var kraft = 1.0 // ristingen, av det sterkeste
+    var gjenta = true // kommer ristingen i hver runde?
+
+    static let I_ORET = 0.3 // så høy er lyden høyst i hodetelefoner, så den ikke er høyere enn vanlig musikk
+    var igjen: Int? // ms fra varselet begynte til det kommer én gang til, når løperen fortsatt er der
 
     var ms: Int { runde * runder }
 
     static func av(_ navn: String, _ styrke: Styrke) -> Varsling? { (styrke == .kraftig ? KRAFTIG : ROLIG)[navn] }
 
-    /// Bare én runde, til den som prøver lyden før start.
-    var enRunde: Varsling { Varsling(toner: toner, rist: rist, runde: runde, runder: 1, styrke: styrke) }
+    /// Tonene fra det kraftige settet, og ristingen løperen har valgt.
+    static func valgt(_ navn: String, _ r: Risting) -> Varsling? {
+        guard let v = KRAFTIG[navn] else { return nil }
+        var ut = Varsling(toner: v.toner, rist: r.sett.flatMap { av(navn, $0)?.rist } ?? [], runde: v.runde, runder: v.runder, styrke: v.styrke, kraft: r.kraft, gjenta: r.gjenta)
+        ut.igjen = v.igjen
+        return ut
+    }
 
-    private init(toner: [Tone], rist: [Stot], runde: Int, runder: Int, styrke: Double) {
+    /// Når støtene kommer, i ms fra varselet begynner.
+    var stot: [Stot] { (0..<(gjenta ? runder : 1)).flatMap { nr in rist.map { Stot(fra: nr * runde + $0.fra, ms: $0.ms) } } }
+
+    var utenLyd: Varsling { Varsling(toner: [], rist: rist, runde: runde, runder: runder, styrke: styrke, kraft: kraft, gjenta: gjenta) }
+    var utenRisting: Varsling { Varsling(toner: toner, rist: [], runde: runde, runder: runder, styrke: styrke) }
+
+    /// Bare én runde, til den som prøver lyden før start.
+    var enRunde: Varsling { Varsling(toner: toner, rist: rist, runde: runde, runder: 1, styrke: styrke, kraft: kraft, gjenta: gjenta) }
+
+    private init(toner: [Tone], rist: [Stot], runde: Int, runder: Int, styrke: Double, kraft: Double = 1, gjenta: Bool = true) {
         self.toner = toner
         self.rist = rist
         self.runde = runde
         self.runder = runder
         self.styrke = styrke
+        self.kraft = kraft
+        self.gjenta = gjenta
     }
 
-    private init(_ toner: [(Double, Int)], _ rist: [(Int, Int)], runde: Int, runder: Int, styrke: Double) {
+    private init(_ toner: [(Double, Int)], _ rist: [(Int, Int)], runde: Int, runder: Int, igjen: Int? = nil, styrke: Double) {
         self.init(toner: toner.map { Tone(hz: $0.0, ms: $0.1) }, rist: rist.map { Stot(fra: $0.0, ms: $0.1) }, runde: runde, runder: runder, styrke: styrke)
+        self.igjen = igjen
     }
 
     // Tonene ligger mellom 1 og 3 kilohertz. Der er høyttaleren i telefonen sterkest og øret mest følsomt, og stoff i en lomme demper mindre enn for lysere toner
     private static let KRAFTIG: [String: Varsling] = [
         "start": Varsling([(1500, 900)], [(0, 900)], runde: 1000, runder: 1, styrke: 1),
-        "post": Varsling([(2100, 110), (0, 40), (2800, 110), (0, 40), (2100, 110), (0, 40), (2800, 110), (0, 40), (2100, 110), (0, 40), (2800, 450)], [(0, 500), (700, 500)], runde: 1600, runder: 6, styrke: 1),
-        "feil": Varsling([(1200, 750), (0, 60), (900, 850)], [(0, 1660)], runde: 2000, runder: 5, styrke: 1),
+        "post": Varsling([(2100, 110), (0, 40), (2800, 110), (0, 40), (2100, 110), (0, 40), (2800, 110), (0, 40), (2100, 110), (0, 40), (2800, 450), (0, 150), (2100, 110), (0, 40), (2800, 110), (0, 40), (2100, 110), (0, 40), (2800, 110), (0, 40), (2100, 110), (0, 40), (2800, 450)], [(0, 800), (900, 800), (1800, 800)], runde: 2700, runder: 1, igjen: 4500, styrke: 1),
+        "feil": Varsling([(1200, 750), (0, 60), (900, 850)], [(0, 1660)], runde: 2000, runder: 1, igjen: 3600, styrke: 1),
         "mål": Varsling([(1500, 170), (0, 40), (1900, 170), (0, 40), (2300, 170), (0, 40), (3000, 1500)], [(0, 400), (500, 400), (1000, 400), (1500, 1300)], runde: 3200, runder: 3, styrke: 1),
         "borte": Varsling([], [(0, 900), (1200, 900), (2400, 900)], runde: 3300, runder: 1, styrke: 1),
     ]

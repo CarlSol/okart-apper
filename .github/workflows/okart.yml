@@ -22,7 +22,7 @@ jobs:
         with:
           gradle-version: '9.6.0'
       - name: Prøver løpet og adressene, og bygger begge utgavene
-        run: gradle -p android :okart:testProveDebugUnitTest :okart:assembleProveRelease :okart:assembleEkteRelease --stacktrace
+        run: gradle -p android :okart:testProveDebugUnitTest :okart:testEkteDebugUnitTest :okart:assembleProveRelease :okart:assembleEkteRelease --stacktrace
       - name: Ser over det som er i appene
         run: |
           mkdir -p ut
@@ -34,6 +34,8 @@ jobs:
           unzip -l ut/okart-prove.apk | grep -q assets/bro/prove/lop.js
           if unzip -l ut/okart.apk | grep assets/bro; then echo "Prøvesidene skal ikke være i den ekte appen"; exit 1; fi
           "$AAPT" dump badging ut/okart.apk | grep -q "name='no.stromberg.okart' "
+          for a in ut/*.apk; do if "$AAPT" dump xmltree --file AndroidManifest.xml "$a" | grep -i -E "trygg|BOOT_COMPLETED"; then echo "Trygg trening er på pause, og skal ikke være med"; exit 1; fi; done
+          for a in ut/*.apk; do if unzip -p "$a" 'assets/*' | grep -a -i -q "trygg_\|Trygg trening"; then echo "Tekster fra Trygg trening er med"; exit 1; fi; done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: okart-prove-apk
@@ -87,3 +89,4 @@ jobs:
         with:
           name: lop-android-${{ matrix.utgave }}
           path: ut/lop
+

@@ -9,5 +9,8 @@ object Proveside {
     fun start(ikon: String?): String? = null
 
     @Suppress("UNUSED_PARAMETER")
+    fun hodetelefoner(ctx: Context): Boolean = false
+
+    @Suppress("UNUSED_PARAMETER")
     fun svar(ctx: Context, url: String): WebResourceResponse? = null
 }

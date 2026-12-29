@@ -39,8 +39,11 @@ else
   [ -f "$APP/bro/prove/lop.js" ] || feil "Prøvesidene mangler"
 fi
 # Valgene og loggen til simulatorprøvene skal ikke være med i noen av dem
-! grep -E 'krok\.txt|nullstill|js64' "$PAKKE.txt" || feil "Krokene til prøvene er med"
+! grep -E 'krok\.txt|nullstill|js64|svart=' "$PAKKE.txt" || feil "Krokene til prøvene er med"
+# Trygg trening er på pause, og skal ikke være med i noen utgave herfra. Bare adressen som åpnes i nettleseren, står igjen. Det står det samme i App Store Connect
+! grep -h -i 'trygg' "$PAKKE.txt" "$APP/nb.json" "$APP/Info.plist" | grep -v -x -E '/trygg/?' || feil "Trygg trening er med i pakken"
 # Bare Apples egne biblioteker, og ingen egen kode som bruker nettet. Det er bare nettvisningen som gjør det. Navnet som er unntatt, er bare en del av listen over hva en app kan svare på
 ! otool -L "$APP/Okart" | tail -n +2 | awk '{print $1}' | grep -v -E '^(/System/Library|/usr/lib)/' || feil "Fremmed bibliotek"
 ! grep 'URLSession' "$PAKKE.txt" | grep -v 'handleEventsForBackgroundURLSession' || feil "Appen skal ikke sende noe selv"
+! grep -l -r -E 'URLSession|NWConnection|URLRequest\(url: url' App Kjerne || feil "Appen skal ikke sende noe selv"
 echo "Pakken er i orden: $SLAG, $(du -sh "$APP" | cut -f1)"
