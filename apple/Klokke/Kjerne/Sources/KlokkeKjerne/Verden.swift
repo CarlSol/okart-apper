@@ -87,3 +87,20 @@ private final class Foerst<T> {
         venter = nil
     }
 }
+
+#if DEBUG
+extension Tur {
+    /// Bare i prøvene: den samme turen med så mange steder i sporet, fram og tilbake rundt det første.
+    public func medLangtSpor(_ antall: Int) -> Tur {
+        guard let a = spor.first else { return self }
+        var ny: [Gaatt] = []
+        for i in 0..<antall {
+            let tid: Int64 = start + (slutt - start) * Int64(i) / Int64(antall)
+            let lat: Double = a.lat + Double(i % 400) * 0.00002
+            let lon: Double = a.lon + Double(i / 400) * 0.0004
+            ny.append(Gaatt(punkt: Sporpunkt(x: a.punkt.x, y: a.punkt.y, tid: tid), lat: lat, lon: lon, feil: 5))
+        }
+        return Tur(id: id, start: start, slutt: slutt, poster: poster, spor: ny)
+    }
+}
+#endif

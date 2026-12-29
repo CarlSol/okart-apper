@@ -209,6 +209,12 @@ final class VersteTests: XCTestCase {
         XCTAssertEqual(glissent([alle[0]], 5), [alle[0]])
     }
 
+    func testTurenMedLangtSporHolderSegInnenforTiden() {
+        let g = Gaatt(punkt: Sporpunkt(x: 1, y: 2, tid: 5000), lat: 56, lon: 6, feil: 5), t = Tur(id: "a", start: 5000, slutt: 29_000, poster: [], spor: [g]).medLangtSpor(8000)
+        XCTAssertEqual(t.spor.count, 8000)
+        XCTAssertTrue(zip(t.spor, t.spor.dropFirst()).allSatisfy { $0.punkt.tid < $1.punkt.tid } && t.spor[7999].punkt.tid < t.slutt)
+    }
+
     func testLangeAvstanderKanLeses() {
         XCTAssertEqual(Klokke.rundt(41), "50\u{A0}meter")
         XCTAssertEqual(Klokke.rundt(310), "350\u{A0}meter")

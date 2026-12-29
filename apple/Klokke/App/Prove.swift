@@ -48,16 +48,9 @@ final class Prove {
     private let langt = UserDefaults.standard.string(forKey: "langt") != nil
     private var forlenget = "" // turen som får det lange sporet. Et nytt forsøk på den får det også
     func medLangtSpor(_ t: Tur) -> Tur {
-        guard langt, forlenget.isEmpty || forlenget == t.id, let a = t.spor.first else { return t }
+        guard langt, forlenget.isEmpty || forlenget == t.id else { return t }
         forlenget = t.id
-        var spor: [Gaatt] = []
-        for i in 0..<8000 {
-            let tid: Int64 = t.start + (t.slutt - t.start) * Int64(i) / 8000
-            let lat: Double = a.lat + Double(i % 400) * 0.00002
-            let lon: Double = a.lon + Double(i / 400) * 0.0004
-            spor.append(Gaatt(punkt: Sporpunkt(x: a.punkt.x, y: a.punkt.y, tid: tid), lat: lat, lon: lon, feil: 5))
-        }
-        return Tur(id: t.id, start: t.start, slutt: t.slutt, poster: t.poster, spor: spor)
+        return t.medLangtSpor(8000)
     }
 
     // ---------- når Helse ikke svarer som den skal ----------
