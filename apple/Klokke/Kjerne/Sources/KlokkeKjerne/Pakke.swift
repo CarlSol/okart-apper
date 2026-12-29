@@ -52,6 +52,7 @@ public struct Pakke: Sendable {
     public let knekk: [Int: [Knekkpunkt]]
     let lengder: [Int: Double] // meter på strekk som går gjennom et passeringssted. Ellers gjelder luftlinja
     public let poeng: [Int] // ett tall per sted i postplukk, eller ingen
+    private let deler: [(a: Knekkpunkt, z: Knekkpunkt)] // alle strekene i løypa, regnet ut én gang
 
     public var steder: [Sted] { return loype.steder }
     public var rekke: Bool { return loype.rekke }
@@ -68,7 +69,9 @@ public struct Pakke: Sendable {
 
     /// Meter fra q til den nærmeste streken i løypa.
     func bort(_ q: some Punkt) -> Double {
-        return steder.indices.dropFirst().flatMap { i in let s = streken(i); return zip(s, s.dropFirst()).map { fraStreken(q, $0, $1) } }.min() ?? 0
+        var minst = Double.infinity
+        for d in deler { minst = min(minst, fraStreken(q, d.a, d.z)) }
+        return minst
     }
 
     /// Sier før start hvilke strekk som knekker. nil når ingen gjør det.
@@ -92,6 +95,10 @@ public struct Pakke: Sendable {
         self.knekk = knekk
         self.lengder = lengder
         self.poeng = poeng
+        deler = loype.steder.indices.dropFirst().flatMap { i in
+            let s = [Knekkpunkt(loype.steder[i - 1])] + (knekk[i] ?? []) + [Knekkpunkt(loype.steder[i])]
+            return zip(s, s.dropFirst()).map { (a: $0, z: $1) }
+        }
         id = r.id
         navn = r.navn
         kart = r.kart
@@ -216,3 +223,30 @@ public struct Kartfil: Sendable {
         return data.subdata(in: r)
     }
 }
+
+#if DEBUG
+extension Pakke {
+    /// Bare i prøvene: et postplukk gjort om til en løype i rekkefølge, med så mange knekker som formatet tillater.
+    static func verst(_ plukk: [String: Any]) -> [String: Any] {
+        var d = plukk
+        d["po"] = nil
+        d["rekke"] = 1
+        guard let p = d["p"] as? [[Any]] else { return d }
+        func tall(_ v: Any) -> Double { return (v as? NSNumber)?.doubleValue ?? 0 }
+        var k: [[Int]] = [], igjen = 200
+        for i in 1..<p.count where igjen > 0 {
+            let n = min(4, igjen), ax = tall(p[i - 1][2]), ay = tall(p[i - 1][3]), zx = tall(p[i][2]), zy = tall(p[i][3])
+            var linje = [i]
+            for j in 1...n {
+                let t = Double(j) / Double(n + 1), ut: Double = j % 2 == 0 ? 90 : -90
+                linje.append(Int(ax + (zx - ax) * t + ut))
+                linje.append(Int(ay + (zy - ay) * t - ut))
+            }
+            k.append(linje)
+            igjen -= n
+        }
+        d["k"] = k
+        return d
+    }
+}
+#endif

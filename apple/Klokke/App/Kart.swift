@@ -60,6 +60,10 @@ struct Kart: View, Equatable {
 
     var body: some View {
         Canvas { c, plass in
+            #if DEBUG
+            let fra = ContinuousClock.now
+            defer { Prove.tegnet.append(Double((ContinuousClock.now - fra).components.attoseconds) / 1e15) }
+            #endif
             c.scaleBy(x: plass.width / q.u.b, y: plass.height / q.u.h) // fra ekte skjermpunkter
             grunn(&c)
             loype(&c)
@@ -151,7 +155,12 @@ struct Kart: View, Equatable {
             guard t.x > -r, t.y > -r, t.x < b + r, t.y < h + r else { continue }
             var ord = Text(q.plukk ? "\(p.steder[i].kode)" : "\(i)").font(.system(size: s, weight: .heavy))
             if p.poeng.indices.contains(i) { ord = ord + Text(" \(p.poeng[i])p").font(.system(size: s * 0.72, weight: .bold)) }
-            let w = Double(c.resolve(ord).measure(in: CGSize(width: b, height: h)).width) / 2, hh: Double = s * 0.38
+            let hvit = c.resolve(ord.foregroundColor(.white)), w = Double(hvit.measure(in: CGSize(width: b, height: h)).width) / 2, hh: Double = s * 0.38
+            // Bare det som er så nær at tallet kan treffe det. Med 60 poster er resten nesten alt
+            let vidde: Double = 2 * (r + s * 0.12 + 1.5 * w + 1.5 * hh)
+            let nabolag = CGRect(x: t.x - vidde, y: t.y - vidde, width: 2 * vidde, height: 2 * vidde)
+            let ringer = steder.filter { nabolag.insetBy(dx: -r, dy: -r).contains($0.cg) }, tall = brukt.filter { $0.intersects(nabolag) }
+            let streker = strekene.filter { min($0.0.x, $0.1.x) <= nabolag.maxX && max($0.0.x, $0.1.x) >= nabolag.minX && min($0.0.y, $0.1.y) <= nabolag.maxY && max($0.0.y, $0.1.y) >= nabolag.minY }
             var best = Double.infinity, sted = Skjermpunkt(x: 0, y: 0)
             for k in 0..<16 {
                 let a: Double = (Double(k) - 2) * Double.pi / 8, ux: Double = cos(a), uy: Double = sin(a)
@@ -162,13 +171,13 @@ struct Kart: View, Equatable {
                 var pris: Double = Double(min(k, 16 - k)) * 0.1
                 if m.y - hh < felt || m.y + hh > h - felt { pris += 20 }
                 if m.x - w < b * 0.02 || m.x + w > b * 0.98 { pris += 20 }
-                for o in steder {
+                for o in ringer {
                     let vekk: Double = max(0, abs(o.x - m.x) - w), ned: Double = max(0, abs(o.y - m.y) - hh)
                     if hypot(vekk, ned) < r { pris += 6 }
                 }
-                for o in brukt where o.intersects(boks) { pris += 10 }
+                for o in tall where o.intersects(boks) { pris += 10 }
                 if q.streker && !q.plukk {
-                    for (a, z) in strekene {
+                    for (a, z) in streker {
                         let f = nermest(m, a, z)
                         if abs(f.x - m.x) < w && abs(f.y - m.y) < hh { pris += 4 }
                     }
@@ -178,7 +187,7 @@ struct Kart: View, Equatable {
             brukt.append(CGRect(x: sted.x - w, y: sted.y - hh, width: 2 * w, height: 2 * hh))
             let kant = b * 0.007
             for (dx, dy) in [(-1.0, -1.0), (0, -1.4), (1, -1), (-1.4, 0), (1.4, 0), (-1, 1), (0, 1.4), (1, 1)] {
-                c.draw(ord.foregroundColor(.white), at: CGPoint(x: sted.x + dx * kant, y: sted.y + dy * kant))
+                c.draw(hvit, at: CGPoint(x: sted.x + dx * kant, y: sted.y + dy * kant))
             }
             c.draw(ord.foregroundColor(farge(i)), at: sted.cg)
         }
@@ -197,13 +206,17 @@ struct Kart: View, Equatable {
         guard q.vei.count > 1 else { return }
         if q.gaatt.count > 1 {
             var gammel = Path()
-            for (i, p) in q.gaatt.enumerated() { if i == 0 || p.hull { gammel.move(to: q.u.punkt(p).cg) } else { gammel.addLine(to: q.u.punkt(p).cg) } }
+            let s = q.gaatt.map { q.u.punkt($0).cg }
+            for i in 1..<s.count where !q.gaatt[i].hull && synes(s[i - 1], s[i]) {
+                gammel.move(to: s[i - 1])
+                gammel.addLine(to: s[i])
+            }
             c.stroke(gammel, with: .color(.white.opacity(0.8)), style: StrokeStyle(lineWidth: q.u.b * 0.017, lineCap: .round, lineJoin: .round))
             c.stroke(gammel, with: .color(.blaa.opacity(0.55)), style: StrokeStyle(lineWidth: q.u.b * 0.009, lineCap: .round, lineJoin: .round))
         }
         var hel = Path(), prikket = Path()
         let s = q.vei.map { q.u.punkt($0).cg }
-        for i in 1..<s.count {
+        for i in 1..<s.count where synes(s[i - 1], s[i]) {
             if q.vei[i - 1].hull && i > 1 {
                 prikket.move(to: s[i - 1])
                 prikket.addLine(to: s[i])
@@ -222,6 +235,12 @@ struct Kart: View, Equatable {
             c.fill(Path(ellipseIn: CGRect(x: m.x - r, y: m.y - r, width: 2 * r, height: 2 * r)), with: .color(.white))
             c.fill(Path(ellipseIn: CGRect(x: m.x - r * 0.75, y: m.y - r * 0.75, width: 1.5 * r, height: 1.5 * r)), with: .color(.groenn))
         }
+    }
+
+    /// Kan noe av streken mellom a og z være på skjermen? Et langt spor er nesten bare utenfor.
+    private func synes(_ a: CGPoint, _ z: CGPoint) -> Bool {
+        let luft = q.u.b * 0.05
+        return max(a.x, z.x) > -luft && min(a.x, z.x) < q.u.b + luft && max(a.y, z.y) > -luft && min(a.y, z.y) < q.u.h + luft
     }
 
     /// Løperen: en blå prikk med ring så stor som GPS-en kan bomme. Er hun utenfor skjermen, står prikken i kanten på den siden hun er.

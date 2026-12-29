@@ -810,9 +810,19 @@ public final class Klokke {
 
     /// Der løperen har gått, med minst ti meter mellom stedene. Mer synes ikke på en klokke.
     public var gaatt: [Sporpunkt] {
-        var ut: [Sporpunkt] = []
-        for g in spor where ut.last.map({ meter($0, g.punkt) >= 10 || g.punkt.hull }) ?? true { ut.append(g.punkt) }
-        return ut
+        return glissent(spor.map { $0.punkt }, 10)
+    }
+
+    /// Veien tilbake slik den tegnes, fra løperen til målet.
+    public var veilinje: [Sporpunkt] { return glissent(vei?.linje ?? [], 5) }
+
+    /// «300 meter», «1,3 km». Rundet opp, for heller litt for langt enn for kort.
+    public nonisolated static func rundt(_ m: Double) -> String {
+        if m >= 1000 {
+            let t = Int((m / 100).rounded(.up))
+            return "\(t / 10),\(t % 10)\u{A0}km"
+        }
+        return m < 100 ? "\(Int((m / 10).rounded(.up)) * 10)\u{A0}meter" : "\(Int((m / 50).rounded(.up)) * 50)\u{A0}meter"
     }
 
     /// Dit pila peker, i radianer fra rett opp på skjermen med klokka. nil når klokka ikke vet veien, eller ikke vet hvor løperen er.
@@ -1005,10 +1015,11 @@ public final class Klokke {
 
     #if DEBUG
     /// Bare i prøveutgaven: legger inn en løype uten å hente den.
-    public func provLeggInn(_ json: Data, _ alt: Data, plukk: Bool, laast: Bool) -> Bool {
+    public func provLeggInn(_ json: Data, _ alt: Data, plukk: Bool, laast: Bool, verst: Bool = false) -> Bool {
         guard var d = try? JSONSerialization.jsonObject(with: json) as? [String: Any] else { return false }
         if plukk { d["rekke"] = 0; d["km"] = nil }
         if laast { d["se"] = 0 }
+        if verst { d = Pakke.verst(d) }
         guard let ny = try? JSONSerialization.data(withJSONObject: d), let p = try? Pakke(json: ny), lager.legg(ny, p, ""), lager.leggKart(p.id, alt) else { return false }
         apne(p.id)
         return true

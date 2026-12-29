@@ -57,6 +57,7 @@ lagring() { # <navn på loggen>
     tell; logg > "$L"; echo "$N: ${SVAR:-Helse svarer ikke}"
     grep -E 'like turer i Trening: ([02-9]|1[0-9])' "$L" && { feil "$N: en tur ligger der flere ganger"; return; }
     [ $GIKK = ja ] || grep -q 'HELSE STILLE' "$UT/logg/$N.txt" || { feil "$N gikk galt"; return; }
+    ! grep -q 'langt spor: ' "$L" || grep -q 'langt spor: 8000 steder .*, spor$' "$L" || { feil "$N: et spor på 22 km ble ikke med i Trening"; return; }
     [ $GIKK = ja ] || [ -z "$SVAR" ] || { feil "$N: Helse virker i en ny app, men ikke i den som gikk"; return; }
     local SKAL=12
     [ $GIKK = ja ] || SKAL=$(($(grep -c '^LAGRET .*Prøv igjen' "$UT/logg/$N.txt") + 1)) # de som var lagret, og den som venter
@@ -92,13 +93,21 @@ echo "::endgroup::"
 echo "::group::Bilder av skjermene"
 xcrun simctl install "$SIM" "$APP"
 vis() { # <skjerm> <navn på bildet>
-  local O="$OKK"; case "$1" in knekk*|poeng*) O="$(dirname "$OKK")/eksempler/${1%%-*}-apple.okk" ;; esac
+  local O="$OKK"; case "$1" in knekk*|poeng*) O="$(dirname "$OKK")/eksempler/${1%%-*}-apple.okk" ;; verst*) O="$(dirname "$OKK")/eksempler/poeng60-apple.okk" ;; esac
   xcrun simctl launch --terminate-running-process "$SIM" "$ID" -nullstill -vis "$1" -okk "$O" "${@:3}" > /dev/null
   sleep 5
   xcrun simctl io "$SIM" screenshot "$UT/bilder/$2.png" 2> /dev/null
 }
 for S in sedeg klar-uten klar strekket posten hele plukk-hele tall tider snitt imaal siste lengde borte varsling sider valg laast-valg tatt feilpost bekreft kart kart-ut kart-inn her hvortil tilbake tilbake-hele tilbake-feil tilbake-hull framme resultat lagre lagrer lagret ikkeLagret slett knekk-sedeg knekk-1 knekk-3 knekk-3-stille knekk-3-kart knekk-3-posten knekk-hele knekk-tall poeng-hele poeng-hvilken; do vis "$S" "$S"; done
 for S in sedeg klar valg bekreft hvortil resultat lagre lagrer lagret ikkeLagret; do vis "$S" "$S-stor-skrift" -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM; done
+for S in verst-plukk verst-strek verst-tilbake verst-tilbake-hele; do # 60 poster, 200 knekker og 22 km spor
+  vis "$S" "$S"
+  for _ in $(seq 30); do T=$(logg | grep "TEGNET $S:" || true); [ -n "$T" ] && break; sleep 2; done
+  xcrun simctl io "$SIM" screenshot "$UT/bilder/$S.png" 2> /dev/null || true
+  MS=$(sed -n 's/.*vanlig \([0-9]*\) ms.*/\1/p' <<< "$T"); N=$(sed -n 's/.*: \([0-9]*\) ganger.*/\1/p' <<< "$T")
+  [ -n "$MS" ] && [ "$N" -ge 20 ] && [ "$MS" -le 50 ] || feil "$S: kartet tegnes ikke raskt nok, eller ikke i det hele tatt (${T:-ingen svar})"
+done
+! logg | grep 'FEIL:' || feil "En skjerm kunne ikke vises"
 xcrun simctl terminate "$SIM" "$ID" || true
 echo "::endgroup::"
 logg > "$UT/logg/skjermer.txt"; cat "$UT/logg/skjermer.txt"

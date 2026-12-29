@@ -599,16 +599,16 @@ final class KlokkeTests: XCTestCase {
     /// De samme eksemplene som på Garmin.
     func testTideneErLikePaAlleKlokkene() throws {
         struct Eks: Decodable {
-            let navn: String, rekke: Int, p: [Sted], tatt: [[Int64]], hoppet: [[Int64]]?, naa: Int64, svar: [String: Double]
+            let navn: String, rekke: Int, p: [Sted], tatt: [[Int64]], hoppet: [[Int64]]?, kl: [[Int]]?, naa: Int64, svar: [String: Double]
         }
-        let alle = try JSONDecoder().decode([Eks].self, from: felles("tider/tider.json"))
-        XCTAssertGreaterThanOrEqual(alle.count, 8)
+        let alle = try ["tider", "tider-knekk"].flatMap { try JSONDecoder().decode([Eks].self, from: felles("tider/\($0).json")) }
+        XCTAssertGreaterThanOrEqual(alle.count, 11)
         for e in alle {
             var s = Tilstand()
             s.start = 0
             for t in e.tatt { s.tatt[Int(t[0])] = Tatt(tid: t[1], hvordan: .gps, m: nil, feil: nil) }
             for t in e.hoppet ?? [] { s.tatt[Int(t[0])] = Tatt(tid: t[1], hvordan: .hoppet, m: nil, feil: nil) }
-            let t = Tider(e.p, e.rekke == 1, [:], s, Lengde(), [], e.naa)
+            let t = Tider(e.p, e.rekke == 1, Dictionary(uniqueKeysWithValues: (e.kl ?? []).map { ($0[0], Double($0[1])) }), s, Lengde(), [], e.naa)
             let svar: [String: Double] = ["strekktid": Double(t.strekket), "perPost": Double(t.perPost ?? -1), "igjen": Double(t.posterIgjen), "luftIgjen": t.meterIgjen ?? -1, "antatt": Double(t.maal ?? -1), "forsinket": Double(t.forsinket)]
             for (navn, v) in e.svar { XCTAssertEqual(try XCTUnwrap(svar[navn]), v, accuracy: 1, "\(e.navn): \(navn)") }
         }

@@ -197,7 +197,14 @@ final class Motor: ObservableObject, Verden {
             return prove.hva == "ikkeLagret" ? .feil : .lagret
         }
         #endif
+        #if DEBUG
+        let tur = prove.forlenget(tur)
+        let fra = ContinuousClock.now
+        #endif
         let svar = await okt.skriv(tur)
+        #if DEBUG
+        if tur.spor.count > 5000 { prove.si("langt spor: \(tur.spor.count) steder på \((ContinuousClock.now - fra).components.seconds) s, \(okt.siste)") }
+        #endif
         if okt.henger { Task { await signal.spoer() } } // neste løp går uten økt, og da kommer varslene som meldinger når armen er nede
         #if DEBUG
         prove.si("lagret \(svar == .lagret) \(okt.siste)")

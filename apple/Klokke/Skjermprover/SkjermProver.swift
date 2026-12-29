@@ -68,9 +68,9 @@ final class SkjermProver: XCTestCase {
     }
 
     /// Går fra menyen til klar, med løypa hentet.
-    private func hentLoypa() {
+    private func hentLoypa(langt: Bool = false) {
         be("/sprett?til=1240,1700")
-        app.launchArguments = ["-nullstill", "-tjener", tjener]
+        app.launchArguments = ["-nullstill", "-tjener", tjener] + (langt ? ["-langt", "ja"] : [])
         app.launch()
         vent("meny")
         bilde("01-meny")
@@ -326,7 +326,7 @@ final class SkjermProver: XCTestCase {
     /// Apple Helse svarer av og til sent, og en sjelden gang aldri. Turen skal aldri bli borte, og aldri ligge der to ganger.
     /// prov.sh ser etterpå i loggen at hver tur ligger i Trening én gang.
     func testLagring() {
-        hentLoypa()
+        hentLoypa(langt: true)
         for i in 1...5 {
             kortTur()
             blirLagret("tur \(i)")

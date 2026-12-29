@@ -264,7 +264,7 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
             guard let trening else { siste = "klokka var låst"; return .lagret } // turen er lagret, men sporet kan ikke legges til nå
             siste = "\(Int(trening.duration)) s, \(q.runder) runder\(q.levende ? "" : ", laget selv")"
             steg("sporet")
-            if (try? await innen(6, { try await self.leggSpor(tur, trening) })) == true { siste += ", spor" }
+            if (try? await innen(Okt.sporfrist(tur.spor.count), { try await self.leggSpor(tur, trening) })) == true { siste += ", spor" }
             return .lagret
         } catch {
             siste = "\(error)"
@@ -321,14 +321,19 @@ final class Okt: NSObject, HKWorkoutSessionDelegate {
     var sier: (String) -> Void = { _ in }
     private func steg(_ t: String) { sier("Helse: \(t)") }
 
+    /// Sekunder Helse får på sporet. Et langt spor trenger mer enn et kort, ellers blir turen lagret uten.
+    private static func sporfrist(_ steder: Int) -> Double { return 6 + Double(steder) / 500 }
+
     private func leggSpor(_ tur: Tur, _ trening: HKWorkout) async throws -> Bool {
         let helse = HKHealthStore()
         nyHelse = helse
         guard tur.spor.count > 1, try await Okt.ute(3, { helse.authorizationStatus(for: HKSeriesType.workoutRoute()) }) == .sharingAuthorized else { return false }
         let rute = HKWorkoutRouteBuilder(healthStore: helse, device: nil)
-        try await rute.insertRouteData(tur.spor.map {
-            CLLocation(coordinate: CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon), altitude: 0, horizontalAccuracy: $0.feil, verticalAccuracy: -1, timestamp: Date(ms: $0.punkt.tid))
-        })
+        for fra in stride(from: 0, to: tur.spor.count, by: 1000) { // litt om gangen, for et langt løp har mange tusen steder
+            try await rute.insertRouteData(tur.spor[fra..<min(fra + 1000, tur.spor.count)].map {
+                CLLocation(coordinate: CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon), altitude: 0, horizontalAccuracy: $0.feil, verticalAccuracy: -1, timestamp: Date(ms: $0.punkt.tid))
+            })
+        }
         _ = try await rute.finishRoute(with: trening, metadata: nil)
         return true
     }

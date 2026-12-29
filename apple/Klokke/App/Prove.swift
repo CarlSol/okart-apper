@@ -9,6 +9,7 @@ import OkartRegler
 ///   -nullstill                       som om appen nettopp er lagt inn
 ///   -helse aldri|sen|feil|henger|dobbelt    slik svarer Helse de første gangene turen lagres
 ///   -tell                            teller turene i Trening
+///   -langt ja                        den første turen som lagres, får et spor på 8000 steder, som et løp på 22 km
 ///   -vis <skjerm> -okk <fil>         viser én skjerm med en oppdiktet løper, og står stille der
 @MainActor
 final class Prove {
@@ -39,6 +40,19 @@ final class Prove {
         } else {
             try? d.write(to: fil)
         }
+    }
+
+    /// Så lenge brukte hver tegning av kartet, i millisekunder.
+    nonisolated(unsafe) static var tegnet: [Double] = []
+
+    private var forlenge = UserDefaults.standard.string(forKey: "langt") != nil
+    func forlenget(_ t: Tur) -> Tur {
+        guard forlenge, let a = t.spor.first else { return t }
+        forlenge = false
+        let n = 8000, ms = t.slutt - t.start
+        return Tur(id: t.id, start: t.start, slutt: t.slutt, poster: t.poster, spor: (0..<n).map { i in
+            Gaatt(punkt: Sporpunkt(x: a.punkt.x, y: a.punkt.y, tid: t.start + ms * Int64(i) / Int64(n)), lat: a.lat + Double(i % 400) * 2e-5, lon: a.lon + Double(i / 400) * 4e-4, feil: 5)
+        })
     }
 
     // ---------- når Helse ikke svarer som den skal ----------
@@ -76,7 +90,7 @@ final class Prove {
         let n = d[4..<8].reduce(0) { $0 * 256 + Int($1) }, json = d.subdata(in: 8..<(8 + n))
         struct G: Decodable { let g: [Double] }
         g = (try? JSONDecoder().decode(G.self, from: json))?.g ?? []
-        guard k.provLeggInn(json, d, plukk: navn.hasPrefix("plukk"), laast: navn.hasPrefix("laast")) else { return false }
+        guard k.provLeggInn(json, d, plukk: navn.hasPrefix("plukk"), laast: navn.hasPrefix("laast"), verst: navn.hasPrefix("verst-strek")) else { return false }
         let p = k.pakke!
         x = p.steder[0].x
         y = p.steder[0].y
@@ -108,6 +122,19 @@ final class Prove {
         case "knekk-hele": staa(4); k.bla(til: .hele)
         case "knekk-tall": staa(4); k.bla(til: .tall)
         case "poeng-hvilken": staa(4); gaa(x + 60, y); valgt(.ved)
+        case "verst-plukk", "verst-strek": // 60 poster, og så mange knekker som en løype kan ha. Kartet dras rundt, som med en finger
+            staa(4); valgt(.seKart)
+            maal(navn) { i in self.k.flytt(i % 20 < 10 ? 9 : -9, i % 14 < 7 ? 7 : -7) }
+        case "verst-tilbake", "verst-tilbake-hele": // 22 km fram og tilbake på kartet
+            staa(4)
+            for i in 0..<16 { gaa(i % 2 == 0 ? 950 : 2350, 900 + Double(i) * 14); gaa(x, 914 + Double(i) * 14) }
+            valgt(.tilbake)
+            guard let v = k.tilbakevalg.first(where: { $0.maal == .start }) else { si("FEIL: \(navn) har ingen vei til start"); return true }
+            k.folgTilbake(v)
+            k.visHeleVeien(navn.hasSuffix("hele"))
+            si("\(navn): \(k.spor.count) steder, \(Int(v.meter)) meter")
+            let bakover = k.spor.suffix(200).reversed().map { $0.punkt }
+            maal(navn) { i in self.x = bakover[i + 1].x; self.y = bakover[i + 1].y; self.sekund(true) }
         case "strekket": til(1); til(2); til(3); staa(4)
         case "posten": til(1); staa(4); k.bla(til: .posten)
         case "hele", "plukk-hele": til(1); til(2); staa(4); k.bla(til: .hele)
@@ -152,6 +179,20 @@ final class Prove {
         }
         si("viser \(navn): \(k.skjerm.rawValue)")
         return true
+    }
+
+    /// Gjør det samme 100 ganger mens kartet tegnes, og skriver hvor lang tid hver tegning tok.
+    private func maal(_ navn: String, _ gjor: @escaping @MainActor (Int) -> Void) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2))
+            Prove.tegnet = []
+            for i in 0..<100 {
+                gjor(i)
+                try? await Task.sleep(for: .milliseconds(60))
+            }
+            let t = Prove.tegnet.sorted()
+            si("TEGNET \(navn): \(t.count) ganger, vanlig \(Int((t.isEmpty ? 0 : t[t.count / 2]).rounded(.up))) ms, verst \(Int((t.last ?? 0).rounded(.up))) ms")
+        }
     }
 
     private func sekund(_ gps: Bool) {

@@ -15,6 +15,16 @@ public struct Sporpunkt: Punkt, Equatable, Sendable {
     }
 }
 
+/// De stedene i sporet som trengs for å tegne det: minst så mange meter mellom dem, og alltid det første, det siste og begge sidene av et hull.
+public func glissent(_ alle: [Sporpunkt], _ minst: Double) -> [Sporpunkt] {
+    var ut: [Sporpunkt] = []
+    for (i, p) in alle.enumerated() {
+        let kant = i == 0 || i == alle.count - 1 || p.hull || alle[i - 1].hull || alle[i + 1].hull
+        if kant || meter(ut[ut.count - 1], p) >= minst { ut.append(p) }
+    }
+    return ut
+}
+
 /// Veien tilbake: løperens eget spor, bakover. Den tar aldri en snarvei, og peker aldri dit løperen ikke har gått.
 /// Punktene går fra målet til der sporet slutter. Går løperen tilbake, tas de bort bakfra. Går løperen et annet sted, legges de nye til, så veien fortsatt er hel.
 public struct Veien: Equatable, Sendable {

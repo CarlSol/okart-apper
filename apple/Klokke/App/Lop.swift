@@ -11,7 +11,7 @@ extension Klokke {
         guard let u = utsnitt, let p = pakke else { return nil }
         let viser = skjerm == .her || skjerm == .tilbake
         return Kartinnhold(u: u, id: p.id, harKart: kartfil != nil, naa: nesteEllerSist, hele: serHele, streker: skjerm != .tilbake, plukk: plukk,
-                           tatt: Set((lop?.tilstand.tatt ?? [:]).keys), meg: viser ? fersk : nil, vei: skjerm == .tilbake ? vei?.linje ?? [] : [], gaatt: skjerm == .tilbake ? gaatt : [], pil: skjerm == .tilbake ? pil : nil,
+                           tatt: Set((lop?.tilstand.tatt ?? [:]).keys), meg: viser ? fersk : nil, vei: skjerm == .tilbake ? veilinje : [], gaatt: skjerm == .tilbake ? gaatt : [], pil: skjerm == .tilbake ? pil : nil,
                            stor: kanFlytte || skjerm == .tilbake, kryss: skjerm == .kart || viser, knekk: knekkplass)
     }
 }
@@ -387,7 +387,7 @@ struct HvorTil: View {
                     Button { k.folgTilbake(v) } label: {
                         VStack(alignment: .leading, spacing: 0) {
                             Text(navn(v.maal)).font(.system(.title3, design: .rounded, weight: .bold))
-                            Text("\(rundt(v.meter)) å gå").font(.system(.body, design: .rounded)).foregroundStyle(.secondary)
+                            Text("\(Klokke.rundt(v.meter)) å gå").font(.system(.body, design: .rounded)).foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
                     }
@@ -406,10 +406,6 @@ struct HvorTil: View {
         case .start: return "Start"
         }
     }
-}
-
-func rundt(_ m: Double) -> String {
-    return m < 100 ? "\(Int((m / 10).rounded(.up)) * 10)\u{A0}meter" : "\(Int((m / 50).rounded(.up)) * 50)\u{A0}meter"
 }
 
 /// Veien tilbake: løperens eget spor, med en stor pil dit hun skal gå.
@@ -437,6 +433,6 @@ struct Tilbake: View {
         if k.fersk == nil { return "Venter på GPS" }
         if v.feilVei { return "Feil vei. Snu!" }
         if v.hullForan { return "Se deg for her" }
-        return "\(rundt(v.igjen)) igjen"
+        return "\(Klokke.rundt(v.igjen)) igjen"
     }
 }
