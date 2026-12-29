@@ -1281,13 +1281,18 @@ class Klokke {
         var q = d as Dictionary;
         var fx = f.x * 10.0;
         var fy = f.y * 10.0;
+        var rundt = null as Utsnitt?; // firkanten rundt et langt spor er mye å regne ut, så den regnes ut høyst én gang
         if (v != null && Regning.avstand(fx, fy, v.x, v.y) / 10.0 < v.radius() * (veiZoom == 0 ? 0.76 : 0.45)) {
-            var ny = veiZoom == 0 ? Visning.rundtAlt(q, veiBoks(), bredde) : v;
+            var ny = v;
+            if (veiZoom == 0) {
+                ny = Visning.rundtAlt(q, veiBoks(), bredde);
+                rundt = ny;
+            }
             if (ny.skala < v.skala * 1.35) {
                 return;
             }
         }
-        var u = Visning.rundtAlt(q, veiBoks(), bredde);
+        var u = rundt != null ? rundt : Visning.rundtAlt(q, veiBoks(), bredde);
         if (veiZoom > 0) { // rundt løperen, så hun kan se seg om
             u = new Utsnitt(fx, fy, 0.0, u.skala, u.bilde, bredde);
             for (var i = 0; i < veiZoom; i++) {

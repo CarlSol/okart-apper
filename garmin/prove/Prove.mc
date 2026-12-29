@@ -128,6 +128,7 @@ module Prove {
         }
     }
 
+    var _langt as Langt? = null;
     var _dobbelt as Boolean = false;
 
     function dobbelt() as Boolean {
@@ -197,6 +198,9 @@ module Prove {
                 _del = [] as Array<Number>;
                 _pakke = app.klokke().pakke;
                 _dobbelt = data["dobbelt"] == 1;
+                if (data["maal"] instanceof String) {
+                    _langt = new Langt(app.klokke().pakke as Pakke, data["maal"] as String);
+                }
                 if (data["steder"] instanceof Array) {
                     _steder = data["steder"] as Array<Number>;
                     _kjedeNr = 0;

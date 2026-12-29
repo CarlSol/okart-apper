@@ -1,0 +1,114 @@
+import Toybox.Lang;
+import Toybox.System;
+import Toybox.Timer;
+
+// Måler «Tilbake i sporet» med et langt spor. Ett GPS-sted for hvert drag, slik appen gjør. Siste linje før en stans sier hva som ble for mye
+class Langt {
+    private var _p as Pakke;
+    private var _f as Fotspor;
+    private var _g as Fotspor; // går den samme veien i det samme draget når prøven vil ha dobbelt arbeid
+    private var _n as Number = 0;
+    private var _hva as String = "";
+    private var _resten as String; // «kart-500,hull-500»: én om gangen
+    private var _i as Number = 0;
+    private var _t as Number = 0;
+    private var _timer as Timer.Timer = new Timer.Timer();
+    private var _sx as Float = 0.0;
+    private var _sy as Float = 0.0;
+
+    function initialize(p as Pakke, valg as String) {
+        _p = p;
+        _f = new Fotspor(p);
+        _g = new Fotspor(p);
+        _resten = valg;
+        neste();
+    }
+
+    private function neste() as Void {
+        var valg = _resten;
+        if (valg.length() == 0) {
+            System.println("LANGT ALT ER PROVD");
+            return;
+        }
+        var c = valg.find(",");
+        _resten = c == null ? "" : valg.substring(c + 1, valg.length()) as String;
+        valg = c == null ? valg : valg.substring(0, c) as String;
+        _f = new Fotspor(_p);
+        _g = new Fotspor(_p);
+        _i = 0;
+        var k = valg.find("-") as Number;
+        _hva = valg.substring(0, k) as String;
+        _n = (valg.substring(k + 1, valg.length()) as String).toNumber() as Number;
+        System.println("LANGT BEGYNNER " + valg);
+        _timer.start(method(:fyll), 50, true);
+    }
+
+    private function vx(i as Number) as Float {
+        var k = i % 60;
+        return ((i / 60) % 2 == 1 ? 59 - k : k) * 11.0;
+    }
+
+    private function vy(i as Number) as Float {
+        return (i / 60) * 14.0;
+    }
+
+    function fyll() as Void {
+        for (var j = 0; j < 8 && _i < _n; j++) {
+            _t += 6000;
+            _f.gaatt(vx(_i), vy(_i), _t);
+            if (Prove.dobbelt()) {
+                _g.gaatt(vx(_i), vy(_i), _t);
+            }
+            _i++;
+        }
+        if (_i >= _n) {
+            _timer.stop();
+            _f.vis([MOT_START, 0, 0] as Array<Number>);
+            if (Prove.dobbelt()) {
+                _g.vis([MOT_START, 0, 0] as Array<Number>);
+            }
+            System.println("LANGT FYLT " + _f.antall + " steder, " + _f.lengde.toNumber() + " m");
+            _i = 0;
+            _sy = vy(_n - 1);
+            _timer.start(method(:gaa), 50, true);
+        }
+    }
+
+    function gaa() as Void {
+        var antall = _hva.equals("hull") ? 60 : (_hva.equals("egen") ? 400 : 150);
+        if (_i >= antall || !_f.viser()) {
+            _timer.stop();
+            System.println("LANGT GIKK BRA " + _hva + " " + _n + " etter " + _i + " drag, " + _f.antall + " steder igjen");
+            neste();
+            return;
+        }
+        if (_hva.equals("hull")) {
+            _t += _i == 0 ? 60000 : 1000;
+            _sx = 300.0;
+            _sy = 200.0;
+        } else if (_hva.equals("egen")) {
+            _t += 6000;
+            _sx = 330.0 + (_i * 7) % 40 - 20.0;
+            _sy = _sy - (_i == 0 ? 30.0 : 6.0);
+            _sy = _sy < 2.0 ? 2.0 : _sy;
+        } else {
+            _t += 6000;
+            _sx = vx(_n - 1 - _i) + 3.0;
+            _sy = vy(_n - 1 - _i) + 2.0;
+        }
+        System.println("LANGT " + _hva + " " + _n + " drag " + _i);
+        folg(_f);
+        if (Prove.dobbelt()) {
+            folg(_g);
+        }
+        _i++;
+    }
+
+    private function folg(f as Fotspor) as Void {
+        f.folg(_sx, _sy, 8.0, _t);
+        if (_hva.equals("kart")) { // appen regner ut firkanten rundt veien én eller to ganger når kartet skal flyttes
+            f.boks();
+            f.boks();
+        }
+    }
+}
