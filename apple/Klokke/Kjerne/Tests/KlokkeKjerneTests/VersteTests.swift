@@ -11,9 +11,9 @@ final class VersteTests: XCTestCase {
 
     @discardableResult
     private func tok(_ hva: String, _ gjor: () throws -> Void) rethrows -> Double {
-        let fra = ContinuousClock.now
+        let fra = clock() // tiden programmet regner, så det ikke teller med når maskinen gjør noe annet
         try gjor()
-        let d = (ContinuousClock.now - fra).components, s = Double(d.seconds) + Double(d.attoseconds) / 1e18
+        let s = Double(clock() - fra) / 1_000_000
         XCTAssertLessThan(s, Self.grense, hva)
         return s
     }
