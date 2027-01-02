@@ -33,6 +33,7 @@ class Motor private constructor(private val ctx: Context) : Verden {
     private val traad = HandlerThread("lop").apply { start() }
     val haand = Handler(traad.looper)
     private val lyd = Handler(HandlerThread("lyd").apply { start() }.looper) // egen tråd, så et pip aldri holder igjen en måling
+    private val klokkeHaand = Handler(HandlerThread("klokke").apply { start() }.looper) // egen tråd, så varsler til klokka aldri holder igjen løpet
     private val telefon = Telefon(ctx)
     private val signal = Signal(ctx)
     private val strom = ctx.getSystemService(PowerManager::class.java)
@@ -50,6 +51,10 @@ class Motor private constructor(private val ctx: Context) : Verden {
     private val videre = Videre()
     private var gjelder: String? = null // varselet om en post, til løperen er videre eller har trykket
     private var prove = false // det som spilles, er bare en prøve
+    private var klokkeNr = 100 // bare på klokkeHaand: hvert varsel til klokka får sitt eget nummer, så klokka alltid rister på nytt
+
+    @Volatile
+    private var klokkePaa: Boolean? = null
 
     init {
         lyd.post { signal.senk() } // ble appen stoppet midt i et varsel, står volumet fortsatt høyt
@@ -61,6 +66,25 @@ class Motor private constructor(private val ctx: Context) : Verden {
                 enableVibration(false)
             },
         )
+        try {
+            varsler.createNotificationChannel(
+                NotificationChannel(KLOKKE, ord.gi("klokke_kanal"), NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = ord.gi("klokke_kanal_om")
+                    setSound(null, null) // telefonen piper og rister selv; dette varselet er for klokka
+                    enableVibration(false)
+                },
+            )
+        } catch (e: Exception) {
+            Log.i("okart", "klokke kanal feil: ${e.javaClass.simpleName}")
+        }
+        klokkeHaand.post {
+            try {
+                if (klokkePaa == null) klokkePaa = valg.klokke
+            } catch (e: Exception) {
+                klokkePaa = false
+                Log.i("okart", "klokke valg feil: ${e.javaClass.simpleName}")
+            }
+        }
     }
 
     // ---------- det løpet trenger ----------
@@ -81,6 +105,7 @@ class Motor private constructor(private val ctx: Context) : Verden {
         }
         vekker = strom.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "okart:lop").apply { acquire(Lopene.LENGST + 60_000L) }
         varsler.cancel(BESKJED)
+        ryddKlokke()
         haand.removeCallbacks(puls)
         haand.postDelayed(puls, 1000)
         siste = null
@@ -91,6 +116,7 @@ class Motor private constructor(private val ctx: Context) : Verden {
     override fun slipp(lop: Lop, ferdig: Boolean) {
         haand.removeCallbacks(puls)
         telefon.slutt(mottar)
+        ryddKlokke()
         if (ferdig) ord.slutt(lop).let { (tittel, tekst) -> beskjed(tittel, tekst) }
         val v = vekker
         vekker = null
@@ -111,6 +137,22 @@ class Motor private constructor(private val ctx: Context) : Verden {
         gjelder = navn
         passPaa()
         signal.igjen(navn)?.let { haand.postDelayed(enTil, it) }
+    }
+
+    override fun postTatt(lop: Lop, i: Int) {
+        try {
+            if (klokkePaa == false) return
+            val (tittel, tekst) = Klokkevarsel.melding(lop, i, naa(), ord)
+            klokkeHaand.post {
+                try {
+                    if (klokkePaa == true) klokke(tittel, tekst)
+                } catch (e: Exception) {
+                    Log.i("okart", "klokke feil: ${e.javaClass.simpleName}")
+                }
+            }
+        } catch (e: Exception) {
+            Log.i("okart", "klokke feil: ${e.javaClass.simpleName}")
+        }
     }
 
     /** Varselet slutter når løperen er på vei videre. Posisjonen kommer én gang i sekundet, så vi regner ut når det er. */
@@ -204,6 +246,13 @@ class Motor private constructor(private val ctx: Context) : Verden {
         prov("post", enRunde = true, Signal.Bare.RISTING)
     }
 
+    /** Slår varsler til klokka av eller på. */
+    fun velgKlokke(paa: Boolean) {
+        klokkePaa = paa
+        signal.velgKlokke(paa)
+        klokkeHaand.post { klokkePaa = paa }
+    }
+
     override fun vis(lop: Lop) = varsler.notify(LOPET, underveis(lop))
 
     override fun send(hva: String, data: JSONObject) {
@@ -255,6 +304,44 @@ class Motor private constructor(private val ctx: Context) : Verden {
 
     private fun beskjed(tittel: String, tekst: String) = varsler.notify(BESKJED, lag(POST, tittel, tekst).setAutoCancel(true).build())
 
+    /** Ett vanlig varsel til klokka for hver post som er tatt. Det forrige tas bort først, og nytt nummer gjør at klokka rister hver gang. */
+    private fun klokke(tittel: String, tekst: String?) {
+        val forrige = fjernKlokke()
+        if (forrige >= klokkeNr) klokkeNr = forrige
+        val aapne = PendingIntent.getActivity(ctx, 0, Intent(ctx, Skall::class.java).setAction(Skall.LOPET), PendingIntent.FLAG_IMMUTABLE)
+        val v = Notification.Builder(ctx, KLOKKE)
+            .setSmallIcon(R.drawable.varsel)
+            .setColor(ctx.getColor(R.color.ikonBakgrunn))
+            .setContentTitle(tittel)
+            .apply { if (!tekst.isNullOrEmpty()) setContentText(tekst) }
+            .setContentIntent(aapne)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setOngoing(false)
+            .setLocalOnly(false)
+            .setOnlyAlertOnce(false)
+            .setShowWhen(true)
+            .build()
+        varsler.notify(KLOKKE, ++klokkeNr, v)
+    }
+
+    private fun ryddKlokke() {
+        klokkeHaand.post { fjernKlokke() }
+    }
+
+    private fun fjernKlokke(): Int {
+        var hoyest = 0
+        try {
+            for (n in varsler.activeNotifications) if (n.tag == KLOKKE) {
+                if (n.id > hoyest) hoyest = n.id
+                varsler.cancel(n.tag, n.id)
+            }
+        } catch (e: Exception) {
+            Log.i("okart", "klokke fjern feil: ${e.javaClass.simpleName}")
+        }
+        return hoyest
+    }
+
     // ---------- tjenesten ----------
     /** Sier til Android at løpet går. Usann når telefonen ikke tillater det. */
     fun iForgrunnen(tjeneste: Service): Boolean = try {
@@ -270,12 +357,16 @@ class Motor private constructor(private val ctx: Context) : Verden {
     fun etterStopp(iForgrunnen: Boolean, ferdig: () -> Unit) {
         val l = lopene.avbrutt()
         if (l == null) {
-            if (lopene.aktiv == null) ferdig()
+            if (lopene.aktiv == null) {
+                ryddKlokke()
+                ferdig()
+            }
             return
         }
         val gikk = iForgrunnen && telefon.faarPosisjonen() && lopene.fortsett(l)
         Log.i("okart", "etter stopp: ${if (gikk) "følger løpet igjen" else "trenger løperen"}")
         if (gikk) return
+        ryddKlokke()
         beskjed(ord.gi("stoppet_tittel"), ord.gi("stoppet_tekst"))
         lyd.post {
             signal.rist(listOf(800, 300, 800)) // telefonen ligger i lomma
@@ -293,6 +384,7 @@ class Motor private constructor(private val ctx: Context) : Verden {
         if (lopene.aktiv == null) return
         haand.removeCallbacks(puls)
         telefon.slutt(mottar)
+        ryddKlokke()
         lopene.stoppet()
         vekker?.let { if (it.isHeld) it.release() }
         vekker = null
@@ -301,6 +393,7 @@ class Motor private constructor(private val ctx: Context) : Verden {
     companion object {
         private const val UNDERVEIS = LOPSKANAL
         private const val POST = "post"
+        const val KLOKKE = "klokke"
         private const val LOPET = 1
         const val BESKJED = 2
 

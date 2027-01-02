@@ -25,6 +25,7 @@ private class Prove(var klokke: Long = 1_766_660_400_000) : Verden {
     var stengt: String? = null
     var gir = true
     val signaler = mutableListOf<String>()
+    val tatt = mutableListOf<Int>()
     val sendt = mutableListOf<Pair<String, JSONObject>>()
     var slutt = mutableListOf<Boolean>()
     override fun naa() = klokke
@@ -32,6 +33,7 @@ private class Prove(var klokke: Long = 1_766_660_400_000) : Verden {
     override fun folg(lop: Lop) = gir
     override fun slipp(lop: Lop, ferdig: Boolean) { slutt += ferdig }
     override fun signal(navn: String) { signaler += navn }
+    override fun postTatt(lop: Lop, i: Int) { tatt += i }
     override fun vis(lop: Lop) = Unit
     override fun send(hva: String, data: JSONObject) { sendt += hva to data }
 }
@@ -152,6 +154,7 @@ class LopeneTest {
     fun `løpene i sporene gir riktige svar, og lyden til hver av dem`() {
         assertEquals(listOf("post 1", "post 2", "post 3", "mål 4"), spill(0))
         assertEquals(listOf("start", "post", "post", "post", "mål"), verden.signaler)
+        assertEquals(listOf(1, 2, 3), verden.tatt)
         assertEquals("Løpet er slutt, og ikke bare avbrutt", listOf(true), verden.slutt)
         assertNotNull("Resultatet er ikke sett ennå", lopene.sti())
         assertEquals(4, be("lop.tilstand").getJSONObject("tilstand").getJSONObject("tatt").length())
@@ -164,6 +167,7 @@ class LopeneTest {
     fun `feil post gir en dyp tone, og posten kan tas etterpå`() {
         assertEquals(listOf("annen 2", "post 1", "post 2", "post 3", "mål 4"), spill(1))
         assertEquals(listOf("start", "feil", "post", "post", "post", "mål"), verden.signaler)
+        assertEquals(listOf(1, 2, 3), verden.tatt)
     }
 
     @Test

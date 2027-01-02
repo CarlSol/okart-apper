@@ -55,6 +55,8 @@ class Signal(private val ctx: Context) {
 
     fun velgRisting(navn: String) = lager.velg(risting = navn)
 
+    fun velgKlokke(paa: Boolean) = lager.velg(klokke = paa)
+
     /** Hvor høyt varselet blir, 0 til 100. */
     val volum: Int
         get() = when {

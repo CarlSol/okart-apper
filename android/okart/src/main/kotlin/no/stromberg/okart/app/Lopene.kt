@@ -28,6 +28,9 @@ interface Verden {
     /** Spiller en lyd og rister. navn er et av ordene for lyd i bro.json, eller «borte», som bare rister. */
     fun signal(navn: String)
 
+    /** En post er tatt i et ekte løp som følges nå. i er plassen i loype.steder. */
+    fun postTatt(lop: Lop, i: Int) = Unit
+
     /** Viser i varselet hvordan løpet står. */
     fun vis(lop: Lop)
 
@@ -196,7 +199,10 @@ class Lopene(private val lager: Lager, private val verden: Verden) {
     private fun hendte(l: Lop, hendt: List<Hendelse>) {
         for (h in hendt) {
             when (h.hva) {
-                Hva.POST -> verden.signal("post")
+                Hva.POST -> {
+                    verden.signal("post")
+                    if (l === aktiv) verden.postTatt(l, h.i)
+                }
                 Hva.MAAL -> verden.signal("mål")
                 Hva.ANNEN -> verden.signal("feil")
                 Hva.HULL -> Unit

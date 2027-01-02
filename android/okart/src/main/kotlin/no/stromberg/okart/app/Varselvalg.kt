@@ -1,6 +1,7 @@
 package no.stromberg.okart.app
 
 import android.app.Activity
+import android.app.NotificationManager
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Typeface
@@ -29,6 +30,7 @@ class Varselvalg : Activity() {
     private val motor by lazy { Motor.hent(this) }
     private val ord by lazy { Ord(assets.open("tekster/nb.json").use { it.readBytes().decodeToString() }) }
     private val dp = { v: Int -> (v * resources.displayMetrics.density).toInt() }
+    private var visKlokke: () -> Unit = {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,7 +46,14 @@ class Varselvalg : Activity() {
         legg(rad(motor.valgene.ristinger.map { it.navn }, "rist", motor.valg.risting.navn) { motor.velgRisting(it); vis() }, 8)
         legg(lett, 8)
         vis()
-        legg(tekst("varsler_prov", 20f, true), 14)
+        legg(tekst("varsler_klokke", 20f, true), 16)
+        val klokkeNei = tekst("varsler_klokke_nei", 16f, true)
+        visKlokke = { klokkeNei.visibility = if (motor.valg.klokke && !varslerLov()) View.VISIBLE else View.GONE }
+        legg(rad(listOf("av", "paa"), "klokke", if (motor.valg.klokke) "paa" else "av") { motor.velgKlokke(it == "paa"); visKlokke() }, 8)
+        legg(tekst("varsler_klokke_om", 16f), 8)
+        legg(klokkeNei, 8)
+        visKlokke()
+        legg(tekst("varsler_prov", 20f, true), 18)
         legg(tekst("varsler_prov_unna", 16f), 6)
         for ((navn, t) in listOf("post" to "varsler_post", "feil" to "varsler_feil", "mål" to "varsler_mal")) legg(knapp(t) { motor.prov(navn) }, 12)
         legg(tekst("varsler_hode", 16f), 18)
@@ -124,6 +133,16 @@ class Varselvalg : Activity() {
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (e.action == KeyEvent.ACTION_DOWN && (e.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || e.keyCode == KeyEvent.KEYCODE_VOLUME_UP)) motor.stille("lydknapp")
         return super.dispatchKeyEvent(e)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        visKlokke()
+    }
+
+    private fun varslerLov(): Boolean {
+        val m = getSystemService(NotificationManager::class.java)
+        return m.areNotificationsEnabled() && m.getNotificationChannel(Motor.KLOKKE)?.importance != NotificationManager.IMPORTANCE_NONE
     }
 
     override fun onStop() {

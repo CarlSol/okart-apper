@@ -60,5 +60,27 @@ class ValgTest {
         val ord = JSONObject(File("../../felles/tekster/nb.json").readText())
         for (l in alle.lydstyrker) assertTrue(ord.has("varsler_styrke_${l.navn}"))
         for (r in alle.ristinger) assertTrue(ord.has("varsler_rist_${r.navn}"))
+        for (n in listOf("varsler_klokke", "varsler_klokke_av", "varsler_klokke_paa", "varsler_klokke_om", "varsler_klokke_nei")) assertTrue(n, ord.has(n))
+    }
+
+    @Test
+    fun `varsel til klokka er av fra før, huskes og tåler gamle filer`() {
+        assertFalse(lager().les().klokke)
+        File(mappe.root, "varselvalg").writeText("{\"lyd\":\"middels\",\"risting\":\"rolig\"}")
+        lager().les().let {
+            assertEquals("middels", it.lyd.navn)
+            assertEquals("rolig", it.risting.navn)
+            assertFalse(it.klokke)
+        }
+        lager().velg(klokke = true)
+        lager().les().let {
+            assertEquals("middels", it.lyd.navn)
+            assertEquals("rolig", it.risting.navn)
+            assertTrue(it.klokke)
+        }
+        lager().velg(lyd = "hoy")
+        assertTrue(lager().les().klokke)
+        lager().velg(klokke = false)
+        assertFalse(lager().les().klokke)
     }
 }

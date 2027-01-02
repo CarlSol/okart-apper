@@ -39,7 +39,7 @@ Med Android SDK på maskinen kan `gradle -p android :okart:bundleEkteRelease` gj
 | `Lopene.kt`, `Lop.kt`, `Lager.kt` | Løpet og lagringen. Ren Kotlin uten Android, så alt kan prøves uten telefon |
 | `LopTjeneste.kt` | Forgrunnstjenesten, GPS-en og varslene |
 | `Trygg.kt` | Tomme utgaver av det `Skall` og `Bro` spør Trygg trening om. Telefonen er aldri med |
-| `Signal.kt`, `Varsling.kt`, `Videre.kt`, `Varselvalg.kt` | Pip og rist, og innstillingene for dem |
+| `Signal.kt`, `Varsling.kt`, `Videre.kt`, `Valg.kt`, `Varselvalg.kt`, `Klokkevarsel.kt` | Pip og rist, varsel til klokka og innstillingene for dem |
 | `Turer.kt`, `LoggTjeneste.kt`, `LoggDor.kt`, `LoggRydd.kt` | Sporet mens noen synfarer, i en egen prosess. `Turer.kt` er ren Kotlin |
 | `Tillegg.kt`, `felles/bro/android.js` | Det nettvisningen mangler: nedlasting, utskrift, deling, kopiering og tent skjerm |
 | `Ord.kt`, `Telefon.kt` | Ordene fra `felles/tekster/`, og det appen må vite om telefonen |
@@ -58,6 +58,7 @@ Kraftig er det vanlige, med de samme tonene og støtene som på iPhone (`felles/
 - **Med hodetelefoner** går lyden bare dit, på nivå med vanlig musikk, og appen skrur aldri opp. Det samme gjelder høreapparat og bluetooth-høyttalere, for appen ser ikke forskjell. Settes de i eller tas ut midt i, bytter lyden vei.
 - **Lydstyrken** har fire trinn: Høyest (vanlig), Høy, Middels og Lav. Alarmkanalen står alltid på høyeste, og trinnet demper tonene. Slik blir det likt på alle telefoner. **Ristingen** velges for seg: Kraftig, Rolig eller Av. «Rolige varsler» fra før blir Lav og Rolig.
 - **Innstillingene** ligger i `Varselvalg`: hold på ikonet, eller gå til appen i innstillingene på telefonen.
+- **Varsel til klokka** er av som standard, og slås på i `Varselvalg`. Når en post er tatt i et ekte løp, sender appen ett vanlig Android-varsel i kanalen `klokke` (`IMPORTANCE_HIGH`, uten egen lyd eller risting fra telefonen), slik at klokker som speiler telefonvarsler (Polar, Suunto, Garmin uten O-kart-appen, Wear OS) rister og viser neste post med avstand (rundet til 10 m) og retning. Det sendes ikke ved feil post, gjentakelse, «Prøv varslene», avspilling eller mål (mål har allerede sitt eget varsel). Har løypa slått av kart- eller posisjonshjelp (`se: 0` eller `her: 0`), sendes bare tittelen. Det forrige varselet tas bort ved nytt varsel, ved start og når løpet stoppes.
 
 ## Prøvene
 `.github/workflows/okart.yml` bygger alt og kjører `prov/lop.mjs` i emulator på Android 11, 14, 16 og 17: alle kallene i broen, fremmede steder, et løp med skjermen av i dyp hvile, et uten nett der appen stoppes to ganger og løpet spilles av etterpå, sporet lagret og åpnet igjen fra filvelgeren, og et der nettsiden krasjer og appen sveipes bort. Svaret og skjermbildene ligger under kjøringen.

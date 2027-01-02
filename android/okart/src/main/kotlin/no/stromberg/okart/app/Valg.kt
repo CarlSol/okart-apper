@@ -24,7 +24,7 @@ class Valgene(o: JSONObject) {
 }
 
 /** Det løperen har valgt. */
-class Valg(val lyd: Trinn, val risting: Risting)
+class Valg(val lyd: Trinn, val risting: Risting, val klokke: Boolean = false)
 
 /** Valget på telefonen. En fil, så begge prosessene ser det med en gang. */
 class Valglager(private val mappe: File, private val alle: Valgene) {
@@ -37,13 +37,14 @@ class Valglager(private val mappe: File, private val alle: Valgene) {
         return Valg(
             alle.lydstyrker.find { it.navn == if (rolig) "lav" else o?.optString("lyd") } ?: alle.lydstyrker[0],
             alle.ristinger.find { it.navn == if (rolig) "rolig" else o?.optString("risting") } ?: alle.ristinger[0],
+            o?.optBoolean("klokke", false) == true,
         )
     }
 
-    fun velg(lyd: String = les().lyd.navn, risting: String = les().risting.navn) {
+    fun velg(lyd: String = les().lyd.navn, risting: String = les().risting.navn, klokke: Boolean = les().klokke) {
         val ny = File(mappe, "varselvalg.ny")
         try {
-            ny.writeText(JSONObject().put("lyd", lyd).put("risting", risting).toString())
+            ny.writeText(JSONObject().put("lyd", lyd).put("risting", risting).put("klokke", klokke).toString())
             if (ny.renameTo(fil)) gammel.delete()
         } catch (e: IOException) {
             ny.delete() // full telefon. Det gamle valget står

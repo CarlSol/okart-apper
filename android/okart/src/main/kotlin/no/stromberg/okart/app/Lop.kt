@@ -33,7 +33,13 @@ class Lop private constructor(val fast: JSONObject, private val plass: Plass, va
 
     /** Har siden fått vite at løpet er slutt? */
     var sett = false
-    private var siste: Maaling? = null
+
+    /** Den siste målingen fra GPS-en, også når den er for grov for reglene. */
+    var siste: Maaling? = null
+        private set
+
+    /** Skal varselet til klokka la være å røpe neste post og retning? se: 0 eller her: 0 i pakken slår av hjelpen. */
+    val skjult: Boolean = fast.optJSONObject("pakke")?.let { erAv(it, "se") || erAv(it, "her") } == true
 
     val tilstand: Tilstand get() = regler.tilstand
     val iGang: Boolean get() = regler.iGang
@@ -176,3 +182,6 @@ internal fun Tilstand.json(): JSONObject {
 internal fun JSONObject.tekst(navn: String): String? = if (isNull(navn)) null else getString(navn)
 
 internal fun JSONObject.tall(navn: String): Long? = if (isNull(navn)) null else getLong(navn)
+
+/** Bare tallet 0 slår av et hjelpefelt i pakken, se felles/pakke/format.md. */
+private fun erAv(o: JSONObject, felt: String): Boolean = (o.opt(felt) as? Number)?.toDouble() == 0.0
